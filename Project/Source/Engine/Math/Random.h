@@ -15,6 +15,10 @@ public:
 	/// <returns>Randomのインスタンス</returns>
 	[[nodiscard]] static Random* GetInstance();
 
+	// コピー禁止（インスタンスは GetInstance() の1つだけ）
+	Random(const Random&) = delete;
+	Random& operator=(const Random&) = delete;
+
 	/// <summary>
 	/// 指定範囲のfloat乱数を取得する
 	/// </summary>
@@ -40,9 +44,6 @@ public:
 private:
 	Random();
 	~Random() = default;
-
-	Random(const Random&) = delete;
-	Random& operator=(const Random&) = delete;
 
 private:
 	std::mt19937 engine_;

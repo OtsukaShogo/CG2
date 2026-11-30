@@ -104,23 +104,23 @@ void GameOverScene::Update() {
 }
 
 void GameOverScene::Draw(ID3D12GraphicsCommandList* commandList) {
+	(void)commandList; // スプライトはSpriteCommonが今フレームのコマンドリストを使う
 	Framework* framework = GetFramework();
-	framework->GetPipelineStateManager()->SetPipeline(commandList, PipelineStateManager::kSprite, BlendMode::kNormal);
-	const Matrix4x4& spriteViewProjection = framework->GetCameraManager()->GetSpriteViewProjection();
+	framework->GetSpriteCommon()->PreDraw(BlendMode::kNormal);
 
-	background_->Draw(spriteViewProjection);
-	panel_->Draw(spriteViewProjection);
+	background_->Draw();
+	panel_->Draw();
 	if (Shooter::GameSession::Get().IsLastNewBest()) {
-		newBestBar_->Draw(spriteViewProjection);
+		newBestBar_->Draw();
 	}
 	for (auto& mark : killMarks_) {
-		mark->Draw(spriteViewProjection);
+		mark->Draw();
 	}
-	timeBack_->Draw(spriteViewProjection);
-	timeBar_->Draw(spriteViewProjection);
-	retryPrompt_->Draw(spriteViewProjection);
-	titlePrompt_->Draw(spriteViewProjection);
-	fade_.Draw(spriteViewProjection);
+	timeBack_->Draw();
+	timeBar_->Draw();
+	retryPrompt_->Draw();
+	titlePrompt_->Draw();
+	fade_.Draw();
 }
 
 void GameOverScene::Finalize() {

@@ -1,67 +1,106 @@
 #include "Sprite.h"
+#include <cassert>
+#include "SpriteCommon.h"
 #include "../Math/TransformMatrix.h"
 #include "../Core/PipelineStateManager.h"
 #include "../Graphics/ConstantBufferAllocator.h"
 
 namespace Engine {
 
-namespace {
-
-// 全スプライトで共有する1x1の四角形メッシュ。
-// GPUが使用中のまま解放しないよう、最後のスプライトが消えても保持し、ReleaseSharedResources()でまとめて解放する
-std::shared_ptr<const Mesh> g_sharedQuad;
-
-std::shared_ptr<const Mesh> GetSharedQuad(ID3D12Device* device) {
-    if (!g_sharedQuad) {
-        auto mesh = std::make_shared<Mesh>();
-        mesh->CreateRect(1.0f, 1.0f);
-        mesh->Upload(device);
-        g_sharedQuad = mesh;
-    }
-    return g_sharedQuad;
+Sprite::Sprite() {
+	uvTransform_ = MakeIdentity4x4();
 }
-
-} // namespace
-
-void Sprite::ReleaseSharedResources() {
-    g_sharedQuad.reset();
-}
-
-Sprite::Sprite(){}
 
 Sprite::~Sprite() {}
 
-std::unique_ptr<Sprite> Sprite::Create(
-    float width, float height,
-    ID3D12Device* device,
-    std::shared_ptr<const FrameContext> frameContext) {
-    auto sprite = std::make_unique<Sprite>();
-    sprite->mesh_ = GetSharedQuad(device);
-    sprite->size_ = { width, height };
-    sprite->material_.SetEnableLighting(false);
-    sprite->frameContext_ = std::move(frameContext);
-    return sprite;
+std::unique_ptr<Sprite> Sprite::Create(SpriteCommon* common, float width, float height) {
+	auto sprite = std::make_unique<Sprite>();
+	sprite->Initialize(common, common->GetDefaultTexture());
+	sprite->SetSize({ width, height });
+	return sprite;
 }
 
-void Sprite::Draw(const Matrix4x4& viewProjection) {
-    ID3D12GraphicsCommandList* commandList = frameContext_->commandList;
-    ConstantBufferAllocator& constantBuffers = *frameContext_->constantBuffers;
+std::unique_ptr<Sprite> Sprite::Create(SpriteCommon* common, const TextureHandle& texture) {
+	auto sprite = std::make_unique<Sprite>();
+	sprite->Initialize(common, texture);
+	return sprite;
+}
 
-    // worldTransform_ と大きさから行列を生成してからViewProjectionと合成
-    // （メッシュは1x1なので、大きさはX・Yの拡大として反映する）
-    Matrix4x4 worldMatrix = MakeAffineMatrix(
-        { worldTransform_.scale.x * size_.x, worldTransform_.scale.y * size_.y, worldTransform_.scale.z },
-        worldTransform_.rotate,
-        worldTransform_.translate
-    );
-    TransformationMatrix wvp;
-    wvp.WVP = Multiply(worldMatrix, viewProjection);
-    wvp.World = worldMatrix;
+void Sprite::Initialize(SpriteCommon* common, const TextureHandle& texture) {
+	assert(common != nullptr);
+	common_ = common;
+	material_.SetEnableLighting(false);
+	texture_ = texture;
+	AdjustTextureSize();
+}
 
-    commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kWVP), constantBuffers.Upload(wvp));
+void Sprite::SetTexture(const TextureHandle& texture) {
+	texture_ = texture;
+	textureLeftTop_ = { 0.0f, 0.0f };
+	textureSize_ = GetTextureResourceSize();
+}
 
-    material_.Bind(commandList, constantBuffers);
-    mesh_->Draw(commandList);
+void Sprite::AdjustTextureSize() {
+	textureLeftTop_ = { 0.0f, 0.0f };
+	textureSize_ = GetTextureResourceSize();
+	size_ = textureSize_;
+}
+
+Vector2 Sprite::GetTextureResourceSize() const {
+	if (!texture_.texture) {
+		return { 1.0f, 1.0f };
+	}
+	const D3D12_RESOURCE_DESC desc = texture_.texture->GetDesc();
+	return { static_cast<float>(desc.Width), static_cast<float>(desc.Height) };
+}
+
+Matrix4x4 Sprite::MakeWorldMatrix() const {
+	// メッシュは左上原点の1x1。先にアンカーポイントぶんずらしてから拡大・回転・移動するので、
+	// アンカーポイントが position に来て、そこを中心に回る
+	const Matrix4x4 anchorMatrix = MakeTranslateMatrix({ -anchorPoint_.x, -anchorPoint_.y, 0.0f });
+	const Matrix4x4 affineMatrix = MakeAffineMatrix(
+		{ size_.x, size_.y, 1.0f },
+		{ 0.0f, 0.0f, rotation_ },
+		{ position_.x, position_.y, 0.0f });
+	return Multiply(anchorMatrix, affineMatrix);
+}
+
+Matrix4x4 Sprite::MakeUVMatrix() const {
+	// 反転: 0～1の範囲で u → 1-u（v も同様）。裏返しのポリゴンにはしないので、カリングで消えない
+	const Matrix4x4 flipMatrix = Multiply(
+		MakeScaleMatrix({ isFlipX_ ? -1.0f : 1.0f, isFlipY_ ? -1.0f : 1.0f, 1.0f }),
+		MakeTranslateMatrix({ isFlipX_ ? 1.0f : 0.0f, isFlipY_ ? 1.0f : 0.0f, 0.0f }));
+
+	// 切り出し: 0～1 を、テクスチャ上の [左上, 左上+大きさ] に対応させる
+	const Vector2 resourceSize = GetTextureResourceSize();
+	const Matrix4x4 rectMatrix = Multiply(
+		MakeScaleMatrix({ textureSize_.x / resourceSize.x, textureSize_.y / resourceSize.y, 1.0f }),
+		MakeTranslateMatrix({ textureLeftTop_.x / resourceSize.x, textureLeftTop_.y / resourceSize.y, 0.0f }));
+
+	// 追加のUV変換 → 反転 → 切り出し の順に掛かる
+	return Multiply(Multiply(uvTransform_, flipMatrix), rectMatrix);
+}
+
+void Sprite::Draw() {
+	if (!isVisible_) {
+		return;
+	}
+
+	ID3D12GraphicsCommandList* commandList = common_->GetCommandList();
+	ConstantBufferAllocator& constantBuffers = common_->GetConstantBuffers();
+
+	const Matrix4x4 worldMatrix = MakeWorldMatrix();
+	TransformationMatrix wvp;
+	wvp.WVP = Multiply(worldMatrix, common_->GetViewProjection());
+	wvp.World = worldMatrix;
+	commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kWVP), constantBuffers.Upload(wvp));
+
+	material_.SetColor(color_);
+	material_.GetUVTransform() = MakeUVMatrix();
+	material_.SetTextureHandle(texture_.gpuHandle);
+	material_.Bind(commandList, constantBuffers);
+
+	common_->GetQuad().Draw(commandList);
 }
 
 } // namespace Engine

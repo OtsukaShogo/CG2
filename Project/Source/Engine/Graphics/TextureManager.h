@@ -40,6 +40,10 @@ public:
     /// <returns>TextureManagerのインスタンス</returns>
     [[nodiscard]] static TextureManager* GetInstance();
 
+    // コピー禁止（インスタンスは GetInstance() の1つだけ）
+    TextureManager(const TextureManager&) = delete;
+    TextureManager& operator=(const TextureManager&) = delete;
+
     /// <summary>
     /// SRVスロット管理を初期化する（SRVヒープ作成後、他のSRVを確保する前に呼ぶ）
     /// </summary>

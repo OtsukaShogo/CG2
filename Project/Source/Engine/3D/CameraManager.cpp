@@ -60,10 +60,6 @@ const Matrix4x4& CameraManager::GetRotateMatrix() const {
 	return camera_->GetRotateMatrix();
 }
 
-const Matrix4x4& CameraManager::GetSpriteViewProjection() const {
-	return camera_->GetSpriteViewProjection();
-}
-
 #ifdef USE_IMGUI
 void CameraManager::DrawImGui() {
 	ImGui::Checkbox("Debug Camera (F1)", &isDebugCamera_);

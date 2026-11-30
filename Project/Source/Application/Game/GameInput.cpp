@@ -29,10 +29,9 @@ bool IsBackPressed(Input* input) {
 }
 
 std::unique_ptr<Sprite> CreateColorBox(AssetFactory* assetFactory, float x, float y, float width, float height, const Vector4& color) {
-	std::unique_ptr<Sprite> sprite = assetFactory->CreateSprite(width, height);
-	sprite->SetTextureHandle(assetFactory->GetWhiteTexture().gpuHandle);
+	std::unique_ptr<Sprite> sprite = assetFactory->CreateSprite(width, height); // 白テクスチャの板
 	sprite->SetColor(color);
-	sprite->GetTranslate() = Vector3{ x, y, 0.0f };
+	sprite->SetPosition(Vector2{ x, y });
 	return sprite;
 }
 

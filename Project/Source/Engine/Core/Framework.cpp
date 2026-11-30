@@ -6,7 +6,6 @@
 #include "../Input/Input.h"
 #include "../Audio/AudioManager.h"
 #include "../3D/CameraManager.h"
-#include "../2D/Sprite.h"
 
 namespace Engine {
 
@@ -62,6 +61,11 @@ void Framework::Initialize() {
 		psoMgr_->CreateDebugLinePipeline(device, shaderMgr_.get());
 		debugDraw_.Initialize(psoMgr_.get());
 	}
+
+	// === Sprite ===
+	spriteCommon_.Initialize(device, dx_->GetFrameContext(), psoMgr_.get(),
+		static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
+	assetFactory_.SetSpriteCommon(&spriteCommon_);
 
 	// === ImGui ===
 #ifdef USE_IMGUI
@@ -186,7 +190,7 @@ void Framework::Finalize() {
 	sceneMgr_.Finalize();
 	OnFinalize();
 
-	Sprite::ReleaseSharedResources(); // スプライト共有の四角形メッシュ
+	spriteCommon_.Finalize(); // スプライト共有の四角形メッシュ
 	assetManager_.Clear(); // ModelData（メッシュ・テクスチャ）を解放
 	TextureManager::GetInstance()->Finalize(); // デフォルトテクスチャ・キャッシュを解放
 	audio_->Finalize();

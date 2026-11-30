@@ -72,19 +72,19 @@ void TitleScene::Update() {
 }
 
 void TitleScene::Draw(ID3D12GraphicsCommandList* commandList) {
+	(void)commandList; // スプライトはSpriteCommonが今フレームのコマンドリストを使う
 	Framework* framework = GetFramework();
-	framework->GetPipelineStateManager()->SetPipeline(commandList, PipelineStateManager::kSprite, BlendMode::kNormal);
-	const Matrix4x4& spriteViewProjection = framework->GetCameraManager()->GetSpriteViewProjection();
+	framework->GetSpriteCommon()->PreDraw(BlendMode::kNormal);
 
-	background_->Draw(spriteViewProjection);
-	logoBar_->Draw(spriteViewProjection);
-	logoPlayer_->Draw(spriteViewProjection);
-	logoNose_->Draw(spriteViewProjection);
+	background_->Draw();
+	logoBar_->Draw();
+	logoPlayer_->Draw();
+	logoNose_->Draw();
 	for (auto& enemy : logoEnemies_) {
-		enemy->Draw(spriteViewProjection);
+		enemy->Draw();
 	}
-	startPrompt_->Draw(spriteViewProjection);
-	fade_.Draw(spriteViewProjection);
+	startPrompt_->Draw();
+	fade_.Draw();
 }
 
 void TitleScene::Finalize() {

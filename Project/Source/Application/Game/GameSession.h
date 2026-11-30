@@ -22,6 +22,13 @@ public:
 	/// </summary>
 	[[nodiscard]] static GameSession& Get();
 
+	// テストで単体の記録を作れるよう、生成は公開しておく（ゲーム中は Get() の1つだけを使う）
+	GameSession() = default;
+
+	// コピー禁止（auto s = GameSession::Get(); のようにコピーすると、書き込みが共有の記録に残らないため）
+	GameSession(const GameSession&) = delete;
+	GameSession& operator=(const GameSession&) = delete;
+
 	/// <summary>
 	/// 新しいプレイを始める。直近の結果を消す（ベストは残す）
 	/// </summary>

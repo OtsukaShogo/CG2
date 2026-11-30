@@ -38,12 +38,6 @@ public:
 	const Matrix4x4& GetViewProjection() const;
 
 	/// <summary>
-	/// 現在有効なカメラのスプライト用ビュープロジェクション行列を取得する
-	/// </summary>
-	/// <returns>スプライト用ビュープロジェクション行列</returns>
-	const Matrix4x4& GetSpriteViewProjection() const;
-
-	/// <summary>
 	/// 現在有効なカメラの回転行列を取得する
 	/// </summary>
 	/// <returns>カメラの回転行列</returns>

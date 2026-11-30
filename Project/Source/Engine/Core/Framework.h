@@ -10,6 +10,7 @@
 #include "../Graphics/AssetManager.h"
 #include "../Scene/SceneManager.h"
 #include "../DebugTools/DebugDraw.h"
+#include "../2D/SpriteCommon.h"
 
 namespace Engine {
 
@@ -84,6 +85,11 @@ public:
 	[[nodiscard]] SceneManager* GetSceneManager() { return &sceneMgr_; }
 
 	/// <summary>
+	/// 全スプライトで共有するデータ・処理を取得する。スプライトを描く前に GetSpriteCommon()->PreDraw() を呼ぶ
+	/// </summary>
+	[[nodiscard]] SpriteCommon* GetSpriteCommon() { return &spriteCommon_; }
+
+	/// <summary>
 	/// デバッグ描画（線・円・箱など）を取得する。Update/Draw中にいつでも呼べ、貯めた線はシーンの描画後に描かれる。Releaseでは何もしない
 	/// </summary>
 	[[nodiscard]] DebugDraw* GetDebugDraw() { return &debugDraw_; }
@@ -115,6 +121,7 @@ private:
 	std::unique_ptr<ShaderManager> shaderMgr_;
 	std::unique_ptr<PipelineStateManager> psoMgr_;
 	DebugDraw debugDraw_;
+	SpriteCommon spriteCommon_;
 	AssetFactory assetFactory_;
 	AssetManager assetManager_;
 	SceneManager sceneMgr_;

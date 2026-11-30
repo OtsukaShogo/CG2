@@ -65,12 +65,6 @@ public:
 	const Matrix4x4& GetViewProjection() const { return viewProjection_; }
 
 	/// <summary>
-	/// スプライト用のビュープロジェクション行列を取得する
-	/// </summary>
-	/// <returns>スプライト用ビュープロジェクション行列</returns>
-	const Matrix4x4& GetSpriteViewProjection() const { return spriteViewProjection_; }
-
-	/// <summary>
 	/// カメラの回転量を加算する
 	/// </summary>
 	/// <param name="deltaX">X軸方向の回転増分</param>
@@ -159,7 +153,6 @@ private:
 	Matrix4x4 projMatrix_{};
 	Matrix4x4 viewProjection_{};
 	Matrix4x4 inverseViewProjection_{}; // スクリーン→ワールド変換用
-	Matrix4x4 spriteViewProjection_{};
 	Matrix4x4 rotateMatrix_{};
 
 	Vector3 translate_ = { 0.0f, 0.0f, -10.0f };

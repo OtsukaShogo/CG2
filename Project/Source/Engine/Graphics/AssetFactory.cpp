@@ -1,5 +1,6 @@
 #include "AssetFactory.h"
 #include "../Core/DirectXCommon.h"
+#include <cassert>
 
 namespace Engine {
 
@@ -27,7 +28,13 @@ std::unique_ptr<Model> AssetFactory::CreateModelInstance(std::shared_ptr<const M
 }
 
 std::unique_ptr<Sprite> AssetFactory::CreateSprite(float width, float height) {
-    return Sprite::Create(width, height, device_, frameContext_);
+    assert(spriteCommon_ != nullptr);
+    return Sprite::Create(spriteCommon_, width, height);
+}
+
+std::unique_ptr<Sprite> AssetFactory::CreateSprite(const TextureHandle& texture) {
+    assert(spriteCommon_ != nullptr);
+    return Sprite::Create(spriteCommon_, texture);
 }
 
 TextureHandle AssetFactory::LoadTexture(const std::string& filePath) {

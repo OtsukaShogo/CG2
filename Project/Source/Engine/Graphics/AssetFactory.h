@@ -8,6 +8,7 @@
 #include "../3D/Model.h"
 #include "../3D/ModelData.h"
 #include "../2D/Sprite.h"
+#include "../2D/SpriteCommon.h"
 #include "TextureManager.h"
 
 namespace Engine {
@@ -57,12 +58,25 @@ public:
     [[nodiscard]] std::unique_ptr<Model> CreateModelInstance(std::shared_ptr<const ModelData> modelData);
 
     /// <summary>
-    /// 指定サイズの矩形スプライトを生成する
+    /// スプライトの生成に使うSpriteCommonを設定する（Frameworkが、SpriteCommonの初期化後に1度だけ呼ぶ）
+    /// </summary>
+    /// <param name="spriteCommon">全スプライトで共有するデータ・処理</param>
+    void SetSpriteCommon(SpriteCommon* spriteCommon) { spriteCommon_ = spriteCommon; }
+
+    /// <summary>
+    /// 白テクスチャで、指定サイズの矩形スプライトを生成する
     /// </summary>
     /// <param name="width">スプライトの幅</param>
     /// <param name="height">スプライトの高さ</param>
     /// <returns>生成したスプライト</returns>
     [[nodiscard]] std::unique_ptr<Sprite> CreateSprite(float width, float height);
+
+    /// <summary>
+    /// テクスチャを貼ったスプライトを、テクスチャと同じ大きさで生成する
+    /// </summary>
+    /// <param name="texture">貼るテクスチャ</param>
+    /// <returns>生成したスプライト</returns>
+    [[nodiscard]] std::unique_ptr<Sprite> CreateSprite(const TextureHandle& texture);
 
     /// <summary>
     /// テクスチャファイルを読み込み、GPUへ転送してSRVを作成しハンドルを返す
@@ -81,6 +95,7 @@ private:
     ID3D12DescriptorHeap* srvHeap_ = nullptr;
     uint32_t descriptorSizeSRV_ = 0;
     std::shared_ptr<const FrameContext> frameContext_;
+    SpriteCommon* spriteCommon_ = nullptr;
 };
 
 } // namespace Engine

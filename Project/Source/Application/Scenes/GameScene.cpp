@@ -39,16 +39,12 @@ void GameScene::Initialize() {
 
 	// HUD: 体力のバー（背景の枠と、中身）と、倒れたときに画面を赤く染める板。すべて、白い1x1のテクスチャに色を掛けて作る
 	const Vector2 barOrigin = { Shooter::Config::kHudMargin, Shooter::Config::kHudMargin };
-	const D3D12_GPU_DESCRIPTOR_HANDLE white = assetFactory->GetWhiteTexture().gpuHandle;
 	hpBack_ = assetFactory->CreateSprite(Shooter::Config::kHpBarWidth, Shooter::Config::kHpBarHeight);
-	hpBack_->SetTextureHandle(white);
 	hpBack_->SetColor(Vector4{ 0.0f, 0.0f, 0.0f, 0.6f });
-	hpBack_->GetTranslate() = Vector3{ barOrigin.x, barOrigin.y, 0.0f };
+	hpBack_->SetPosition(barOrigin);
 	hpFill_ = assetFactory->CreateSprite(Shooter::Config::kHpBarWidth - Shooter::Config::kHpBarBorder * 2.0f, Shooter::Config::kHpBarHeight - Shooter::Config::kHpBarBorder * 2.0f);
-	hpFill_->SetTextureHandle(white);
-	hpFill_->GetTranslate() = Vector3{ barOrigin.x + Shooter::Config::kHpBarBorder, barOrigin.y + Shooter::Config::kHpBarBorder, 0.0f };
+	hpFill_->SetPosition(Vector2{ barOrigin.x + Shooter::Config::kHpBarBorder, barOrigin.y + Shooter::Config::kHpBarBorder });
 	deathOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
-	deathOverlay_->SetTextureHandle(white);
 	deathOverlay_->SetColor(Vector4{ 0.7f, 0.05f, 0.05f, 0.35f });
 	UpdateHud();
 
@@ -320,14 +316,13 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	effects_.Draw(framework, commandList, constantBuffers, light_.GetDirectionalLightAddress(constantBuffers)); // 火花・爆発（加算ブレンド）
 
 	// HUD: 半透明に重ねるので、通常のブレンドで描く
-	framework->GetPipelineStateManager()->SetPipeline(commandList, PipelineStateManager::kSprite, BlendMode::kNormal);
-	const Matrix4x4& spriteViewProjection = framework->GetCameraManager()->GetSpriteViewProjection();
+	framework->GetSpriteCommon()->PreDraw(BlendMode::kNormal);
 	if (player_.IsDead()) {
-		deathOverlay_->Draw(spriteViewProjection);
+		deathOverlay_->Draw();
 	}
-	hpBack_->Draw(spriteViewProjection);
-	hpFill_->Draw(spriteViewProjection);
-	fade_.Draw(spriteViewProjection); // 暗転は、最後に重ねる
+	hpBack_->Draw();
+	hpFill_->Draw();
+	fade_.Draw(); // 暗転は、最後に重ねる
 }
 
 void GameScene::Finalize() {

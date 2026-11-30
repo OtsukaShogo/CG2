@@ -292,6 +292,9 @@
     <ClCompile Include="Source\Engine\2D\Sprite.cpp">
       <Filter>Source\Engine\2D</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Engine\2D\SpriteCommon.cpp">
+      <Filter>Source\Engine\2D</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Engine\Math\MathUtil.h">
@@ -565,6 +568,9 @@
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\2D\Sprite.h">
+      <Filter>Source\Engine\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\2D\SpriteCommon.h">
       <Filter>Source\Engine\2D</Filter>
     </ClInclude>
   </ItemGroup>

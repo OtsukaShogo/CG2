@@ -49,14 +49,6 @@ void Camera::Update() {
 
     viewProjection_ = Multiply(viewMatrix_, projMatrix_);
     inverseViewProjection_ = Inverse(viewProjection_);
-
-    // 2D用の正射影行列
-    spriteViewProjection_ = MakeOrthographicMatrix(
-        0.0f, 0.0f,
-        float(WinApp::kClientWidth),
-        float(WinApp::kClientHeight),
-        0.0f, 100.0f
-    );
 }
 
 Ray Camera::ScreenToRay(const Vector2& screenPos) const {

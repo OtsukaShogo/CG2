@@ -3,7 +3,6 @@
 #include "ScreenFade.h"
 #include "../../Engine/2D/Sprite.h"
 #include "../../Engine/Graphics/AssetFactory.h"
-#include "../../Engine/Math/Matrix4x4.h"
 
 namespace Shooter {
 
@@ -26,9 +25,9 @@ public:
 	void Update(float deltaTime);
 
 	/// <summary>
-	/// 黒い板を描く（スプライト用のパイプラインがセット済みであること）。まったく暗くないときは、何も描かない
+	/// 黒い板を描く（SpriteCommon::PreDraw()が呼ばれていること）。まったく暗くないときは、何も描かない
 	/// </summary>
-	void Draw(const Engine::Matrix4x4& spriteViewProjection);
+	void Draw();
 
 	[[nodiscard]] bool IsFadeOutFinished() const { return fade_.IsFadeOutFinished(); }
 	[[nodiscard]] bool IsFadingOutOrDone() const { return fade_.IsFadingOutOrDone(); }
