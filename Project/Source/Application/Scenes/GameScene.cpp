@@ -11,6 +11,7 @@
 #include "../Game/FeedbackSpec.h"
 #include "../Game/GameAudio.h"
 #include "../Game/GameInput.h"
+#include "../Game/GameParams.h"
 #include "../Game/GameSession.h"
 #include "../Game/PlayerMath.h"
 #include "../Game/ShooterConfig.h"
@@ -21,15 +22,52 @@
 
 using namespace Engine;
 
+namespace {
+
+// 調整値（アプリ全体で1つ。起動時に、ファイルから読んである）
+const Shooter::GameParams& Params() {
+	return Shooter::GameParamsStore::Get().Current();
+}
+
+// ポーズのメニューの項目（上から並ぶ順）
+enum PauseItem {
+	kPauseResume, // 続ける
+	kPauseRetry,  // 最初からやり直す
+	kPauseTitle,  // タイトルへ戻る
+};
+
+// ポーズのメニューの配置（ピクセル）
+constexpr float kPausePanelWidth = 600.0f;
+constexpr float kPausePanelHeight = 400.0f;
+constexpr float kPauseTitleTop = 28.0f;     // パネルの上から、「PAUSE」まで
+constexpr float kPauseItemsTop = 140.0f;    // パネルの上から、最初の項目まで
+constexpr float kPauseItemSpacing = 70.0f;  // 項目の間隔
+constexpr float kPauseHighlightMargin = 40.0f; // 帯の、パネルの左右からの余白
+constexpr float kPauseHintBottom = 20.0f;   // パネルの下から、操作の説明まで
+
+// 文字の画像を読み、中央揃えのスプライトにする（位置は、あとで決める）
+std::unique_ptr<Sprite> CreateLabel(AssetFactory* assetFactory, const char* path) {
+	return assetFactory->CreateSprite(assetFactory->LoadTexture(path));
+}
+
+// スプライトを、横は画面の中央、縦は top の位置に置く
+void PlaceCentered(Sprite& sprite, float top) {
+	const float width = sprite.GetSize().x;
+	sprite.SetPosition(Vector2{ (static_cast<float>(WinApp::kClientWidth) - width) * 0.5f, top });
+}
+
+} // namespace
+
 void GameScene::Initialize() {
 	Framework* framework = GetFramework();
 	AssetFactory* assetFactory = framework->GetAssetFactory();
+	const Shooter::GameParams* params = &Params(); // 各システムは、毎フレーム、ここを読む（調整の画面で書き換えると、すぐに効く）
 
-	arena_.Initialize(assetFactory);
-	player_.Initialize(assetFactory, Vector3{ 0.0f, 0.0f, 0.0f });
-	bullets_.Initialize(assetFactory, Shooter::Config::kBulletPoolCapacity);
+	arena_.Initialize(assetFactory, params->arena);
+	player_.Initialize(assetFactory, Vector3{ 0.0f, 0.0f, 0.0f }, params);
+	bullets_.Initialize(assetFactory, Shooter::Config::kBulletPoolCapacity, params);
 	effects_.Initialize(framework);
-	enemies_.Initialize(assetFactory, Shooter::Config::kEnemyPoolCapacity);
+	enemies_.Initialize(assetFactory, Shooter::Config::kEnemyPoolCapacity, params);
 
 	// 照準: 地面に置く、薄い円盤（光を受けず、常に見えるようにする）
 	reticle_ = assetFactory->CreateModelInstance(assetFactory->CreatePrimitiveModelData(PrimitiveType::kCylinder));
@@ -46,7 +84,36 @@ void GameScene::Initialize() {
 	hpFill_->SetPosition(Vector2{ barOrigin.x + Shooter::Config::kHpBarBorder, barOrigin.y + Shooter::Config::kHpBarBorder });
 	deathOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
 	deathOverlay_->SetColor(Vector4{ 0.7f, 0.05f, 0.05f, 0.35f });
+	flashOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
 	UpdateHud();
+
+	// ポーズのメニュー: 暗くする板・背景・文字（文字は、画像）。項目の位置は、上から順に並べる
+	{
+		const float w = static_cast<float>(WinApp::kClientWidth);
+		const float h = static_cast<float>(WinApp::kClientHeight);
+		const float panelLeft = (w - kPausePanelWidth) * 0.5f;
+		const float panelTop = (h - kPausePanelHeight) * 0.5f;
+		pauseDim_ = Shooter::CreateColorBox(assetFactory, 0.0f, 0.0f, w, h, Vector4{ 0.0f, 0.0f, 0.02f, 0.55f });
+		pausePanel_ = Shooter::CreateColorBox(assetFactory, panelLeft, panelTop, kPausePanelWidth, kPausePanelHeight, Vector4{ 0.05f, 0.06f, 0.1f, 0.92f });
+		pauseTitle_ = CreateLabel(assetFactory, "Resource/UI/pause_title.png");
+		PlaceCentered(*pauseTitle_, panelTop + kPauseTitleTop);
+		const char* itemPaths[kPauseItemCount] = { "Resource/UI/pause_resume.png", "Resource/UI/pause_retry.png", "Resource/UI/pause_title_menu.png" };
+		for (int i = 0; i < kPauseItemCount; ++i) {
+			pauseItems_[i] = CreateLabel(assetFactory, itemPaths[i]);
+			PlaceCentered(*pauseItems_[i], panelTop + kPauseItemsTop + kPauseItemSpacing * static_cast<float>(i));
+		}
+		const float itemHeight = pauseItems_[0]->GetSize().y;
+		pauseHighlight_ = Shooter::CreateColorBox(assetFactory, panelLeft + kPauseHighlightMargin, 0.0f, kPausePanelWidth - kPauseHighlightMargin * 2.0f, itemHeight, Vector4{ 1.0f, 0.8f, 0.25f, 0.3f });
+		pauseHint_ = CreateLabel(assetFactory, "Resource/UI/pause_hint.png");
+		PlaceCentered(*pauseHint_, panelTop + kPausePanelHeight - kPauseHintBottom - pauseHint_->GetSize().y);
+		pauseHint_->SetColor(Vector4{ 0.7f, 0.72f, 0.8f, 1.0f });
+		UpdatePauseMenu();
+	}
+
+	// フェーズ: 最初のフェーズから始める。ゲージは、フェーズの数ぶん作る
+	phases_.Start();
+	RebuildPhaseHud(static_cast<int>(params->flow.phases.size()));
+	UpdatePhaseHud();
 
 	// 斜めから見るので、光は、手前上から奥へ向かう向きにして、箱の側面にも陰影が出るようにする
 	light_.GetDirectionalLight()->direction = Normalize(Vector3{ -0.4f, -1.0f, 0.6f });
@@ -75,7 +142,15 @@ void GameScene::SetupCamera() {
 	controller->GetDistance() = Shooter::Config::kCameraDistance;
 	controller->GetFollowSpeed() = Shooter::Config::kCameraFollowSpeed;
 	controller->GetOffset() = Vector3{ 0.0f, 0.0f, 0.0f };
+	UpdateCameraBounds();
 
+	controller->SetTarget(&player_.GetPosition());
+	controller->SetEnabled(true);
+	controller->Snap();
+}
+
+void GameScene::UpdateCameraBounds() {
+	CameraController* controller = GetFramework()->GetCameraManager()->GetController();
 	// カメラが追従する範囲: 画面がアリーナの外（壁の向こう）を映しすぎないよう、見える範囲の分だけ、内側に絞る
 	const float aspect = static_cast<float>(WinApp::kClientWidth) / static_cast<float>(WinApp::kClientHeight);
 	const float viewHalfWidth = Shooter::Config::kCameraOrthoHeight * aspect * 0.5f;
@@ -84,10 +159,171 @@ void GameScene::SetupCamera() {
 	const float boundX = (std::max)(0.0f, half.x + Shooter::Config::kWallThickness - viewHalfWidth); // 壁の厚み分まで映す
 	const float boundZ = (std::max)(0.0f, half.y + Shooter::Config::kWallThickness - viewHalfDepth);
 	controller->SetBounds(Vector2{ -boundX, -boundZ }, Vector2{ boundX, boundZ });
+}
 
-	controller->SetTarget(&player_.GetPosition());
-	controller->SetEnabled(true);
-	controller->Snap();
+void GameScene::ApplyArenaSize() {
+	arena_.Resize(Params().arena);
+	// 狭くした場合に、壁の外へ取り残されないよう、内側へ戻す。敵と弾は、消す（壁の外にいるかもしれないので）
+	player_.Teleport(arena_.ClampInside(player_.GetPosition(), Shooter::Config::kPlayerRadius + 0.1f));
+	enemies_.DestroyAll(feedback_);
+	bullets_.Clear();
+	UpdateCameraBounds();
+}
+
+void GameScene::UpdatePhases(float deltaTime) {
+	if (player_.IsDead()) {
+		return; // 倒れたら、フェーズは止める（倒れたあとに、クリアにならないように）
+	}
+	HandlePhaseResult(phases_.Update(deltaTime, Params().flow));
+}
+
+void GameScene::HandlePhaseResult(const Shooter::PhaseUpdateResult& result) {
+	if (result.phaseEnded) {
+		// フェーズを生き残った: 残っている敵を、まとめて爆発させて、一息つける。最後のフェーズなら、クリア
+		enemies_.DestroyAll(feedback_);
+		const Vector3 chest = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kPlayerChestHeight, 0.0f };
+		feedback_.Push(Shooter::FeedbackType::kPhaseCleared, chest, Vector3{ 0.0f, 0.0f, 0.0f }, phases_.GetClearedCount());
+		StartFlash(result.cleared ? Vector4{ 1.0f, 0.85f, 0.3f, 0.75f } : Vector4{ 1.0f, 0.9f, 0.5f, 0.45f });
+	}
+	if (result.phaseStarted) {
+		StartFlash(Vector4{ 1.0f, 1.0f, 1.0f, 0.25f }); // 次のフェーズの始まり（控えめに）
+	}
+}
+
+void GameScene::StartFlash(const Vector4& color) {
+	flashColor_ = color;
+	flashTimer_ = Shooter::Config::kPhaseFlashTime;
+}
+
+void GameScene::RebuildPhaseHud(int phaseCount) {
+	AssetFactory* assetFactory = GetFramework()->GetAssetFactory();
+	phaseBacks_.clear();
+	phaseFills_.clear();
+	const float gap = Shooter::Config::kPhaseBarGap;
+	const float border = Shooter::Config::kPhaseBarBorder;
+	const float height = Shooter::Config::kPhaseBarHeight;
+	const float segmentWidth = (Shooter::Config::kPhaseBarWidth - gap * static_cast<float>(phaseCount - 1)) / static_cast<float>((std::max)(phaseCount, 1));
+	const float left = (static_cast<float>(WinApp::kClientWidth) - Shooter::Config::kPhaseBarWidth) * 0.5f;
+	for (int i = 0; i < phaseCount; ++i) {
+		const float x = left + static_cast<float>(i) * (segmentWidth + gap);
+		phaseBacks_.push_back(Shooter::CreateColorBox(assetFactory, x, Shooter::Config::kPhaseBarTop, segmentWidth, height, Vector4{ 0.0f, 0.0f, 0.0f, 0.6f }));
+		phaseFills_.push_back(Shooter::CreateColorBox(assetFactory, x + border, Shooter::Config::kPhaseBarTop + border, 0.0f, height - border * 2.0f, Vector4{ 1.0f, 1.0f, 1.0f, 1.0f }));
+	}
+}
+
+void GameScene::UpdatePhaseHud() {
+	const Shooter::PhaseFlowParams& flow = Params().flow;
+	const int phaseCount = static_cast<int>(flow.phases.size());
+	if (static_cast<int>(phaseBacks_.size()) != phaseCount) {
+		RebuildPhaseHud(phaseCount); // 調整の画面で、フェーズの数が変わった
+	}
+	if (phaseBacks_.empty()) {
+		return;
+	}
+	const float border = Shooter::Config::kPhaseBarBorder;
+	const Vector2 backSize = phaseBacks_[0]->GetSize();
+	const float fullWidth = backSize.x - border * 2.0f;
+	const float fillHeight = backSize.y - border * 2.0f;
+	const int current = phases_.GetPhaseIndex();
+	const bool inBreak = phases_.GetStage() == Shooter::PhaseStage::kBreak;
+	const float pulse = 0.5f + 0.5f * std::sin(hudTime_ * 10.0f);
+
+	for (int i = 0; i < phaseCount; ++i) {
+		float ratio = 0.0f;
+		Vector4 fillColor = { 0.85f, 0.92f, 1.0f, 1.0f };   // 戦闘中のフェーズ: 白に近い青
+		Vector4 backColor = { 0.0f, 0.0f, 0.0f, 0.6f };
+		if (i < phases_.GetClearedCount()) {
+			ratio = 1.0f;
+			fillColor = { 1.0f, 0.8f, 0.25f, 1.0f };         // 生き残ったフェーズ: 金色
+		} else if (i == current && phases_.IsBattle()) {
+			ratio = phases_.GetPhaseProgress(flow);
+		} else if (inBreak && i == current + 1) {
+			backColor = { 1.0f, 1.0f, 1.0f, 0.15f + 0.35f * pulse }; // 次に始まるフェーズ: 枠が点滅する
+		}
+		phaseBacks_[static_cast<size_t>(i)]->SetColor(backColor);
+		phaseFills_[static_cast<size_t>(i)]->SetSize(Vector2{ fullWidth * ratio, fillHeight });
+		phaseFills_[static_cast<size_t>(i)]->SetColor(fillColor);
+	}
+}
+
+void GameScene::FinishPlay(bool cleared) {
+	Shooter::GameResult result;
+	result.kills = enemies_.GetKillCount();
+	result.survivalTime = survivalTime_;
+	result.cleared = cleared;
+	result.phasesCleared = phases_.GetClearedCount();
+	result.phaseCount = static_cast<int>(Params().flow.phases.size());
+	Shooter::GameSession::Get().Record(result); // 結果の画面が読む結果を、ここで確定する
+	LeaveTo("GameOver");
+}
+
+void GameScene::LeaveTo(const char* sceneName) {
+	leaving_ = true;
+	nextScene_ = sceneName;
+	fade_.StartFadeOut();
+}
+
+void GameScene::UpdatePause(float deltaTime) {
+#ifdef USE_IMGUI
+	if (ImGui::GetIO().WantTextInput) {
+		return; // 調整の画面で、数値を打ち込んでいる間は、キー操作をメニューに渡さない（Esc で入力をやめたら、ポーズまで閉じないように）
+	}
+#endif
+	Input* input = GetFramework()->GetInput();
+
+	if (!paused_) {
+		// 開けるのは、遊んでいる間だけ（倒れた・クリアした・次の画面へ移る途中は、開かない）
+		const bool canPause = !leaving_ && !player_.IsDead() && !phases_.IsCleared();
+		if (canPause && Shooter::IsPausePressed(input)) {
+			paused_ = true;
+			pauseCursor_.Reset(kPauseResume); // 開くたびに、一番上（Resume）から
+			pauseTime_ = 0.0f;
+			Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+		}
+		return;
+	}
+
+	if (leaving_) {
+		return; // Retry・Title を選んで、暗転している間は、操作しない
+	}
+	pauseTime_ += deltaTime;
+	if (Shooter::IsPausePressed(input)) {
+		paused_ = false; // 開いたときと同じ操作で、閉じる（Resume と同じ）
+		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+		return;
+	}
+	if (pauseCursor_.Update(Shooter::ReadMenuNav(input), deltaTime)) {
+		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kCursor);
+	}
+	if (Shooter::IsMenuConfirmPressed(input)) {
+		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+		switch (pauseCursor_.GetIndex()) {
+		case kPauseResume:
+			paused_ = false;
+			break;
+		case kPauseRetry:
+			LeaveTo("Game"); // 結果は記録しない（途中でやめたプレイなので）
+			break;
+		case kPauseTitle:
+			LeaveTo("Title");
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+void GameScene::UpdatePauseMenu() {
+	const int selected = pauseCursor_.GetIndex();
+	// 選んでいる項目: 金色の文字と、脈打つ帯。それ以外: 灰色の文字
+	const float pulse = 0.5f + 0.5f * std::sin(pauseTime_ * 6.0f);
+	for (int i = 0; i < kPauseItemCount; ++i) {
+		pauseItems_[i]->SetColor(i == selected ? Vector4{ 1.0f, 0.9f, 0.45f, 1.0f } : Vector4{ 0.55f, 0.57f, 0.65f, 1.0f });
+	}
+	const Vector2& itemPosition = pauseItems_[selected]->GetPosition();
+	const Vector2& highlightPosition = pauseHighlight_->GetPosition();
+	pauseHighlight_->SetPosition(Vector2{ highlightPosition.x, itemPosition.y });
+	pauseHighlight_->SetColor(Vector4{ 1.0f, 0.8f, 0.25f, 0.18f + 0.17f * pulse });
 }
 
 void GameScene::GetScreenBasis(Vector2* outRight, Vector2* outUp) const {
@@ -177,9 +413,16 @@ bool GameScene::IsFireHeld() const {
 void GameScene::Update() {
 	Framework* framework = GetFramework();
 	const float deltaTime = framework->GetDeltaTime();
-	CameraManager* cameraMgr = framework->GetCameraManager();
 
 #ifdef USE_IMGUI
+	CameraManager* cameraMgr = framework->GetCameraManager();
+	const Shooter::GameParams& params = Params();
+
+	// 調整の画面: 書き換えた値は、すぐに効く。アリーナの広さが変わったら、壁を並べ直す
+	if (paramsEditor_.Draw(Shooter::GameParamsStore::Get(), Shooter::Config::kGameParamsPath, deltaTime).arenaChanged) {
+		ApplyArenaSize();
+	}
+
 	ImGui::Begin("Shooter");
 	ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
 	ImGui::Text("Move: WASD / Arrow keys / Left stick");
@@ -189,17 +432,28 @@ void GameScene::Update() {
 	if (player_.IsDead()) {
 		ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "DEAD - going to Game Over (Enter / Click / Start / A to skip)");
 	}
+	if (paused_) {
+		ImGui::TextColored(ImVec4(1.0f, 0.9f, 0.4f, 1.0f), "PAUSED (Esc / Menu to resume)");
+	}
+	{
+		const char* stageNames[] = { "Battle", "Break", "Cleared" };
+		ImGui::Text("Phase: %d / %d  %s  %.1f s", phases_.GetPhaseIndex() + 1, static_cast<int>(params.flow.phases.size()),
+			stageNames[static_cast<int>(phases_.GetStage())], phases_.GetStageElapsed());
+		if (ImGui::Button("Skip Phase")) {
+			HandlePhaseResult(phases_.SkipBattle(params.flow));
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Restart")) {
+			ChangeScene("Game");
+		}
+	}
 	ImGui::Text("Enemies: %d", static_cast<int>(enemies_.GetActiveCount()));
 	bool spawning = enemies_.IsSpawningEnabled();
 	if (ImGui::Checkbox("Spawn Enemies", &spawning)) {
 		enemies_.SetSpawningEnabled(spawning);
 	}
 	if (ImGui::Button("Clear Enemies")) {
-		enemies_.Clear();
-	}
-	int maxBounces = bullets_.GetMaxBounces();
-	if (ImGui::SliderInt("Max Bounces", &maxBounces, 0, 5)) {
-		bullets_.SetMaxBounces(maxBounces);
+		enemies_.DestroyAll(feedback_);
 	}
 	ImGui::Checkbox("Show Colliders", &showColliders_);
 	if (ImGui::Button("Open Demo Scene")) {
@@ -211,65 +465,19 @@ void GameScene::Update() {
 	ImGui::End();
 #endif
 
-	Vector2 screenRight, screenUp;
-	GetScreenBasis(&screenRight, &screenUp);
-
-	// 照準 → 自機の移動と向き → 発射 の順（照準は、直前のカメラの位置で決まる）
-	UpdateAim(screenRight, screenUp);
-	player_.Update(deltaTime, ReadMoveDirection(screenRight, screenUp), aiming_ ? aimDirection_ : Vector3{ 0.0f, 0.0f, 0.0f }, arena_);
-
-	// 倒れている間は、撃てない
-	const bool canFire = !player_.IsDead();
-	const int shots = Shooter::ConsumeShots(fireCooldown_, deltaTime, canFire && IsFireHeld(), Shooter::Config::kFireInterval);
-	if (shots > 0) {
-		// 撃つ向き: 狙っていればその向き。ゲームパッドで右スティックを離していれば、自機が向いている向き
-		const Vector3 fireDirection = aiming_ ? aimDirection_ : Vector3{ std::sin(player_.GetYaw()), 0.0f, std::cos(player_.GetYaw()) };
-		// 弾は、自機の位置から、少し前に出た高さ（弾の高さ）で発射する
-		const Vector3 muzzle = player_.GetPosition() + fireDirection * Shooter::Config::kMuzzleDistance + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
-		for (int i = 0; i < shots; ++i) {
-			bullets_.Fire(muzzle, fireDirection, feedback_);
-		}
-	}
-	// 戦闘: 敵が動いてから、弾の命中を調べる（最新の敵の位置に対して）。そのあと、敵が自機に触れていたらダメージ
-	enemies_.Update(deltaTime, player_.GetPosition(), Shooter::Config::kPlayerRadius, arena_);
-	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_);
-	if (!player_.IsDead() && enemies_.IsTouchingPlayer(player_.GetPosition(), Shooter::Config::kPlayerRadius)) {
-		// 無敵中は、ダメージを受けないので、何も起きない。受けたら、被弾の演出と音（倒れたなら、倒れた演出）
-		if (player_.TakeDamage(Shooter::Config::kContactDamage)) {
-			const Vector3 chest = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kPlayerChestHeight, 0.0f };
-			feedback_.Push(player_.IsDead() ? Shooter::FeedbackType::kPlayerDied : Shooter::FeedbackType::kPlayerHit, chest);
-		}
-	}
-
-	// ゲームの流れ: 生きている間は、生存時間を進める。倒れたら、少し待って（または決定の操作で）、暗転してゲームオーバーへ
-	if (!player_.IsDead()) {
-		survivalTime_ += deltaTime;
+	// ポーズ: 開閉と、メニューの操作。開いている間は、ゲームの時間を止める（調整の画面は、そのまま使える）
+	UpdatePause(deltaTime);
+	if (!paused_) {
+		UpdateGameplay(deltaTime);
 	} else {
-		deathTimer_ += deltaTime;
-		const bool skip = deathTimer_ > Shooter::Config::kDeathSkipLockTime && Shooter::IsConfirmPressed(framework->GetInput());
-		if (!leaving_ && (deathTimer_ >= Shooter::Config::kDeathToResultDelay || skip)) {
-			if (skip) {
-				Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
-			}
-			leaving_ = true;
-			Shooter::GameResult result;
-			result.kills = enemies_.GetKillCount();
-			result.survivalTime = survivalTime_;
-			Shooter::GameSession::Get().Record(result); // ゲームオーバー画面が読む結果を、ここで確定する
-			fade_.StartFadeOut();
-		}
+		UpdatePhaseHud(); // 止まっている間に、調整の画面でフェーズの数を変えても、ゲージが合うように
 	}
+	UpdatePauseMenu();
+
 	fade_.Update(deltaTime);
 	if (leaving_ && fade_.IsFadeOutFinished()) {
-		ChangeScene("GameOver");
+		ChangeScene(nextScene_);
 	}
-	UpdateHud();
-
-	// 照準の円盤の位置
-	reticle_->GetTranslate() = Vector3{ aimPoint_.x, 0.03f, aimPoint_.z };
-
-	// 追従カメラは、自機の更新後に動かす
-	cameraMgr->GetController()->Update(deltaTime);
 
 	// 演出と効果音: このフレームに起きた出来事を、まとめて処理する。そのあと、パーティクルを進める（カメラが動いたあとに）
 	for (const Shooter::FeedbackEvent& event : feedback_.GetEvents()) {
@@ -280,7 +488,9 @@ void GameScene::Update() {
 		effects_.Handle(event);
 	}
 	feedback_.Clear();
-	effects_.Update(framework, deltaTime);
+	if (!paused_) {
+		effects_.Update(framework, deltaTime);
+	}
 
 	if (showColliders_) {
 		DebugDraw* debugDraw = framework->GetDebugDraw();
@@ -294,6 +504,81 @@ void GameScene::Update() {
 			debugDraw->Line(from, Vector3{ aimPoint_.x, Shooter::Config::kBulletHeight, aimPoint_.z }, Vector4{ 1.0f, 0.4f, 0.3f, 0.6f });
 		}
 	}
+}
+
+void GameScene::UpdateGameplay(float deltaTime) {
+	Framework* framework = GetFramework();
+	CameraManager* cameraMgr = framework->GetCameraManager();
+	const Shooter::GameParams& params = Params();
+
+	Vector2 screenRight, screenUp;
+	GetScreenBasis(&screenRight, &screenUp);
+
+	// 照準 → 自機の移動と向き → 発射 の順（照準は、直前のカメラの位置で決まる）
+	UpdateAim(screenRight, screenUp);
+	player_.Update(deltaTime, ReadMoveDirection(screenRight, screenUp), aiming_ ? aimDirection_ : Vector3{ 0.0f, 0.0f, 0.0f }, arena_);
+
+	// 倒れている間は、撃てない
+	const bool canFire = !player_.IsDead();
+	const int shots = Shooter::ConsumeShots(fireCooldown_, deltaTime, canFire && IsFireHeld(), params.shot.fireInterval);
+	if (shots > 0) {
+		// 撃つ向き: 狙っていればその向き。ゲームパッドで右スティックを離していれば、自機が向いている向き
+		const Vector3 fireDirection = aiming_ ? aimDirection_ : Vector3{ std::sin(player_.GetYaw()), 0.0f, std::cos(player_.GetYaw()) };
+		// 弾は、自機の位置から、少し前に出た高さ（弾の高さ）で発射する
+		const Vector3 muzzle = player_.GetPosition() + fireDirection * Shooter::Config::kMuzzleDistance + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
+		for (int i = 0; i < shots; ++i) {
+			bullets_.Fire(muzzle, fireDirection, feedback_);
+		}
+	}
+	// フェーズ: 時間を進める（フェーズを越えたら、敵を一掃する）。敵は、戦闘中だけ出てくる
+	UpdatePhases(deltaTime);
+
+	// 戦闘: 敵が動いてから、弾の命中を調べる（最新の敵の位置に対して）。そのあと、敵が自機に触れていたらダメージ
+	enemies_.Update(deltaTime, player_.GetPosition(), Shooter::Config::kPlayerRadius, arena_, phases_.GetCurrentPhase(params.flow), phases_.IsBattle());
+	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_);
+	if (!player_.IsDead() && !phases_.IsCleared() && enemies_.IsTouchingPlayer(player_.GetPosition(), Shooter::Config::kPlayerRadius)) {
+		// 無敵中は、ダメージを受けないので、何も起きない。受けたら、被弾の演出と音（倒れたなら、倒れた演出）
+		if (player_.TakeDamage(params.enemy.contactDamage)) {
+			const Vector3 chest = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kPlayerChestHeight, 0.0f };
+			feedback_.Push(player_.IsDead() ? Shooter::FeedbackType::kPlayerDied : Shooter::FeedbackType::kPlayerHit, chest);
+		}
+	}
+
+	// ゲームの流れ: 生きている間は、生存時間を進める（クリアしたら止める）。
+	// 倒れたら、またはクリアしたら、少し待って（または決定の操作で）、暗転して結果の画面へ
+	if (phases_.IsCleared()) {
+		clearTimer_ += deltaTime;
+		const bool skip = clearTimer_ > Shooter::Config::kDeathSkipLockTime && Shooter::IsConfirmPressed(framework->GetInput());
+		if (!leaving_ && (clearTimer_ >= Shooter::Config::kClearToResultDelay || skip)) {
+			if (skip) {
+				Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+			}
+			FinishPlay(true);
+		}
+	} else if (!player_.IsDead()) {
+		survivalTime_ += deltaTime;
+	} else {
+		deathTimer_ += deltaTime;
+		const bool skip = deathTimer_ > Shooter::Config::kDeathSkipLockTime && Shooter::IsConfirmPressed(framework->GetInput());
+		if (!leaving_ && (deathTimer_ >= Shooter::Config::kDeathToResultDelay || skip)) {
+			if (skip) {
+				Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+			}
+			FinishPlay(false);
+		}
+	}
+
+	UpdateHud();
+	hudTime_ += deltaTime;
+	UpdatePhaseHud();
+	flashTimer_ = (std::max)(0.0f, flashTimer_ - deltaTime);
+	flashOverlay_->SetColor(Vector4{ flashColor_.x, flashColor_.y, flashColor_.z, flashColor_.w * (flashTimer_ / Shooter::Config::kPhaseFlashTime) });
+
+	// 照準の円盤の位置
+	reticle_->GetTranslate() = Vector3{ aimPoint_.x, 0.03f, aimPoint_.z };
+
+	// 追従カメラは、自機の更新後に動かす
+	cameraMgr->GetController()->Update(deltaTime);
 }
 
 void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
@@ -324,8 +609,26 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	if (player_.IsDead()) {
 		deathOverlay_->Draw();
 	}
+	if (flashTimer_ > 0.0f) {
+		flashOverlay_->Draw();
+	}
 	hpBack_->Draw();
 	hpFill_->Draw();
+	for (size_t i = 0; i < phaseBacks_.size(); ++i) {
+		phaseBacks_[i]->Draw();
+		phaseFills_[i]->Draw();
+	}
+	if (paused_) {
+		// ポーズのメニュー: 画面を暗くして、その上に重ねる
+		pauseDim_->Draw();
+		pausePanel_->Draw();
+		pauseTitle_->Draw();
+		pauseHighlight_->Draw();
+		for (auto& item : pauseItems_) {
+			item->Draw();
+		}
+		pauseHint_->Draw();
+	}
 	fade_.Draw(); // 暗転は、最後に重ねる
 }
 

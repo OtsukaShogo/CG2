@@ -19,7 +19,8 @@ constexpr float kBodyWidth = Config::kEnemyRadius * 2.0f * 0.9f;
 
 } // namespace
 
-void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity) {
+void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
+	params_ = params;
 	auto box = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
 	pool_ = std::make_unique<ObjectPool<Enemy>>(capacity, [&](size_t) {
 		Enemy enemy;
@@ -33,7 +34,7 @@ void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity) {
 	scratch_.reserve(capacity);
 }
 
-bool EnemyManager::SpawnAt(const Vector3& position) {
+bool EnemyManager::SpawnAt(const Vector3& position, int hp) {
 	Enemy* enemy = pool_->Acquire();
 	if (!enemy) {
 		return false;
@@ -43,7 +44,7 @@ bool EnemyManager::SpawnAt(const Vector3& position) {
 	enemy->velocity = Vector3{ 0.0f, 0.0f, 0.0f };
 	enemy->yaw = 0.0f;
 	enemy->age = 0.0f;
-	enemy->health = MakeHealth(Config::kEnemyHp);
+	enemy->health = MakeHealth((std::max)(hp, 1));
 	enemy->hitFlash = 0.0f;
 	SyncModels(*enemy);
 	return true;
@@ -68,17 +69,22 @@ void EnemyManager::SyncModels(Enemy& enemy) {
 	enemy.eye->GetRotate() = Vector3{ 0.0f, enemy.yaw, 0.0f };
 }
 
-void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float playerRadius, const Arena& arena) {
+void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float playerRadius, const Arena& arena, const PhaseParams& phase, bool spawnAllowed) {
 	const Vector2 halfExtent = arena.GetHalfExtent();
+	const EnemyParams& tuning = params_->enemy;
 
-	// 1) 出現: アリーナの外周の、自機から離れた位置に
-	if (spawningEnabled_) {
-		const int spawns = ConsumeSpawns(spawnTimer_, deltaTime, Config::kEnemySpawnInterval,
-			static_cast<int>(pool_->GetActiveCount()), Config::kEnemyMaxAlive);
+	// 1) 出現: アリーナの外周の、自機から離れた位置に。間隔・上限・体力は、フェーズで決まる
+	if (spawningEnabled_ && spawnAllowed) {
+		const int spawns = ConsumeSpawns(spawnTimer_, deltaTime, phase.spawnInterval,
+			static_cast<int>(pool_->GetActiveCount()), phase.maxAlive);
 		for (int i = 0; i < spawns; ++i) {
-			SpawnAt(ChooseSpawnPoint(random_, halfExtent.x, halfExtent.y, Config::kEnemySpawnMargin, playerPosition, Config::kEnemySpawnMinDistance));
+			SpawnAt(ChooseSpawnPoint(random_, halfExtent.x, halfExtent.y, Config::kEnemySpawnMargin, playerPosition, tuning.spawnMinDistance),
+				tuning.hp + phase.hpBonus);
 		}
+	} else {
+		spawnTimer_ = 0.0f; // 出現を再開したとき、すぐに1体目が出る（間隔の途中から始めない）
 	}
+	const float speed = tuning.speed * phase.speedScale;
 
 	// 2) 追跡: 自機へ向かって、加速しながら進む（出現演出の間は、動かない）
 	scratch_.clear();
@@ -88,12 +94,12 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 		if (enemy.age < Config::kEnemySpawnInTime) {
 			continue;
 		}
-		const Vector3 target = DirectionToTarget(enemy.position, playerPosition) * Config::kEnemySpeed;
-		enemy.velocity = ApproachVelocity(enemy.velocity, target, Config::kEnemyAcceleration * deltaTime);
+		const Vector3 target = DirectionToTarget(enemy.position, playerPosition) * speed;
+		enemy.velocity = ApproachVelocity(enemy.velocity, target, tuning.acceleration * deltaTime);
 		enemy.position += enemy.velocity * deltaTime;
 
 		if (Length(enemy.velocity) > 0.3f) {
-			enemy.yaw = RotateTowardsAngle(enemy.yaw, YawFromDirection(enemy.velocity, enemy.yaw), Config::kEnemyTurnSpeed * deltaTime);
+			enemy.yaw = RotateTowardsAngle(enemy.yaw, YawFromDirection(enemy.velocity, enemy.yaw), tuning.turnSpeed * deltaTime);
 		}
 		scratch_.push_back(&enemy);
 	}
@@ -187,6 +193,16 @@ bool EnemyManager::IsTouchingPlayer(const Vector3& playerPosition, float playerR
 		}
 	}
 	return false;
+}
+
+int EnemyManager::DestroyAll(FeedbackQueue& feedback) {
+	int count = 0;
+	for (Enemy& enemy : *pool_) {
+		feedback.Push(FeedbackType::kEnemyKilled, enemy.position + Vector3{ 0.0f, Config::kEnemyHeight * 0.5f, 0.0f });
+		++count;
+	}
+	pool_->ReleaseAll(); // 撃破数は、そのまま
+	return count;
 }
 
 void EnemyManager::Clear() {

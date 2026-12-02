@@ -136,6 +136,33 @@ TEST_CASE(GameSession_BestPrefersKillsThenTime) {
 	CHECK(session.GetBest().kills == 11);
 }
 
+TEST_CASE(GameSession_ClearAndPhasesComeBeforeKills) {
+	GameResult cleared = Result(3, 150.0f);
+	cleared.cleared = true;
+	cleared.phasesCleared = 3;
+	GameResult phase2 = Result(80, 90.0f);
+	phase2.phasesCleared = 2;
+	GameResult phase1 = Result(200, 60.0f);
+	phase1.phasesCleared = 1;
+
+	// クリアしたものが、撃破数より優先。越えたフェーズが多いものが、次に優先
+	CHECK(IsBetterResult(cleared, phase2));
+	CHECK(IsBetterResult(phase2, phase1));
+	CHECK(!IsBetterResult(phase1, phase2));
+	CHECK(!IsBetterResult(cleared, cleared)); // 同じ記録は、良くない
+
+	GameSession session;
+	session.Record(phase1);
+	CHECK(session.Record(phase2));
+	CHECK(session.Record(cleared));
+	CHECK(session.GetBest().cleared);
+	CHECK(!session.Record(phase1));
+	// クリアどうしは、撃破数で比べる
+	GameResult betterClear = cleared;
+	betterClear.kills = 4;
+	CHECK(session.Record(betterClear));
+}
+
 TEST_CASE(GameSession_BeginPlayKeepsBest) {
 	GameSession session;
 	session.Record(Result(7, 20.0f));

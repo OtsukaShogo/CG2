@@ -1,4 +1,5 @@
 #include "Arena.h"
+#include <algorithm>
 #include "ShooterConfig.h"
 #include "../../Engine/DebugTools/DebugDraw.h"
 #include "../../Engine/Math/TransformMatrix.h"
@@ -7,9 +8,37 @@ using namespace Engine;
 
 namespace Shooter {
 
-void Arena::Initialize(AssetFactory* assetFactory) {
-	const float halfW = Config::kArenaHalfWidth;
-	const float halfD = Config::kArenaHalfDepth;
+namespace {
+
+constexpr float kTileSize = 4.0f; // 地面の画像1枚が対応する長さ
+
+} // namespace
+
+void Arena::Initialize(AssetFactory* assetFactory, const ArenaParams& size) {
+	// 地面: 水平な板に、目立たない格子の画像を繰り返して貼る（動いていることが分かりやすいように）
+	groundTexture_ = assetFactory->LoadTexture("Resource/ground.png");
+	ground_ = assetFactory->CreateModelInstance(assetFactory->CreatePrimitiveModelData(PrimitiveType::kPlane));
+	ground_->SetTextureHandle(groundTexture_.gpuHandle);
+	ground_->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 1.0f });
+
+	// 壁: 判定の大きさに合わせた箱
+	auto boxData = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
+	for (int i = 0; i < kWallCount; ++i) {
+		wallModels_[i] = assetFactory->CreateModelInstance(boxData);
+		wallModels_[i]->SetColor(Vector4{ 0.55f, 0.35f, 0.3f, 1.0f });
+	}
+
+	Resize(size);
+}
+
+void Arena::Resize(const ArenaParams& size) {
+	halfExtent_ = Vector2{ size.halfWidth, size.halfDepth };
+	Layout();
+}
+
+void Arena::Layout() {
+	const float halfW = halfExtent_.x;
+	const float halfD = halfExtent_.y;
 	const float thick = Config::kWallThickness;
 	const float height = Config::kWallHeight;
 
@@ -19,26 +48,21 @@ void Arena::Initialize(AssetFactory* assetFactory) {
 	walls_[2] = AABB{ Vector3{ -halfW - thick, 0.0f, -halfD }, Vector3{ -halfW, height, halfD } };                 // 左
 	walls_[3] = AABB{ Vector3{ halfW, 0.0f, -halfD }, Vector3{ halfW + thick, height, halfD } };                   // 右
 
-	// 地面: 水平な板を、アリーナの大きさに広げ、目立たない格子の画像を繰り返して貼る（動いていることが分かりやすいように）
-	constexpr float kTileSize = 4.0f;
-	groundTexture_ = assetFactory->LoadTexture("Resource/ground.png");
-	ground_ = assetFactory->CreateModelInstance(assetFactory->CreatePrimitiveModelData(PrimitiveType::kPlane));
+	// 地面: アリーナの大きさに広げ、1枚の画像が kTileSize の長さに対応するよう、UVを拡大する
 	ground_->GetScale() = Vector3{ halfW * 2.0f, 1.0f, halfD * 2.0f };
-	ground_->SetTextureHandle(groundTexture_.gpuHandle);
-	ground_->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 1.0f });
-	// 1枚の画像が、kTileSize の長さに対応するよう、UVを拡大する
 	ground_->GetMaterial().GetUVTransform() = MakeScaleMatrix(Vector3{ halfW * 2.0f / kTileSize, halfD * 2.0f / kTileSize, 1.0f });
 
-	// 壁の見た目: 判定の大きさに合わせた箱
-	auto boxData = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
+	// 壁の見た目: 判定の大きさに合わせる
 	for (int i = 0; i < kWallCount; ++i) {
-		wallModels_[i] = assetFactory->CreateModelInstance(boxData);
-		const Vector3 center = (walls_[i].min + walls_[i].max) * 0.5f;
-		const Vector3 size = walls_[i].max - walls_[i].min;
-		wallModels_[i]->GetTranslate() = center;
-		wallModels_[i]->GetScale() = size;
-		wallModels_[i]->SetColor(Vector4{ 0.55f, 0.35f, 0.3f, 1.0f });
+		wallModels_[i]->GetTranslate() = (walls_[i].min + walls_[i].max) * 0.5f;
+		wallModels_[i]->GetScale() = walls_[i].max - walls_[i].min;
 	}
+}
+
+Vector3 Arena::ClampInside(const Vector3& position, float margin) const {
+	const float limitX = (std::max)(0.0f, halfExtent_.x - margin);
+	const float limitZ = (std::max)(0.0f, halfExtent_.y - margin);
+	return Vector3{ (std::clamp)(position.x, -limitX, limitX), position.y, (std::clamp)(position.z, -limitZ, limitZ) };
 }
 
 void Arena::Draw(const Matrix4x4& viewProjection) {
@@ -73,7 +97,7 @@ Vector3 Arena::ResolveCapsule(Capsule& capsule) const {
 }
 
 Vector2 Arena::GetHalfExtent() const {
-	return Vector2{ Config::kArenaHalfWidth, Config::kArenaHalfDepth };
+	return halfExtent_;
 }
 
 void Arena::DrawDebug(DebugDraw& debugDraw) const {

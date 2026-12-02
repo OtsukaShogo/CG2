@@ -15,6 +15,8 @@ enum class SeId {
 	kEnemyKill,  //!< 敵の撃破
 	kConfirm,    //!< 決定
 	kBounce,     //!< 弾が壁で跳ね返る
+	kPhaseClear, //!< フェーズを生き残った
+	kCursor,     //!< メニューのカーソルを動かす
 	kCount,
 };
 

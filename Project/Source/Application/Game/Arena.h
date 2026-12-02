@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <memory>
+#include "GameParams.h"
 #include "../../Engine/Collision/Collision3D.h"
 #include "../../Engine/Graphics/AssetFactory.h"
 #include "../../Engine/Graphics/TextureManager.h"
@@ -12,14 +13,24 @@ namespace Engine { class DebugDraw; }
 namespace Shooter {
 
 /// <summary>
-/// 壁で囲まれた、固定の戦場。地面と4枚の壁（見た目と判定）を持つ
+/// 壁で囲まれた戦場。地面と4枚の壁（見た目と判定）を持つ。広さは、遊びながら変えられる
 /// </summary>
 class Arena {
 public:
 	/// <summary>
-	/// 地面と壁のモデルを作る
+	/// 地面と壁のモデルを作り、指定の広さに並べる
 	/// </summary>
-	void Initialize(Engine::AssetFactory* assetFactory);
+	void Initialize(Engine::AssetFactory* assetFactory, const ArenaParams& size);
+
+	/// <summary>
+	/// 広さを変える（壁の判定と、地面・壁の見た目を、並べ直す）
+	/// </summary>
+	void Resize(const ArenaParams& size);
+
+	/// <summary>
+	/// 位置を、アリーナの内側（壁から margin だけ離れた範囲）に収める。高さは変えない
+	/// </summary>
+	[[nodiscard]] Engine::Vector3 ClampInside(const Engine::Vector3& position, float margin) const;
 
 	/// <summary>
 	/// 地面と壁を描画する
@@ -50,6 +61,12 @@ public:
 private:
 	static constexpr int kWallCount = 4;
 
+	/// <summary>
+	/// 今の広さで、壁の判定と、地面・壁の見た目を並べる
+	/// </summary>
+	void Layout();
+
+	Engine::Vector2 halfExtent_ = { 0.0f, 0.0f };
 	std::array<Engine::AABB, 4> walls_ = {};
 	std::unique_ptr<Engine::Model> ground_;
 	std::array<std::unique_ptr<Engine::Model>, kWallCount> wallModels_;

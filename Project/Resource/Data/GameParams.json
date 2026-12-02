@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "arena": {
+    "halfWidth": 20,
+    "halfDepth": 14
+  },
+  "player": {
+    "speed": 7,
+    "acceleration": 60,
+    "deceleration": 80,
+    "turnSpeed": 14,
+    "maxHp": 5,
+    "invulnerableTime": 1
+  },
+  "shot": {
+    "fireInterval": 0.12,
+    "bulletSpeed": 26,
+    "bulletLifetime": 1.5,
+    "bulletRadius": 0.15,
+    "damage": 1,
+    "maxBounces": 2,
+    "radiusPerBounce": 0.1,
+    "damagePerBounce": 1
+  },
+  "enemy": {
+    "speed": 3.5,
+    "acceleration": 25,
+    "turnSpeed": 10,
+    "hp": 3,
+    "contactDamage": 1,
+    "spawnMinDistance": 14
+  },
+  "flow": {
+    "breakTime": 3,
+    "phases": [
+      {
+        "duration": 40,
+        "spawnInterval": 1,
+        "maxAlive": 15,
+        "speedScale": 1,
+        "hpBonus": 0
+      },
+      {
+        "duration": 50,
+        "spawnInterval": 0.75,
+        "maxAlive": 25,
+        "speedScale": 1.1,
+        "hpBonus": 0
+      },
+      {
+        "duration": 60,
+        "spawnInterval": 0.6,
+        "maxAlive": 35,
+        "speedScale": 1.2,
+        "hpBonus": 1
+      }
+    ]
+  }
+}

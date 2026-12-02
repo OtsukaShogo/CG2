@@ -19,11 +19,12 @@ Vector3 V3(float x, float y, float z) { return Vector3{ x, y, z }; }
 const FeedbackType kAllTypes[] = {
 	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletHitWall, FeedbackType::kBulletBounced,
 	FeedbackType::kEnemyHit, FeedbackType::kEnemyKilled, FeedbackType::kPlayerHit, FeedbackType::kPlayerDied,
+	FeedbackType::kPhaseCleared,
 };
 
 const EffectId kAllEffects[] = {
 	EffectId::kMuzzleFlash, EffectId::kBulletTrail, EffectId::kBulletImpact, EffectId::kBounceSpark, EffectId::kEnemyHit,
-	EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath,
+	EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath, EffectId::kPhaseClear,
 };
 
 } // namespace
@@ -108,6 +109,15 @@ TEST_CASE(FeedbackSpec_BurstsAreValid) {
 	}
 }
 
+TEST_CASE(FeedbackSpec_PhaseClearIsBigAndAudible) {
+	const FeedbackSpec spec = GetFeedbackSpec(FeedbackType::kPhaseCleared);
+	CHECK(spec.se == SeId::kPhaseClear);
+	CHECK(spec.effect == EffectId::kPhaseClear);
+	CHECK(std::strlen(GetSePath(SeId::kPhaseClear)) > 0);
+	// フェーズを越えた演出は、敵の撃破より、派手
+	CHECK(MakeBurst(EffectId::kPhaseClear, V3(0, 0, 1)).count > MakeBurst(EffectId::kEnemyKill, V3(0, 0, 1)).count);
+}
+
 TEST_CASE(FeedbackSpec_BounceHasSoundAndSpark) {
 	const FeedbackSpec spec = GetFeedbackSpec(FeedbackType::kBulletBounced);
 	CHECK(spec.se == SeId::kBounce);
@@ -166,7 +176,7 @@ TEST_CASE(FeedbackSpec_DirectionalBurstsFollowDirection) {
 }
 
 TEST_CASE(FeedbackSpec_NonDirectionalBurstsSpreadEverywhere) {
-	for (EffectId id : { EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath }) {
+	for (EffectId id : { EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath, EffectId::kPhaseClear }) {
 		const EffectBurst b = MakeBurst(id, V3(0, 0, 1));
 		CHECK(b.spreadAngle >= kPi - 1e-4f);           // 全方向
 	}

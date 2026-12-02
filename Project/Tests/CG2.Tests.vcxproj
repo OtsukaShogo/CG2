@@ -91,6 +91,10 @@
     <ClCompile Include="GameFlowTests.cpp" />
     <ClCompile Include="ParticleEffectMathTests.cpp" />
     <ClCompile Include="FeedbackTests.cpp" />
+    <ClCompile Include="JsonTests.cpp" />
+    <ClCompile Include="GameParamsTests.cpp" />
+    <ClCompile Include="PhaseDirectorTests.cpp" />
+    <ClCompile Include="MenuCursorTests.cpp" />
     <!-- テスト対象のソース（D3D12に依存しない、CPUだけで動くもの） -->
     <ClCompile Include="..\Source\Engine\Math\Matrix4x4.cpp" />
     <ClCompile Include="..\Source\Engine\Math\Quaternion.cpp" />
@@ -109,6 +113,10 @@
     <ClCompile Include="..\Source\Application\Game\AudioTable.cpp" />
     <ClCompile Include="..\Source\Application\Game\FeedbackEvent.cpp" />
     <ClCompile Include="..\Source\Application\Game\FeedbackSpec.cpp" />
+    <ClCompile Include="..\Source\Engine\Utility\Json.cpp" />
+    <ClCompile Include="..\Source\Application\Game\GameParams.cpp" />
+    <ClCompile Include="..\Source\Application\Game\PhaseDirector.cpp" />
+    <ClCompile Include="..\Source\Application\Game\MenuCursor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />

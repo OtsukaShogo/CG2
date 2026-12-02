@@ -43,6 +43,7 @@ FeedbackSpec GetFeedbackSpec(FeedbackType type) {
 	case FeedbackType::kEnemyKilled:   return { SeId::kEnemyKill, EffectId::kEnemyKill };
 	case FeedbackType::kPlayerHit:     return { SeId::kPlayerHit, EffectId::kPlayerHit };
 	case FeedbackType::kPlayerDied:    return { SeId::kPlayerHit, EffectId::kPlayerDeath };
+	case FeedbackType::kPhaseCleared:  return { SeId::kPhaseClear, EffectId::kPhaseClear };
 	}
 	return {};
 }
@@ -169,6 +170,18 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.positionJitter = { 0.25f, 0.4f, 0.25f };
 		b.acceleration = { 0.0f, -2.0f, 0.0f };
 		b.drag = 1.8f;
+		break;
+
+	case EffectId::kPhaseClear: // 自機の周りに、金色の光が、大きく、ゆっくり広がる
+		b.count = 90;
+		b.speedMin = 4.0f; b.speedMax = 14.0f;
+		b.lifetimeMin = 0.6f; b.lifetimeMax = 1.2f;
+		b.sizeMin = 0.4f; b.sizeMax = 0.9f;
+		b.endSizeRatio = 0.3f;
+		b.startColor = { 1.0f, 0.95f, 0.6f, 1.0f };
+		b.endColor = { 1.0f, 0.65f, 0.1f, 0.0f };
+		b.positionJitter = { 0.3f, 0.5f, 0.3f };
+		b.drag = 2.2f;
 		break;
 	}
 	return b;

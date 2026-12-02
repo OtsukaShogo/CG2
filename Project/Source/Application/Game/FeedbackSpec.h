@@ -18,6 +18,7 @@ enum class EffectId {
 	kEnemyKill,    //!< 敵を倒した爆発
 	kPlayerHit,    //!< 自機の被弾
 	kPlayerDeath,  //!< 自機が倒れた爆発
+	kPhaseClear,   //!< フェーズを生き残った（自機の周りに、金色の光が大きく広がる）
 };
 
 /// <summary>

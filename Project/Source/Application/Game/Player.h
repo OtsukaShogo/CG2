@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include "CombatMath.h"
+#include "GameParams.h"
 #include "../../Engine/Collision/Collision3D.h"
 #include "../../Engine/Graphics/AssetFactory.h"
 #include "../../Engine/Math/Matrix4x4.h"
@@ -21,7 +22,9 @@ public:
 	/// <summary>
 	/// 見た目のモデル（本体と、向きを示す鼻）を作る
 	/// </summary>
-	void Initialize(Engine::AssetFactory* assetFactory, const Engine::Vector3& startPosition);
+	/// <param name="params">調整値（速さ・体力など）。毎フレーム読むので、書き換えると、すぐに効く（体力の最大は、次のプレイから）。
+	/// 自機より長く残るもの（GameParamsStore の値）を渡す</param>
+	void Initialize(Engine::AssetFactory* assetFactory, const Engine::Vector3& startPosition, const GameParams* params);
 
 	/// <summary>
 	/// 1フレーム分、動かす
@@ -63,6 +66,11 @@ public:
 	[[nodiscard]] const Engine::Vector3& GetVelocity() const { return velocity_; }
 
 	/// <summary>
+	/// 指定の位置へ、すぐに動かす（止まった状態にする。アリーナの広さを変えたときに、内側へ戻すため）
+	/// </summary>
+	void Teleport(const Engine::Vector3& position);
+
+	/// <summary>
 	/// 向き（Y軸まわりの角度。+Zが0）
 	/// </summary>
 	[[nodiscard]] float GetYaw() const { return yaw_; }
@@ -79,6 +87,7 @@ private:
 	void SyncModels();
 
 private:
+	const GameParams* params_ = nullptr;
 	Engine::Vector3 position_ = { 0.0f, 0.0f, 0.0f };
 	Engine::Vector3 velocity_ = { 0.0f, 0.0f, 0.0f };
 	float yaw_ = 0.0f;

@@ -8,7 +8,15 @@ namespace Shooter {
 struct GameResult {
 	int kills = 0;              //!< 倒した敵の数
 	float survivalTime = 0.0f;  //!< 生き延びた時間（秒）
+	bool cleared = false;       //!< 最後のフェーズまで生き残ったか（ゲームクリア）
+	int phasesCleared = 0;      //!< 生き残ったフェーズの数
+	int phaseCount = 0;         //!< フェーズの総数（結果の画面で、いくつ中いくつ越えたかを出す）
 };
+
+/// <summary>
+/// a が b より良い記録か。クリアしたもの → 越えたフェーズが多いもの → 撃破数が多いもの → 生存時間が長いもの、の順に比べる
+/// </summary>
+[[nodiscard]] bool IsBetterResult(const GameResult& a, const GameResult& b);
 
 /// <summary>
 /// シーンをまたいで残る、ゲーム全体の記録（直近の結果と、ベスト）。
@@ -35,8 +43,7 @@ public:
 	void BeginPlay();
 
 	/// <summary>
-	/// プレイが終わったときの結果を記録する。ベストを更新したら true
-	/// （ベストは、撃破数が多いものが優先。同じなら、生存時間が長いもの）
+	/// プレイが終わったときの結果を記録する。ベストを更新したら true（比べ方は IsBetterResult）
 	/// </summary>
 	bool Record(const GameResult& result);
 

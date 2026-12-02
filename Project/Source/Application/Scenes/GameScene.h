@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include <vector>
 #include "../../Engine/Scene/Scene.h"
 #include "../../Engine/3D/Camera.h"
 #include "../../Engine/2D/Sprite.h"
@@ -10,11 +11,15 @@
 #include "../Game/EffectManager.h"
 #include "../Game/EnemyManager.h"
 #include "../Game/FeedbackEvent.h"
+#include "../Game/GameParamsEditor.h"
+#include "../Game/MenuCursor.h"
+#include "../Game/PhaseDirector.h"
 #include "../Game/Player.h"
 #include "../Game/ShootingMath.h"
 
 /// <summary>
-/// ゲーム本体のシーン。壁で囲まれたアリーナで、自機を動かし、狙って弾を撃つ
+/// ゲーム本体のシーン。壁で囲まれたアリーナで、自機を動かし、狙って弾を撃つ。
+/// フェーズごとに敵が強くなり、最後のフェーズを生き残れば、クリア
 /// </summary>
 class GameScene : public Engine::Scene {
 public:
@@ -28,6 +33,66 @@ private:
 	/// 斜め視点・平行投影のカメラを設定し、自機の追従を始める
 	/// </summary>
 	void SetupCamera();
+
+	/// <summary>
+	/// カメラが追従する範囲を、アリーナの広さに合わせる
+	/// </summary>
+	void UpdateCameraBounds();
+
+	/// <summary>
+	/// 調整値のアリーナの広さを反映する（壁を並べ直し、自機を内側へ戻し、敵と弾を消す）
+	/// </summary>
+	void ApplyArenaSize();
+
+	/// <summary>
+	/// フェーズを進め、区切りを処理する（倒れている間は、止める）
+	/// </summary>
+	void UpdatePhases(float deltaTime);
+
+	/// <summary>
+	/// フェーズの区切りの処理（フェーズを越えたら、敵を一掃して、光らせる。次のフェーズが始まったら、光らせる）
+	/// </summary>
+	void HandlePhaseResult(const Shooter::PhaseUpdateResult& result);
+
+	/// <summary>
+	/// 画面を、一瞬光らせる（フェーズの区切り）
+	/// </summary>
+	void StartFlash(const Engine::Vector4& color);
+
+	/// <summary>
+	/// フェーズのゲージを、フェーズの数に合わせて作り直す
+	/// </summary>
+	void RebuildPhaseHud(int phaseCount);
+
+	/// <summary>
+	/// フェーズのゲージの長さ・色を、フェーズの進み具合に合わせる
+	/// </summary>
+	void UpdatePhaseHud();
+
+	/// <summary>
+	/// プレイを終える（結果を記録して、結果の画面へ）。倒れたとき・クリアしたとき
+	/// </summary>
+	void FinishPlay(bool cleared);
+
+	/// <summary>
+	/// 暗転を始め、終わったら、指定のシーンへ移る
+	/// </summary>
+	void LeaveTo(const char* sceneName);
+
+	/// <summary>
+	/// ゲームを1フレーム進める（自機・射撃・フェーズ・敵・弾・ゲームの流れ・HUD・カメラ）。ポーズ中は呼ばない
+	/// </summary>
+	void UpdateGameplay(float deltaTime);
+
+	/// <summary>
+	/// ポーズの開閉と、メニューの操作（選ぶ・決定する）
+	/// </summary>
+	void UpdatePause(float deltaTime);
+
+	/// <summary>
+	/// ポーズのメニューの見た目（選んでいる項目を、明るく、帯で示す）を、カーソルに合わせる
+	/// </summary>
+	void UpdatePauseMenu();
 
 	/// <summary>
 	/// カメラが地面上で向いている向き（画面の右・画面の上）を求める。ゲームのカメラ基準で、デバッグカメラは含まない
@@ -70,6 +135,30 @@ private:
 	std::unique_ptr<Engine::Sprite> hpFill_;
 	std::unique_ptr<Engine::Sprite> deathOverlay_;
 
+	// フェーズ: 進行と、画面の上のゲージ（フェーズごとに、枠と中身）と、区切りで画面を光らせる板
+	Shooter::PhaseDirector phases_;
+	std::vector<std::unique_ptr<Engine::Sprite>> phaseBacks_;
+	std::vector<std::unique_ptr<Engine::Sprite>> phaseFills_;
+	std::unique_ptr<Engine::Sprite> flashOverlay_;
+	Engine::Vector4 flashColor_ = { 1.0f, 1.0f, 1.0f, 0.0f };
+	float flashTimer_ = 0.0f;  // 光の残り時間
+	float hudTime_ = 0.0f;     // ゲージの点滅に使う時間
+
+	// 調整の画面（Debug/Development のみ）
+	Shooter::GameParamsEditor paramsEditor_;
+
+	// ポーズ: 開いている間は、ゲームの時間を止める。メニューは、上から Resume・Retry・Title
+	static constexpr int kPauseItemCount = 3;
+	bool paused_ = false;
+	Shooter::MenuCursor pauseCursor_{ kPauseItemCount };
+	float pauseTime_ = 0.0f; // 選んでいる帯を、脈打たせるための時間
+	std::unique_ptr<Engine::Sprite> pauseDim_;       // 画面全体を暗くする板
+	std::unique_ptr<Engine::Sprite> pausePanel_;     // メニューの背景
+	std::unique_ptr<Engine::Sprite> pauseTitle_;     // 「PAUSE」の文字
+	std::unique_ptr<Engine::Sprite> pauseHint_;      // 操作の説明の文字
+	std::unique_ptr<Engine::Sprite> pauseHighlight_; // 選んでいる項目の、帯
+	std::unique_ptr<Engine::Sprite> pauseItems_[kPauseItemCount]; // 項目の文字
+
 	// 照準
 	Shooter::AimSource aimSource_ = Shooter::AimSource::kMouse;
 	Engine::Vector3 aimDirection_ = { 0.0f, 0.0f, 1.0f }; // 直近の、狙っている向き
@@ -89,7 +178,9 @@ private:
 	Shooter::FadeOverlay fade_;
 	float survivalTime_ = 0.0f; // 生き延びた時間（倒れるまで進む）
 	float deathTimer_ = 0.0f;   // 倒れてからの時間
-	bool leaving_ = false;      // ゲームオーバーへ進む暗転に入ったか
+	float clearTimer_ = 0.0f;   // クリアしてからの時間
+	bool leaving_ = false;      // 次のシーンへ進む暗転に入ったか
+	const char* nextScene_ = "GameOver"; // 暗転が終わったら移るシーン（結果の画面・やり直し・タイトル）
 
 	bool showColliders_ = true; // 当たり判定のデバッグ表示（Debug/Developmentのみ有効）
 };

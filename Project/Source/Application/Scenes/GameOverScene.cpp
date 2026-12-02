@@ -25,7 +25,11 @@ constexpr int kMarksPerRow = 12;
 constexpr float kMarkSize = 24.0f;
 constexpr float kMarkGap = 8.0f;
 constexpr float kTimeBarMax = 560.0f;  // 生存時間の棒の、最大の長さ（ピクセル）
-constexpr float kTimeBarSeconds = 120.0f; // この秒数で、棒が最大の長さになる
+constexpr float kTimeBarSeconds = 180.0f; // この秒数で、棒が最大の長さになる（全フェーズを通すと、2分半ほど）
+constexpr float kPhaseMarkWidth = 80.0f;   // フェーズの四角の大きさ
+constexpr float kPhaseMarkHeight = 30.0f;
+constexpr float kPhaseMarkGap = 12.0f;
+constexpr float kPhaseMarkTop = 380.0f;
 
 } // namespace
 
@@ -36,8 +40,20 @@ void GameOverScene::Initialize() {
 	const Shooter::GameSession& session = Shooter::GameSession::Get();
 	const Shooter::GameResult& result = session.GetLast();
 
-	background_ = Shooter::CreateColorBox(assetFactory, 0.0f, 0.0f, w, h, Vector4{ 0.13f, 0.04f, 0.05f, 1.0f });
+	// クリアしたときは明るい紺、倒れたときは暗い赤
+	const Vector4 backgroundColor = result.cleared ? Vector4{ 0.06f, 0.1f, 0.22f, 1.0f } : Vector4{ 0.13f, 0.04f, 0.05f, 1.0f };
+	background_ = Shooter::CreateColorBox(assetFactory, 0.0f, 0.0f, w, h, backgroundColor);
 	panel_ = Shooter::CreateColorBox(assetFactory, w * 0.5f - 340.0f, 90.0f, 680.0f, 540.0f, Vector4{ 0.04f, 0.02f, 0.03f, 0.75f });
+	clearBand_ = Shooter::CreateColorBox(assetFactory, w * 0.5f - 340.0f, 90.0f, 680.0f, 14.0f, Vector4{ 1.0f, 0.8f, 0.25f, 1.0f });
+
+	// フェーズ: 総数ぶんの四角を並べ、越えたフェーズを金色にする
+	const float phaseRowWidth = static_cast<float>(result.phaseCount) * (kPhaseMarkWidth + kPhaseMarkGap) - kPhaseMarkGap;
+	for (int i = 0; i < result.phaseCount; ++i) {
+		const float x = w * 0.5f - phaseRowWidth * 0.5f + static_cast<float>(i) * (kPhaseMarkWidth + kPhaseMarkGap);
+		const bool survived = i < result.phasesCleared;
+		const Vector4 color = survived ? Vector4{ 1.0f, 0.8f, 0.25f, 1.0f } : Vector4{ 0.22f, 0.22f, 0.25f, 1.0f };
+		phaseMarks_.push_back(Shooter::CreateColorBox(assetFactory, x, kPhaseMarkTop, kPhaseMarkWidth, kPhaseMarkHeight, color));
+	}
 
 	// ベストを更新したら、金色の帯を出す
 	newBestBar_ = Shooter::CreateColorBox(assetFactory, w * 0.5f - 300.0f, 120.0f, 600.0f, 16.0f, Vector4{ 1.0f, 0.85f, 0.2f, 1.0f });
@@ -77,9 +93,12 @@ void GameOverScene::Update() {
 	const Shooter::GameSession& session = Shooter::GameSession::Get();
 
 #ifdef USE_IMGUI
-	ImGui::Begin("Game Over");
-	ImGui::Text("Kills: %d   Time: %.1f s%s", session.GetLast().kills, session.GetLast().survivalTime, session.IsLastNewBest() ? "   NEW BEST!" : "");
-	ImGui::Text("Best:  %d kills   %.1f s", session.GetBest().kills, session.GetBest().survivalTime);
+	ImGui::Begin("Result");
+	const Shooter::GameResult& last = session.GetLast();
+	const Shooter::GameResult& best = session.GetBest();
+	ImGui::Text("%s", last.cleared ? "GAME CLEAR!" : "GAME OVER");
+	ImGui::Text("Phases: %d / %d   Kills: %d   Time: %.1f s%s", last.phasesCleared, last.phaseCount, last.kills, last.survivalTime, session.IsLastNewBest() ? "   NEW BEST!" : "");
+	ImGui::Text("Best:  %s  %d phases   %d kills   %.1f s", best.cleared ? "CLEAR" : "-", best.phasesCleared, best.kills, best.survivalTime);
 	ImGui::Text("Enter / Space / Click / Start / A : Retry");
 	ImGui::Text("Esc / Backspace / B : Back to title");
 	ImGui::End();
@@ -110,10 +129,16 @@ void GameOverScene::Draw(ID3D12GraphicsCommandList* commandList) {
 
 	background_->Draw();
 	panel_->Draw();
+	if (Shooter::GameSession::Get().GetLast().cleared) {
+		clearBand_->Draw();
+	}
 	if (Shooter::GameSession::Get().IsLastNewBest()) {
 		newBestBar_->Draw();
 	}
 	for (auto& mark : killMarks_) {
+		mark->Draw();
+	}
+	for (auto& mark : phaseMarks_) {
 		mark->Draw();
 	}
 	timeBack_->Draw();
@@ -125,4 +150,5 @@ void GameOverScene::Draw(ID3D12GraphicsCommandList* commandList) {
 
 void GameOverScene::Finalize() {
 	killMarks_.clear();
+	phaseMarks_.clear();
 }

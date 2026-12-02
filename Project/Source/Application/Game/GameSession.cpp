@@ -2,6 +2,19 @@
 
 namespace Shooter {
 
+bool IsBetterResult(const GameResult& a, const GameResult& b) {
+	if (a.cleared != b.cleared) {
+		return a.cleared;
+	}
+	if (a.phasesCleared != b.phasesCleared) {
+		return a.phasesCleared > b.phasesCleared;
+	}
+	if (a.kills != b.kills) {
+		return a.kills > b.kills;
+	}
+	return a.survivalTime > b.survivalTime;
+}
+
 GameSession& GameSession::Get() {
 	static GameSession instance;
 	return instance;
@@ -14,9 +27,7 @@ void GameSession::BeginPlay() {
 
 bool GameSession::Record(const GameResult& result) {
 	last_ = result;
-	const bool better = !hasBest_
-		|| result.kills > best_.kills
-		|| (result.kills == best_.kills && result.survivalTime > best_.survivalTime);
+	const bool better = !hasBest_ || IsBetterResult(result, best_);
 	lastWasNewBest_ = better;
 	if (better) {
 		best_ = result;

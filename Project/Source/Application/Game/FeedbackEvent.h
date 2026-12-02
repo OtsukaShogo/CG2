@@ -17,6 +17,7 @@ enum class FeedbackType {
 	kEnemyKilled,   //!< 敵を倒した（位置 = 敵の胸の位置）
 	kPlayerHit,     //!< 自機がダメージを受けた（位置 = 自機の胸の位置）
 	kPlayerDied,    //!< 自機が倒れた（位置 = 自機の胸の位置）
+	kPhaseCleared,  //!< フェーズを生き残った（位置 = 自機の胸の位置。段階 = 生き残ったフェーズの数。最後のフェーズなら、クリア）
 };
 
 /// <summary>

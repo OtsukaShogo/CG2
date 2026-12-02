@@ -1,5 +1,4 @@
 #include "BulletManager.h"
-#include <algorithm>
 #include "EnemyManager.h"
 #include "FeedbackSpec.h"
 #include "ShooterConfig.h"
@@ -19,14 +18,8 @@ Vector3 LegDirection(const BulletLeg& leg, const Vector3& velocity) {
 
 } // namespace
 
-void BulletManager::Initialize(AssetFactory* assetFactory, size_t capacity) {
-	ricochet_.maxBounces = Config::kBulletMaxBounces;
-	ricochet_.lifetime = Config::kBulletLifetime;
-	ricochet_.baseRadius = Config::kBulletRadius;
-	ricochet_.radiusPerBounce = Config::kBulletRadiusPerBounce;
-	ricochet_.baseDamage = Config::kBulletDamage;
-	ricochet_.damagePerBounce = Config::kBulletDamagePerBounce;
-
+void BulletManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
+	params_ = params;
 	auto sphere = assetFactory->CreatePrimitiveModelData(PrimitiveType::kSphere);
 	pool_ = std::make_unique<ObjectPool<Bullet>>(capacity, [&](size_t) {
 		Bullet bullet;
@@ -37,19 +30,27 @@ void BulletManager::Initialize(AssetFactory* assetFactory, size_t capacity) {
 	});
 }
 
-void BulletManager::SetMaxBounces(int maxBounces) {
-	ricochet_.maxBounces = (std::max)(maxBounces, 0);
+RicochetParams BulletManager::GetRicochet() const {
+	const ShotParams& shot = params_->shot;
+	RicochetParams ricochet;
+	ricochet.maxBounces = shot.maxBounces;
+	ricochet.lifetime = shot.bulletLifetime;
+	ricochet.baseRadius = shot.bulletRadius;
+	ricochet.radiusPerBounce = shot.radiusPerBounce;
+	ricochet.baseDamage = shot.damage;
+	ricochet.damagePerBounce = shot.damagePerBounce;
+	return ricochet;
 }
 
-void BulletManager::SyncModel(Bullet& bullet) const {
+void BulletManager::SyncModel(Bullet& bullet, const RicochetParams& ricochet) {
 	bullet.model->GetTranslate() = bullet.state.position;
+	// 球の基準サイズは半径1なので、その段階の半径に合わせる（調整で半径を変えても、すぐに見た目に出るよう、毎回合わせる）
+	const float scale = BulletRadiusAt(ricochet, bullet.state.bounces);
+	bullet.model->GetScale() = Vector3{ scale, scale, scale };
 	if (bullet.shownBounces == bullet.state.bounces) {
-		return; // 段階が変わっていなければ、大きさ・色は、そのまま
+		return; // 段階が変わっていなければ、色は、そのまま
 	}
 	bullet.shownBounces = bullet.state.bounces;
-	// 球の基準サイズは半径1なので、その段階の半径に合わせる
-	const float scale = BulletRadiusAt(ricochet_, bullet.state.bounces);
-	bullet.model->GetScale() = Vector3{ scale, scale, scale };
 	bullet.model->SetColor(GetRicochetColor(bullet.state.bounces));
 }
 
@@ -60,21 +61,23 @@ void BulletManager::Fire(const Vector3& position, const Vector3& direction, Feed
 	}
 	// プールのオブジェクトには、前回の状態が残っているので、すべて設定し直す
 	bullet->state.position = position;
-	bullet->state.velocity = direction * Config::kBulletSpeed;
-	bullet->state.lifeRemaining = ricochet_.lifetime;
+	const RicochetParams ricochet = GetRicochet();
+	bullet->state.velocity = direction * params_->shot.bulletSpeed;
+	bullet->state.lifeRemaining = ricochet.lifetime;
 	bullet->state.bounces = 0;
 	bullet->trailTimer = 0.0f;
 	bullet->shownBounces = -1; // 前回の弾の見た目が残っているので、必ず合わせ直す
-	SyncModel(*bullet);
+	SyncModel(*bullet, ricochet);
 
 	// 銃口の閃光と、発射音
 	feedback.Push(FeedbackType::kBulletFired, position, direction);
 }
 
 void BulletManager::Update(float deltaTime, const std::array<AABB, 4>& walls, EnemyManager& enemies, FeedbackQueue& feedback) {
+	const RicochetParams ricochet = GetRicochet();
 	// 走査しながら返却してよい
 	for (Bullet& bullet : *pool_) {
-		const RicochetStepResult step = AdvanceRicochetBullet(bullet.state, deltaTime, walls.data(), walls.size(), ricochet_);
+		const RicochetStepResult step = AdvanceRicochetBullet(bullet.state, deltaTime, walls.data(), walls.size(), ricochet);
 
 		// このフレームに飛んだ区間を、前から順に調べる。敵に当たったら、そこで弾は消えるので、
 		// それより後の区間（跳ね返った先）は、なかったことになる
@@ -87,8 +90,8 @@ void BulletManager::Update(float deltaTime, const std::array<AABB, 4>& walls, En
 			Vector3 hitPoint;
 			Vector3 enemyPosition;
 			bool killed = false;
-			const float radius = BulletRadiusAt(ricochet_, leg.bounces);
-			const int damage = BulletDamageAt(ricochet_, leg.bounces);
+			const float radius = BulletRadiusAt(ricochet, leg.bounces);
+			const int damage = BulletDamageAt(ricochet, leg.bounces);
 			if (enemies.TryHitByBullet(Segment3D{ leg.start, leg.end }, radius, damage, &hitPoint, &killed, &enemyPosition)) {
 				feedback.Push(FeedbackType::kEnemyHit, hitPoint, direction, leg.bounces);
 				if (killed) {
@@ -110,7 +113,7 @@ void BulletManager::Update(float deltaTime, const std::array<AABB, 4>& walls, En
 			continue;
 		}
 
-		SyncModel(bullet);
+		SyncModel(bullet, ricochet);
 
 		// 飛んでいる間、一定の間隔で、軌跡を残す（跳ね返った弾ほど、太く、跳弾の色になる）
 		bullet.trailTimer += deltaTime;
@@ -128,8 +131,9 @@ void BulletManager::Draw(const Matrix4x4& viewProjection) {
 }
 
 void BulletManager::DrawDebug(DebugDraw& debugDraw) const {
+	const RicochetParams ricochet = GetRicochet();
 	for (const Bullet& bullet : *pool_) {
-		debugDraw.Draw(Sphere{ bullet.state.position, BulletRadiusAt(ricochet_, bullet.state.bounces) }, DebugColor::kYellow, 8);
+		debugDraw.Draw(Sphere{ bullet.state.position, BulletRadiusAt(ricochet, bullet.state.bounces) }, DebugColor::kYellow, 8);
 	}
 }
 

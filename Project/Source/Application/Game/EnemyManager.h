@@ -4,6 +4,8 @@
 #include <random>
 #include <vector>
 #include "CombatMath.h"
+#include "FeedbackEvent.h"
+#include "GameParams.h"
 #include "../../Engine/Containers/ObjectPool.h"
 #include "../../Engine/Graphics/AssetFactory.h"
 #include "../../Engine/Math/Matrix4x4.h"
@@ -24,20 +26,32 @@ public:
 	/// <summary>
 	/// 敵のプール（容量ぶんのモデルを、最初に1度だけ作る）を用意する
 	/// </summary>
-	void Initialize(Engine::AssetFactory* assetFactory, size_t capacity);
+	/// <param name="params">調整値（速さ・体力など）。毎フレーム読むので、書き換えると、すぐに効く。
+	/// 敵より長く残るもの（GameParamsStore の値）を渡す</param>
+	void Initialize(Engine::AssetFactory* assetFactory, size_t capacity, const GameParams* params);
 
 	/// <summary>
 	/// 1フレーム進める（出現 → 追跡 → 押し合い → 壁との押し戻し）
 	/// </summary>
 	/// <param name="playerPosition">自機の位置（足元）</param>
 	/// <param name="playerRadius">自機の半径（敵が自機にめり込まないように）</param>
-	void Update(float deltaTime, const Engine::Vector3& playerPosition, float playerRadius, const Arena& arena);
+	/// <param name="phase">今のフェーズ（出現の間隔・上限、速さの倍率、体力の上乗せ）</param>
+	/// <param name="spawnAllowed">新しい敵を出してよいか（フェーズの合間・クリアのあとは false）</param>
+	void Update(float deltaTime, const Engine::Vector3& playerPosition, float playerRadius, const Arena& arena, const PhaseParams& phase, bool spawnAllowed);
 
 	/// <summary>
 	/// 指定の位置に、敵を1体出す（出現演出から始まる）。プールが満杯なら、何もしない
 	/// </summary>
+	/// <param name="hp">体力</param>
 	/// <returns>出せた場合は true</returns>
-	bool SpawnAt(const Engine::Vector3& position);
+	bool SpawnAt(const Engine::Vector3& position, int hp);
+
+	/// <summary>
+	/// すべての敵を、爆発させて消す（フェーズを生き残ったとき）。撃破数には数えない。
+	/// 爆発の演出は、feedback に入れる
+	/// </summary>
+	/// <returns>消した敵の数</returns>
+	int DestroyAll(FeedbackQueue& feedback);
 
 	/// <summary>
 	/// 弾が1フレームで進んだ道のり（線分）に、最も手前で当たる敵にダメージを与える。体力が尽きた敵は、消える。
@@ -104,6 +118,7 @@ private:
 	static void SyncModels(Enemy& enemy);
 
 private:
+	const GameParams* params_ = nullptr;
 	std::unique_ptr<Engine::ObjectPool<Enemy>> pool_;
 	std::vector<Enemy*> scratch_; // 押し合いの計算に使う、出現演出の終わった敵の一覧（毎フレーム使い回す）
 	std::mt19937 random_{ std::random_device{}() };

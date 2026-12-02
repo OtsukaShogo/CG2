@@ -1,5 +1,6 @@
 #pragma once
 #include <memory>
+#include "MenuCursor.h"
 #include "../../Engine/2D/Sprite.h"
 #include "../../Engine/Graphics/AssetFactory.h"
 #include "../../Engine/Input/Input.h"
@@ -17,6 +18,21 @@ namespace Shooter {
 /// 「戻る」の操作が、このフレームで押されたか（Esc・Backspace・ゲームパッドの B）
 /// </summary>
 [[nodiscard]] bool IsBackPressed(Engine::Input* input);
+
+/// <summary>
+/// ポーズを開く・閉じる操作が、このフレームで押されたか（Esc・ゲームパッドのメニューボタン（Start））
+/// </summary>
+[[nodiscard]] bool IsPausePressed(Engine::Input* input);
+
+/// <summary>
+/// メニューの「決定」が、このフレームで押されたか（Space・ゲームパッドの A）
+/// </summary>
+[[nodiscard]] bool IsMenuConfirmPressed(Engine::Input* input);
+
+/// <summary>
+/// メニューを上下に選ぶ操作を読む（W/S・↑/↓・十字キーは押した瞬間、左スティックは傾き）
+/// </summary>
+[[nodiscard]] MenuNavInput ReadMenuNav(Engine::Input* input);
 
 /// <summary>
 /// 画面のピクセル位置・大きさを指定して、単色の板（スプライト）を作る。

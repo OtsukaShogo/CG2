@@ -62,6 +62,9 @@
     <Filter Include="Source\Engine\Containers">
       <UniqueIdentifier>{e2f6a9c4-3b71-4d58-9a0e-6c1d8f4b7a23}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Engine\Utility">
+      <UniqueIdentifier>{1dda702e-7432-4ae1-901b-6a7b3a9b5ba1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Math\Matrix4x4.cpp">
@@ -156,6 +159,21 @@
     </ClCompile>
     <ClCompile Include="Source\Application\Game\GameSession.cpp">
       <Filter>Source\Application\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Application\Game\GameParams.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Application\Game\GameParamsEditor.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Application\Game\PhaseDirector.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Application\Game\MenuCursor.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Utility\Json.cpp">
+      <Filter>Source\Engine\Utility</Filter>
     </ClCompile>
     <ClCompile Include="Source\Application\Game\ScreenFade.cpp">
       <Filter>Source\Application\Game</Filter>
@@ -395,6 +413,21 @@
     </ClInclude>
     <ClInclude Include="Source\Application\Game\GameSession.h">
       <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\GameParams.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\GameParamsEditor.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\PhaseDirector.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\MenuCursor.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Utility\Json.h">
+      <Filter>Source\Engine\Utility</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\ScreenFade.h">
       <Filter>Source\Application\Game</Filter>

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include "FeedbackEvent.h"
+#include "GameParams.h"
 #include "ShootingMath.h"
 #include "../../Engine/Containers/ObjectPool.h"
 #include "../../Engine/Graphics/AssetFactory.h"
@@ -22,7 +23,9 @@ public:
 	/// <summary>
 	/// 弾のプール（容量ぶんのモデルを、最初に1度だけ作る）を用意する
 	/// </summary>
-	void Initialize(Engine::AssetFactory* assetFactory, size_t capacity);
+	/// <param name="params">調整値（弾の速さ・跳弾など）。毎フレーム読むので、書き換えると、飛んでいる弾にも、すぐに効く。
+	/// 弾より長く残るもの（GameParamsStore の値）を渡す</param>
+	void Initialize(Engine::AssetFactory* assetFactory, size_t capacity, const GameParams* params);
 
 	/// <summary>
 	/// 弾を1発撃つ。プールが満杯のときは、最も古い弾を消して、再利用する
@@ -61,13 +64,6 @@ public:
 	/// </summary>
 	[[nodiscard]] size_t GetActiveCount() const { return pool_ ? pool_->GetActiveCount() : 0; }
 
-	/// <summary>
-	/// 弾が跳ね返れる回数を変える（調整用。最初は Config::kBulletMaxBounces。負の値は 0 にする）。
-	/// 飛んでいる弾にも、すぐに効く
-	/// </summary>
-	void SetMaxBounces(int maxBounces);
-	[[nodiscard]] int GetMaxBounces() const { return ricochet_.maxBounces; }
-
 private:
 	struct Bullet {
 		std::unique_ptr<Engine::Model> model;
@@ -77,12 +73,17 @@ private:
 	};
 
 	/// <summary>
+	/// 調整値から、跳弾の決まりを作る
+	/// </summary>
+	[[nodiscard]] RicochetParams GetRicochet() const;
+
+	/// <summary>
 	/// モデルの位置と、跳弾の段階に応じた大きさ・色を、弾の状態に合わせる
 	/// </summary>
-	void SyncModel(Bullet& bullet) const;
+	static void SyncModel(Bullet& bullet, const RicochetParams& ricochet);
 
+	const GameParams* params_ = nullptr;
 	std::unique_ptr<Engine::ObjectPool<Bullet>> pool_;
-	RicochetParams ricochet_; // 跳弾の決まり（Initialize で、Config の値を入れる）
 };
 
 } // namespace Shooter

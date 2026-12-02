@@ -1,6 +1,9 @@
 #include "Game.h"
 
 #include "Game/GameAudio.h"
+#include "Game/GameParams.h"
+#include "Game/ShooterConfig.h"
+#include "../Engine/Core/DebugUtil.h"
 #include "Scenes/DemoScene.h"
 #include "Scenes/GameOverScene.h"
 #include "Scenes/GameScene.h"
@@ -12,7 +15,15 @@ void Game::OnInitialize() {
 	// 効果音と BGM を、あらかじめ読み込む（シーンをまたいで使うので、ここで1度だけ）
 	Shooter::GameAudio::Get().Initialize(GetAudio());
 
-	// シーン登録。流れは、Title →（決定）→ Game →（倒れる）→ GameOver →（決定）→ Game / （戻る）→ Title
+	// 調整値を、ファイルから読む（ファイルがない・壊れている場合は、既定値で遊べる。調整の画面から保存し直せる）
+	Shooter::GameParamsStore& params = Shooter::GameParamsStore::Get();
+	if (params.Load(Shooter::Config::kGameParamsPath)) {
+		DebugUtil::Log(std::string("GameParams: loaded ") + Shooter::Config::kGameParamsPath + "\n");
+	} else {
+		DebugUtil::Log("GameParams: using defaults (" + params.GetLastError() + ")\n");
+	}
+
+	// シーン登録。流れは、Title →（決定）→ Game →（倒れる・クリア）→ GameOver（結果） →（決定）→ Game / （戻る）→ Title
 	SceneManager* sceneMgr = GetSceneManager();
 	sceneMgr->Register<TitleScene>("Title");
 	sceneMgr->Register<GameScene>("Game");
