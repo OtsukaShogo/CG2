@@ -23,6 +23,7 @@ constexpr SeEntry kSeTable[static_cast<size_t>(SeId::kCount)] = {
 	{ kPlaceholderSe, 0.40f, 0.05f },     // kEnemyHit
 	{ kPlaceholderSe, 0.65f, 0.08f },     // kEnemyKill
 	{ kPlaceholderSe, 0.60f, 0.10f },     // kConfirm
+	{ kPlaceholderSe, 0.35f, 0.05f },     // kBounce（連射の弾が次々に跳ね返るので、小さめ・間引く）
 };
 
 struct BgmEntry {

@@ -13,6 +13,7 @@ enum class EffectId {
 	kMuzzleFlash,  //!< 銃口の閃光
 	kBulletTrail,  //!< 弾の軌跡
 	kBulletImpact, //!< 壁に当たった火花
+	kBounceSpark,  //!< 壁で跳ね返った火花（段階が上がるほど、大きく、赤くなる）
 	kEnemyHit,     //!< 敵に当たった火花
 	kEnemyKill,    //!< 敵を倒した爆発
 	kPlayerHit,    //!< 自機の被弾
@@ -34,9 +35,17 @@ struct FeedbackSpec {
 
 /// <summary>
 /// 演出の設定（粒の数・速さ・色・寿命など）を作る。
-/// direction は、向きを持つ演出（銃口の閃光・壁の火花・敵の火花）で使い、飛び散る中心の向きになる。
-/// 向きを持たない演出（爆発・被弾）では、使わない。kNone なら、粒の数が 0 の設定を返す
+/// direction は、向きを持つ演出（銃口の閃光・壁の火花・跳ね返りの火花・敵の火花）で使い、飛び散る中心の向きになる。
+/// 向きを持たない演出（爆発・被弾）では、使わない。kNone なら、粒の数が 0 の設定を返す。
+/// level は、跳弾の段階（FeedbackEvent::level）。弾の軌跡・跳ね返りの火花・敵の火花が、段階に応じて、大きく・跳弾の色になる。
+/// それ以外の演出では、使わない
 /// </summary>
-[[nodiscard]] Engine::EffectBurst MakeBurst(EffectId id, const Engine::Vector3& direction);
+[[nodiscard]] Engine::EffectBurst MakeBurst(EffectId id, const Engine::Vector3& direction, int level = 0);
+
+/// <summary>
+/// 跳弾の段階ごとの色（弾の見た目と、軌跡・火花の色に使う）。
+/// 0回: 黄、1回: 橙、2回以上: 赤。負の値は 0 として扱う
+/// </summary>
+[[nodiscard]] Engine::Vector4 GetRicochetColor(int bounces);
 
 } // namespace Shooter

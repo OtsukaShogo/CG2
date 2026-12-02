@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstddef>
 #include "../../Engine/Collision/Collision3D.h"
 #include "../../Engine/Math/Vector2.h"
@@ -51,6 +52,7 @@ struct BulletState {
 	Engine::Vector3 position = { 0.0f, 0.0f, 0.0f };
 	Engine::Vector3 velocity = { 0.0f, 0.0f, 0.0f };
 	float lifeRemaining = 0.0f;
+	int bounces = 0; //!< 壁で跳ね返った回数（跳弾の段階。0 は、まだ跳ね返っていない）
 };
 
 /// <summary>
@@ -70,5 +72,69 @@ struct BulletStepResult {
 /// <param name="walls">壁の判定</param>
 /// <param name="radius">弾の半径</param>
 BulletStepResult AdvanceBullet(BulletState& bullet, float deltaTime, const Engine::AABB* walls, size_t wallCount, float radius);
+
+// ---- 跳弾 ----
+
+/// <summary>
+/// 跳弾の決まり（跳ね返れる回数と、跳ね返るたびに、どれだけ強く・大きくなるか）
+/// </summary>
+struct RicochetParams {
+	int maxBounces = 2;           //!< 跳ね返れる回数。使い切った弾は、次に壁へ当たったときに消える
+	float lifetime = 1.5f;        //!< 寿命。跳ね返るたびに、この長さに戻る（跳ね返った直後に、消えないように）
+	float baseRadius = 0.15f;     //!< 跳ね返る前の半径
+	float radiusPerBounce = 0.1f; //!< 跳ね返るたびに増える半径
+	int baseDamage = 1;           //!< 跳ね返る前の威力
+	int damagePerBounce = 1;      //!< 跳ね返るたびに増える威力
+};
+
+/// <summary>
+/// 跳ね返った回数に応じた、弾の半径（当たり判定と見た目の両方に使う）
+/// </summary>
+[[nodiscard]] float BulletRadiusAt(const RicochetParams& params, int bounces);
+
+/// <summary>
+/// 跳ね返った回数に応じた、弾の威力
+/// </summary>
+[[nodiscard]] int BulletDamageAt(const RicochetParams& params, int bounces);
+
+/// <summary>
+/// 弾が飛んだ区間の、終わり方
+/// </summary>
+enum class BulletLegEnd {
+	kFlying,      //!< 壁に当たらず、このフレームの移動を終えた
+	kBounced,     //!< 壁に当たって、跳ね返った（終点で跳ね返り、次の区間へ続く）
+	kWallStopped, //!< 壁に当たって、止まった（跳ね返りを使い切った。弾は消える）
+};
+
+/// <summary>
+/// 弾が1フレームのうちに飛んだ、まっすぐな区間1つ。跳ね返るたびに、区間が分かれる
+/// </summary>
+struct BulletLeg {
+	Engine::Vector3 start = { 0.0f, 0.0f, 0.0f };
+	Engine::Vector3 end = { 0.0f, 0.0f, 0.0f };       //!< 壁に当たった場合は、当たった位置
+	Engine::Vector3 wallNormal = { 0.0f, 0.0f, 0.0f }; //!< 当たった壁の面の向き（壁に当たっていなければ 0）
+	int bounces = 0;                                    //!< この区間を飛んでいる間の、跳ね返った回数（半径・威力の段階）
+	BulletLegEnd endType = BulletLegEnd::kFlying;
+};
+
+/// <summary>
+/// 跳弾を1フレーム進めた結果。敵との当たりは、区間ごとに、前から順に調べる
+/// </summary>
+struct RicochetStepResult {
+	static constexpr int kMaxLegs = 4; //!< 1フレームで調べる区間の最大数（角で続けて跳ね返っても、足りる数）
+
+	std::array<BulletLeg, kMaxLegs> legs = {};
+	int legCount = 0;
+	bool alive = true; //!< まだ飛び続けるか（寿命切れ・跳ね返りを使い切って壁に当たった場合は false）
+};
+
+/// <summary>
+/// 跳ね返る弾を、1フレーム進める。壁に当たったとき、跳ね返れる回数が残っていれば、
+/// 面の向きで反射し、残りの移動時間で、そのフレームのうちに進み続ける（跳ね返りで、遅れて見えない）。
+/// 跳ね返るたびに、回数が増え（半径・威力が上がる）、寿命が元に戻る。
+/// 大きくなった弾が壁にめり込まないよう、跳ね返った位置から、めり込んだ壁の外へ押し出す（角では、隣の壁で続けて跳ね返る）。
+/// 水平でない面（壁の上面など）や、最初から壁にめり込んでいる場合は、跳ね返らずに止まる
+/// </summary>
+RicochetStepResult AdvanceRicochetBullet(BulletState& bullet, float deltaTime, const Engine::AABB* walls, size_t wallCount, const RicochetParams& params);
 
 } // namespace Shooter

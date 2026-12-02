@@ -11,7 +11,8 @@ namespace Shooter {
 enum class FeedbackType {
 	kBulletFired,   //!< 弾を撃った（位置 = 銃口、向き = 撃つ向き）
 	kBulletTrail,   //!< 飛んでいる弾の軌跡（位置 = 弾の位置、向き = 進む向き）
-	kBulletHitWall, //!< 弾が壁に当たった（位置 = 当たった点、向き = 壁の面の向き）
+	kBulletHitWall, //!< 弾が壁に当たって消えた（位置 = 当たった点、向き = 壁の面の向き）
+	kBulletBounced, //!< 弾が壁で跳ね返った（位置 = 当たった点、向き = 壁の面の向き、段階 = 跳ね返ったあとの回数）
 	kEnemyHit,      //!< 弾が敵に当たった（位置 = 当たった点、向き = 弾の進む向き）
 	kEnemyKilled,   //!< 敵を倒した（位置 = 敵の胸の位置）
 	kPlayerHit,     //!< 自機がダメージを受けた（位置 = 自機の胸の位置）
@@ -25,6 +26,7 @@ struct FeedbackEvent {
 	FeedbackType type = FeedbackType::kBulletFired;
 	Engine::Vector3 position = { 0.0f, 0.0f, 0.0f };
 	Engine::Vector3 direction = { 0.0f, 0.0f, 0.0f }; //!< 出来事ごとの意味は、FeedbackType のコメントのとおり（使わないなら 0）
+	int level = 0; //!< 演出の強さの段階（跳弾の回数など。大きいほど派手になる。使わない出来事は 0）
 };
 
 /// <summary>
@@ -39,8 +41,9 @@ public:
 	/// <summary>
 	/// 出来事を入れる。上限を超えている場合は、何もしない
 	/// </summary>
+	/// <param name="level">演出の強さの段階（FeedbackEvent::level。使わない出来事は省略）</param>
 	/// <returns>入れられたか</returns>
-	bool Push(FeedbackType type, const Engine::Vector3& position, const Engine::Vector3& direction = { 0.0f, 0.0f, 0.0f });
+	bool Push(FeedbackType type, const Engine::Vector3& position, const Engine::Vector3& direction = { 0.0f, 0.0f, 0.0f }, int level = 0);
 
 	[[nodiscard]] const std::vector<FeedbackEvent>& GetEvents() const { return events_; }
 

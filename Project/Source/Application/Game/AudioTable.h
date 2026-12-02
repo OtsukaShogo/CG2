@@ -14,6 +14,7 @@ enum class SeId {
 	kEnemyHit,   //!< 敵の被弾
 	kEnemyKill,  //!< 敵の撃破
 	kConfirm,    //!< 決定
+	kBounce,     //!< 弾が壁で跳ね返る
 	kCount,
 };
 

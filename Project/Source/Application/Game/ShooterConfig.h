@@ -26,8 +26,8 @@ inline constexpr float kCameraFollowSpeed = 8.0f;  //!< 追従の速さ
 
 // ---- 射撃 ----
 inline constexpr float kBulletSpeed = 26.0f;        //!< 弾の速さ
-inline constexpr float kBulletLifetime = 1.5f;      //!< 弾が飛び続ける時間（秒）
-inline constexpr float kBulletRadius = 0.15f;       //!< 弾の半径（壁との判定にも使う）
+inline constexpr float kBulletLifetime = 1.5f;      //!< 弾が飛び続ける時間（秒）。跳ね返るたびに、この長さに戻る
+inline constexpr float kBulletRadius = 0.15f;       //!< 弾の半径（跳ね返る前。壁との判定にも使う）
 inline constexpr float kBulletHeight = 1.0f;        //!< 弾を撃つ高さ。マウスの照準も、この高さの水平面で判定する
 inline constexpr float kFireInterval = 0.12f;       //!< 連射の間隔（秒）
 inline constexpr int kBulletPoolCapacity = 256;     //!< 同時に飛べる弾の最大数
@@ -35,6 +35,11 @@ inline constexpr float kMuzzleDistance = kPlayerRadius + 0.3f; //!< 自機の中
 inline constexpr float kAimStickThreshold = 0.25f;  //!< 右スティックを、狙う操作とみなす傾き
 inline constexpr float kPadReticleDistance = 6.0f;  //!< ゲームパッドで狙うとき、照準を表示する自機からの距離
 inline constexpr float kReticleRadius = 0.5f;       //!< 照準の表示の大きさ
+
+// ---- 跳弾（弾は壁で跳ね返り、跳ね返るたびに、強く・大きくなる） ----
+inline constexpr int kBulletMaxBounces = 2;           //!< 跳ね返れる回数。使い切った弾は、次に壁へ当たると消える
+inline constexpr float kBulletRadiusPerBounce = 0.1f; //!< 跳ね返るたびに増える半径（0.15 → 0.25 → 0.35。当たり判定も大きくなる）
+inline constexpr int kBulletDamagePerBounce = 1;      //!< 跳ね返るたびに増える威力（1 → 2 → 3。敵の体力3を、0回は3発、1回は2発、2回は1発で倒す）
 
 // ---- 敵 ----
 inline constexpr float kEnemyRadius = 0.45f;          //!< 敵の体の半径（敵どうし・自機・壁との押し合いに使う）
@@ -51,7 +56,7 @@ inline constexpr float kEnemySpawnInTime = 0.4f;      //!< 出現演出の時間
 
 // ---- 戦闘 ----
 inline constexpr int kEnemyHp = 3;                    //!< 敵の体力（弾のダメージ 1 で、3発で倒れる）
-inline constexpr int kBulletDamage = 1;               //!< 弾1発のダメージ
+inline constexpr int kBulletDamage = 1;               //!< 弾1発のダメージ（跳ね返る前。跳ね返るたびに kBulletDamagePerBounce ずつ増える）
 inline constexpr float kEnemyHitFlashTime = 0.09f;    //!< 敵が弾を受けたとき、白く光る時間（秒）
 inline constexpr int kPlayerMaxHp = 5;                //!< 自機の体力
 inline constexpr int kContactDamage = 1;              //!< 敵に触れたときのダメージ

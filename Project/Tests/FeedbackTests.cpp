@@ -17,12 +17,12 @@ namespace {
 Vector3 V3(float x, float y, float z) { return Vector3{ x, y, z }; }
 
 const FeedbackType kAllTypes[] = {
-	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletHitWall, FeedbackType::kEnemyHit,
-	FeedbackType::kEnemyKilled, FeedbackType::kPlayerHit, FeedbackType::kPlayerDied,
+	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletHitWall, FeedbackType::kBulletBounced,
+	FeedbackType::kEnemyHit, FeedbackType::kEnemyKilled, FeedbackType::kPlayerHit, FeedbackType::kPlayerDied,
 };
 
 const EffectId kAllEffects[] = {
-	EffectId::kMuzzleFlash, EffectId::kBulletTrail, EffectId::kBulletImpact, EffectId::kEnemyHit,
+	EffectId::kMuzzleFlash, EffectId::kBulletTrail, EffectId::kBulletImpact, EffectId::kBounceSpark, EffectId::kEnemyHit,
 	EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath,
 };
 
@@ -40,6 +40,9 @@ TEST_CASE(FeedbackQueue_PushAndClear) {
 	CHECK(NearlyEqual(queue.GetEvents()[0].position, V3(1, 2, 3)));
 	CHECK(NearlyEqual(queue.GetEvents()[0].direction, V3(0, 0, 1)));
 	CHECK(NearlyEqual(queue.GetEvents()[1].direction, V3(0, 0, 0))); // 向きを指定しなければ、0
+	CHECK(queue.GetEvents()[0].level == 0);                          // 段階を指定しなければ、0
+	CHECK(queue.Push(FeedbackType::kBulletBounced, V3(0, 1, 0), V3(-1, 0, 0), 2));
+	CHECK(queue.GetEvents()[2].level == 2);
 	queue.Clear();
 	CHECK(queue.GetEvents().empty());
 }
@@ -90,17 +93,58 @@ TEST_CASE(FeedbackSpec_EveryEventDoesSomething) {
 
 TEST_CASE(FeedbackSpec_BurstsAreValid) {
 	for (EffectId id : kAllEffects) {
-		const EffectBurst b = MakeBurst(id, V3(0, 0, 1));
-		CHECK(b.count > 0);
-		CHECK(b.speedMin >= 0.0f && b.speedMin <= b.speedMax);
-		CHECK(b.lifetimeMin > 0.0f && b.lifetimeMin <= b.lifetimeMax);
-		CHECK(b.lifetimeMax < 2.0f);                   // 長く残りすぎない
-		CHECK(b.sizeMin > 0.0f && b.sizeMin <= b.sizeMax);
-		CHECK(b.endSizeRatio >= 0.0f && b.endSizeRatio <= 1.0f);
-		CHECK(b.spreadAngle >= 0.0f && b.spreadAngle <= kPi + 1e-5f);
-		CHECK(b.startColor.w > 0.0f);                  // 最初は見える
-		CHECK(b.endColor.w <= b.startColor.w);         // 終わりに向けて、消えていく
+		for (int level = 0; level <= 3; ++level) { // 跳弾の段階が上がっても、正しい設定のまま
+			const EffectBurst b = MakeBurst(id, V3(0, 0, 1), level);
+			CHECK(b.count > 0);
+			CHECK(b.speedMin >= 0.0f && b.speedMin <= b.speedMax);
+			CHECK(b.lifetimeMin > 0.0f && b.lifetimeMin <= b.lifetimeMax);
+			CHECK(b.lifetimeMax < 2.0f);                   // 長く残りすぎない
+			CHECK(b.sizeMin > 0.0f && b.sizeMin <= b.sizeMax);
+			CHECK(b.endSizeRatio >= 0.0f && b.endSizeRatio <= 1.0f);
+			CHECK(b.spreadAngle >= 0.0f && b.spreadAngle <= kPi + 1e-5f);
+			CHECK(b.startColor.w > 0.0f);                  // 最初は見える
+			CHECK(b.endColor.w <= b.startColor.w);         // 終わりに向けて、消えていく
+		}
 	}
+}
+
+TEST_CASE(FeedbackSpec_BounceHasSoundAndSpark) {
+	const FeedbackSpec spec = GetFeedbackSpec(FeedbackType::kBulletBounced);
+	CHECK(spec.se == SeId::kBounce);
+	CHECK(spec.effect == EffectId::kBounceSpark);
+	CHECK(std::strlen(GetSePath(SeId::kBounce)) > 0);
+	// 跳ね返りの火花は、壁の面の向きへ飛ぶ
+	const EffectBurst spark = MakeBurst(EffectId::kBounceSpark, V3(-1, 0, 0), 1);
+	CHECK(NearlyEqual(spark.direction, V3(-1, 0, 0)));
+	CHECK(spark.spreadAngle < kPi * 0.5f);
+}
+
+TEST_CASE(FeedbackSpec_RicochetLevelMakesEffectsBigger) {
+	// 跳ね返るほど、火花は多く・大きく、軌跡は太く、敵の火花は派手になる
+	const Vector3 d = V3(0, 0, 1);
+	for (int level = 0; level < 3; ++level) {
+		CHECK(MakeBurst(EffectId::kBounceSpark, d, level + 1).count > MakeBurst(EffectId::kBounceSpark, d, level).count);
+		CHECK(MakeBurst(EffectId::kBounceSpark, d, level + 1).sizeMax > MakeBurst(EffectId::kBounceSpark, d, level).sizeMax);
+		CHECK(MakeBurst(EffectId::kBulletTrail, d, level + 1).sizeMax > MakeBurst(EffectId::kBulletTrail, d, level).sizeMax);
+		CHECK(MakeBurst(EffectId::kEnemyHit, d, level + 1).count > MakeBurst(EffectId::kEnemyHit, d, level).count);
+	}
+	// 段階を使わない演出は、変わらない
+	CHECK(MakeBurst(EffectId::kEnemyKill, d, 2).count == MakeBurst(EffectId::kEnemyKill, d, 0).count);
+	CHECK(MakeBurst(EffectId::kMuzzleFlash, d, 2).sizeMax == MakeBurst(EffectId::kMuzzleFlash, d, 0).sizeMax);
+	// 負の段階は、0 と同じ
+	CHECK(MakeBurst(EffectId::kBounceSpark, d, -1).count == MakeBurst(EffectId::kBounceSpark, d, 0).count);
+}
+
+TEST_CASE(FeedbackSpec_RicochetColorsGetHotter) {
+	// 黄 → 橙 → 赤（緑の成分が、段階ごとに減る）
+	CHECK(GetRicochetColor(1).y < GetRicochetColor(0).y);
+	CHECK(GetRicochetColor(2).y < GetRicochetColor(1).y);
+	for (int level = 0; level <= 2; ++level) {
+		CHECK(GetRicochetColor(level).w == 1.0f); // 弾の色は、透けない
+	}
+	// 範囲外は、端の色
+	CHECK(GetRicochetColor(5).y == GetRicochetColor(2).y);
+	CHECK(GetRicochetColor(-1).y == GetRicochetColor(0).y);
 }
 
 TEST_CASE(FeedbackSpec_NoneProducesNothing) {

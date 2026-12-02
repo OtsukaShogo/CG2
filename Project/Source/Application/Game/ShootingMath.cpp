@@ -6,6 +6,64 @@ using namespace Engine;
 
 namespace Shooter {
 
+namespace {
+
+// 跳ね返った弾を、壁から離す、わずかな距離（次の区間の始点が、壁の面にぴったり乗って、また当たらないように）
+constexpr float kBounceSeparation = 1e-3f;
+
+// 線分の上で、最も手前で当たる壁を探す。弾の大きさぶん壁を太らせて、点（弾の中心）として調べる
+RayHit3D FindNearestWallHit(const Segment3D& path, const AABB* walls, size_t wallCount, float radius) {
+	float nearest = 2.0f;
+	RayHit3D nearestHit;
+	for (size_t i = 0; i < wallCount; ++i) {
+		const AABB inflated{ walls[i].min - Vector3{ radius, radius, radius }, walls[i].max + Vector3{ radius, radius, radius } };
+		const RayHit3D hit = Raycast(path, inflated);
+		if (hit.hit && hit.t < nearest) {
+			nearest = hit.t;
+			nearestHit = hit;
+		}
+	}
+	return nearestHit;
+}
+
+// 点（弾の中心）が、弾の大きさぶん太らせた壁の内側にあれば、水平方向の、最も浅い向きへ押し出す。
+// 跳ね返って大きくなった弾が、壁にめり込んだまま、次の区間を始めないようにする。
+// 角では、1枚目から押し出した先が、2枚目の内側のことがあるので、もう1度調べる
+void PushOutOfWalls(Vector3& point, const AABB* walls, size_t wallCount, float radius) {
+	for (int iteration = 0; iteration < 2; ++iteration) {
+		bool moved = false;
+		for (size_t i = 0; i < wallCount; ++i) {
+			const Vector3 lo = walls[i].min - Vector3{ radius, radius, radius };
+			const Vector3 hi = walls[i].max + Vector3{ radius, radius, radius };
+			const bool inside = point.x > lo.x && point.x < hi.x && point.y > lo.y && point.y < hi.y && point.z > lo.z && point.z < hi.z;
+			if (!inside) {
+				continue;
+			}
+			// 4つの側面のうち、最も近い面の外へ（面の上にぴったり乗ると、また当たるので、少し離す）
+			const float toMinX = point.x - lo.x;
+			const float toMaxX = hi.x - point.x;
+			const float toMinZ = point.z - lo.z;
+			const float toMaxZ = hi.z - point.z;
+			const float nearest = (std::min)((std::min)(toMinX, toMaxX), (std::min)(toMinZ, toMaxZ));
+			if (nearest == toMinX) {
+				point.x = lo.x - kBounceSeparation;
+			} else if (nearest == toMaxX) {
+				point.x = hi.x + kBounceSeparation;
+			} else if (nearest == toMinZ) {
+				point.z = lo.z - kBounceSeparation;
+			} else {
+				point.z = hi.z + kBounceSeparation;
+			}
+			moved = true;
+		}
+		if (!moved) {
+			break;
+		}
+	}
+}
+
+} // namespace
+
 Vector3 AimDirectionFromPoint(const Vector3& from, const Vector3& aimPoint, const Vector3& fallback, float minDistance) {
 	const float dx = aimPoint.x - from.x;
 	const float dz = aimPoint.z - from.z;
@@ -47,19 +105,7 @@ BulletStepResult AdvanceBullet(BulletState& bullet, float deltaTime, const AABB*
 	bullet.lifeRemaining -= deltaTime;
 
 	const Vector3 next = bullet.position + bullet.velocity * deltaTime;
-	const Segment3D path{ bullet.position, next };
-
-	// 弾の大きさぶん壁を太らせて、点（弾の中心）として調べる。最も手前の壁を選ぶ
-	float nearest = 2.0f;
-	RayHit3D nearestHit;
-	for (size_t i = 0; i < wallCount; ++i) {
-		const AABB inflated{ walls[i].min - Vector3{ radius, radius, radius }, walls[i].max + Vector3{ radius, radius, radius } };
-		const RayHit3D hit = Raycast(path, inflated);
-		if (hit.hit && hit.t < nearest) {
-			nearest = hit.t;
-			nearestHit = hit;
-		}
-	}
+	const RayHit3D nearestHit = FindNearestWallHit(Segment3D{ bullet.position, next }, walls, wallCount, radius);
 
 	if (nearestHit.hit) {
 		bullet.position = nearestHit.point;
@@ -71,6 +117,63 @@ BulletStepResult AdvanceBullet(BulletState& bullet, float deltaTime, const AABB*
 	}
 
 	bullet.position = next;
+	result.alive = bullet.lifeRemaining > 0.0f;
+	return result;
+}
+
+float BulletRadiusAt(const RicochetParams& params, int bounces) {
+	return params.baseRadius + params.radiusPerBounce * static_cast<float>((std::max)(bounces, 0));
+}
+
+int BulletDamageAt(const RicochetParams& params, int bounces) {
+	return params.baseDamage + params.damagePerBounce * (std::max)(bounces, 0);
+}
+
+RicochetStepResult AdvanceRicochetBullet(BulletState& bullet, float deltaTime, const AABB* walls, size_t wallCount, const RicochetParams& params) {
+	RicochetStepResult result;
+	bullet.lifeRemaining -= deltaTime;
+	float remaining = deltaTime; // このフレームのうち、まだ進んでいない時間
+
+	while (result.legCount < RicochetStepResult::kMaxLegs) {
+		BulletLeg& leg = result.legs[result.legCount++];
+		leg.start = bullet.position;
+		leg.bounces = bullet.bounces;
+
+		const float radius = BulletRadiusAt(params, bullet.bounces);
+		const Vector3 next = bullet.position + bullet.velocity * remaining;
+		const RayHit3D hit = FindNearestWallHit(Segment3D{ bullet.position, next }, walls, wallCount, radius);
+		if (!hit.hit) {
+			bullet.position = next;
+			leg.end = next;
+			leg.endType = BulletLegEnd::kFlying;
+			break;
+		}
+
+		// 壁に当たった位置まで進む
+		bullet.position = hit.point;
+		leg.end = hit.point;
+		leg.wallNormal = hit.normal;
+		remaining *= 1.0f - hit.t;
+
+		// 跳ね返れるのは、回数が残っていて、水平な向きの面（壁の側面）に当たったときだけ。
+		// めり込んだ状態から始まった場合は、面の向きが分からない（0）ので、止まる
+		const bool sideFace = LengthSquared(hit.normal) > 0.5f && std::abs(hit.normal.y) < 0.5f;
+		if (bullet.bounces >= params.maxBounces || !sideFace) {
+			leg.endType = BulletLegEnd::kWallStopped;
+			result.alive = false;
+			return result;
+		}
+
+		leg.endType = BulletLegEnd::kBounced;
+		bullet.velocity = Reflect(bullet.velocity, hit.normal);
+		++bullet.bounces;
+		// 壁の面から少し離し、大きくなった半径で、壁にめり込んでいれば押し出す（角に近ければ、隣の壁からも）
+		bullet.position = bullet.position + hit.normal * kBounceSeparation;
+		PushOutOfWalls(bullet.position, walls, wallCount, BulletRadiusAt(params, bullet.bounces));
+		// 跳ね返った時点から、寿命を数え直す（このフレームの残りの時間は、これから進む分なので、先に引いておく）
+		bullet.lifeRemaining = params.lifetime - remaining;
+	}
+
 	result.alive = bullet.lifeRemaining > 0.0f;
 	return result;
 }

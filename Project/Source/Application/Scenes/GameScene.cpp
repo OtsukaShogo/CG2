@@ -197,6 +197,10 @@ void GameScene::Update() {
 	if (ImGui::Button("Clear Enemies")) {
 		enemies_.Clear();
 	}
+	int maxBounces = bullets_.GetMaxBounces();
+	if (ImGui::SliderInt("Max Bounces", &maxBounces, 0, 5)) {
+		bullets_.SetMaxBounces(maxBounces);
+	}
 	ImGui::Checkbox("Show Colliders", &showColliders_);
 	if (ImGui::Button("Open Demo Scene")) {
 		ChangeScene("Demo");

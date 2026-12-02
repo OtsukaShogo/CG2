@@ -31,7 +31,7 @@ void EffectManager::Handle(const FeedbackEvent& event) {
 	if (spec.effect == EffectId::kNone) {
 		return;
 	}
-	particles_.EmitBurst(MakeBurst(spec.effect, event.direction), event.position);
+	particles_.EmitBurst(MakeBurst(spec.effect, event.direction, event.level), event.position);
 }
 
 void EffectManager::Update(Framework* framework, float deltaTime) {

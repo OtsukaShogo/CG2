@@ -1,15 +1,44 @@
 #include "FeedbackSpec.h"
+#include <algorithm>
+#include <cstdint>
 #include "../../Engine/Math/MathUtil.h"
 
 using namespace Engine;
 
 namespace Shooter {
 
+namespace {
+
+// 跳弾の段階ごとの色。段階が上がるほど、熱く（赤く）なる
+constexpr Vector4 kRicochetColors[] = {
+	{ 1.0f, 0.9f, 0.3f, 1.0f },   // 0回: 黄（撃ったばかり）
+	{ 1.0f, 0.5f, 0.12f, 1.0f },  // 1回: 橙
+	{ 1.0f, 0.18f, 0.22f, 1.0f }, // 2回以上: 赤
+};
+constexpr int kRicochetColorCount = static_cast<int>(sizeof(kRicochetColors) / sizeof(kRicochetColors[0]));
+
+Vector4 WithAlpha(const Vector4& color, float alpha) {
+	return Vector4{ color.x, color.y, color.z, alpha };
+}
+
+// 2つの色の間（t=0 で a、t=1 で b）
+Vector4 MixColor(const Vector4& a, const Vector4& b, float t) {
+	return Vector4{ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t };
+}
+
+} // namespace
+
+Vector4 GetRicochetColor(int bounces) {
+	const int index = (std::min)((std::max)(bounces, 0), kRicochetColorCount - 1);
+	return kRicochetColors[index];
+}
+
 FeedbackSpec GetFeedbackSpec(FeedbackType type) {
 	switch (type) {
 	case FeedbackType::kBulletFired:   return { SeId::kShot, EffectId::kMuzzleFlash };
 	case FeedbackType::kBulletTrail:   return { SeId::kNone, EffectId::kBulletTrail };
 	case FeedbackType::kBulletHitWall: return { SeId::kNone, EffectId::kBulletImpact };
+	case FeedbackType::kBulletBounced: return { SeId::kBounce, EffectId::kBounceSpark };
 	case FeedbackType::kEnemyHit:      return { SeId::kEnemyHit, EffectId::kEnemyHit };
 	case FeedbackType::kEnemyKilled:   return { SeId::kEnemyKill, EffectId::kEnemyKill };
 	case FeedbackType::kPlayerHit:     return { SeId::kPlayerHit, EffectId::kPlayerHit };
@@ -18,7 +47,10 @@ FeedbackSpec GetFeedbackSpec(FeedbackType type) {
 	return {};
 }
 
-EffectBurst MakeBurst(EffectId id, const Vector3& direction) {
+EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
+	level = (std::max)(level, 0);
+	const float grow = static_cast<float>(level); // 段階ぶん、大きく・多くする
+	const Vector4 tint = GetRicochetColor(level);
 	EffectBurst b;
 	b.count = 0;
 	switch (id) {
@@ -46,6 +78,14 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction) {
 		b.endSizeRatio = 0.0f;
 		b.startColor = { 1.0f, 0.85f, 0.3f, 0.8f };
 		b.endColor = { 1.0f, 0.4f, 0.1f, 0.0f };
+		if (level > 0) {
+			// 跳ね返った弾は、太く、跳弾の色の尾を引く
+			b.sizeMin *= 1.0f + 0.4f * grow;
+			b.sizeMax *= 1.0f + 0.4f * grow;
+			b.lifetimeMax += 0.06f * grow;
+			b.startColor = WithAlpha(tint, 0.85f);
+			b.endColor = WithAlpha(MixColor(tint, Vector4{ 0.4f, 0.0f, 0.05f, 1.0f }, 0.5f), 0.0f);
+		}
 		break;
 
 	case EffectId::kBulletImpact: // 壁の面から、跳ね返るように、落ちながら散る火花
@@ -61,6 +101,19 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction) {
 		b.acceleration = { 0.0f, -7.0f, 0.0f };
 		break;
 
+	case EffectId::kBounceSpark: // 壁の面から、勢いよく散る火花。段階が上がるほど、多く・大きく・赤くなる
+		b.count = 24 + 12 * static_cast<uint32_t>(level);
+		b.speedMin = 3.0f; b.speedMax = 9.0f + 2.0f * grow;
+		b.lifetimeMin = 0.15f; b.lifetimeMax = 0.3f + 0.06f * grow;
+		b.sizeMin = 0.24f + 0.06f * grow; b.sizeMax = 0.42f + 0.1f * grow;
+		b.endSizeRatio = 0.0f;
+		b.startColor = MixColor(Vector4{ 1.0f, 1.0f, 0.9f, 1.0f }, tint, 0.5f); // 芯は白く、散りながら跳弾の色へ
+		b.endColor = WithAlpha(tint, 0.0f);
+		b.direction = direction;
+		b.spreadAngle = ToRadians(75.0f);
+		b.acceleration = { 0.0f, -6.0f, 0.0f };
+		break;
+
 	case EffectId::kEnemyHit: // 弾が来た側へ、跳ね返る白い火花
 		b.count = 20;
 		b.speedMin = 3.0f; b.speedMax = 7.0f;
@@ -72,6 +125,13 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction) {
 		b.direction = Vector3{ -direction.x, -direction.y, -direction.z };
 		b.spreadAngle = ToRadians(55.0f);
 		b.drag = 3.0f;
+		if (level > 0) {
+			// 跳弾が当たったときは、威力に合わせて、派手に散る
+			b.count += 12 * static_cast<uint32_t>(level);
+			b.speedMax += 2.0f * grow;
+			b.sizeMax *= 1.0f + 0.3f * grow;
+			b.endColor = WithAlpha(tint, 0.0f);
+		}
 		break;
 
 	case EffectId::kEnemyKill: // 全方向へ、大きく散る、橙から赤の爆発
