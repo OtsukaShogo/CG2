@@ -9,11 +9,13 @@ namespace Shooter {
 
 namespace {
 
-// 跳弾の段階ごとの色。段階が上がるほど、熱く（赤く）なる
+// 跳弾の段階ごとの色。段階が上がるほど、熱く（黄 → 橙 → 赤 → 紅紫 → 紫）なる
 constexpr Vector4 kRicochetColors[] = {
 	{ 1.0f, 0.9f, 0.3f, 1.0f },   // 0回: 黄（撃ったばかり）
-	{ 1.0f, 0.5f, 0.12f, 1.0f },  // 1回: 橙
-	{ 1.0f, 0.18f, 0.22f, 1.0f }, // 2回以上: 赤
+	{ 1.0f, 0.5f, 0.12f, 1.0f },  // 1回: 橙（ここから、敵を貫通する）
+	{ 1.0f, 0.18f, 0.22f, 1.0f }, // 2回: 赤
+	{ 1.0f, 0.15f, 0.6f, 1.0f },  // 3回: 紅紫
+	{ 0.75f, 0.35f, 1.0f, 1.0f }, // 4回以上: 紫
 };
 constexpr int kRicochetColorCount = static_cast<int>(sizeof(kRicochetColors) / sizeof(kRicochetColors[0]));
 
@@ -39,6 +41,9 @@ FeedbackSpec GetFeedbackSpec(FeedbackType type) {
 	case FeedbackType::kBulletTrail:   return { SeId::kNone, EffectId::kBulletTrail };
 	case FeedbackType::kBulletHitWall: return { SeId::kNone, EffectId::kBulletImpact };
 	case FeedbackType::kBulletBounced: return { SeId::kBounce, EffectId::kBounceSpark };
+	case FeedbackType::kBulletRecalled: return { SeId::kRecall, EffectId::kRecallSpark };
+	case FeedbackType::kBulletCaught:  return { SeId::kCatch, EffectId::kCatchFlash };
+	case FeedbackType::kBulletStopped: return { SeId::kBulletStop, EffectId::kStopPuff };
 	case FeedbackType::kEnemyHit:      return { SeId::kEnemyHit, EffectId::kEnemyHit };
 	case FeedbackType::kEnemyKilled:   return { SeId::kEnemyKill, EffectId::kEnemyKill };
 	case FeedbackType::kPlayerHit:     return { SeId::kPlayerHit, EffectId::kPlayerHit };
@@ -113,6 +118,41 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.direction = direction;
 		b.spreadAngle = ToRadians(75.0f);
 		b.acceleration = { 0.0f, -6.0f, 0.0f };
+		break;
+
+	case EffectId::kRecallSpark: // 自機の向きへ、跳弾の色で、細く散る（戻り始めたことが分かるように）
+		b.count = 18 + 4 * static_cast<uint32_t>(level);
+		b.speedMin = 4.0f; b.speedMax = 10.0f;
+		b.lifetimeMin = 0.12f; b.lifetimeMax = 0.28f;
+		b.sizeMin = 0.22f; b.sizeMax = 0.4f + 0.05f * grow;
+		b.endSizeRatio = 0.0f;
+		b.startColor = MixColor(Vector4{ 1.0f, 1.0f, 1.0f, 1.0f }, tint, 0.4f);
+		b.endColor = WithAlpha(tint, 0.0f);
+		b.direction = direction;
+		b.spreadAngle = ToRadians(30.0f);
+		b.drag = 2.0f;
+		break;
+
+	case EffectId::kCatchFlash: // 自機の周りに、跳弾の色で、小さく広がる
+		b.count = 26;
+		b.speedMin = 2.0f; b.speedMax = 6.0f;
+		b.lifetimeMin = 0.15f; b.lifetimeMax = 0.35f;
+		b.sizeMin = 0.25f; b.sizeMax = 0.5f;
+		b.endSizeRatio = 0.0f;
+		b.startColor = MixColor(Vector4{ 1.0f, 1.0f, 1.0f, 1.0f }, tint, 0.5f);
+		b.endColor = WithAlpha(tint, 0.0f);
+		b.drag = 3.0f;
+		break;
+
+	case EffectId::kStopPuff: // その場で、跳弾の色の光が、ゆっくり広がって消える（止まったことが分かるように）
+		b.count = 20;
+		b.speedMin = 0.5f; b.speedMax = 2.5f;
+		b.lifetimeMin = 0.3f; b.lifetimeMax = 0.6f;
+		b.sizeMin = 0.3f; b.sizeMax = 0.55f;
+		b.endSizeRatio = 0.2f;
+		b.startColor = WithAlpha(tint, 0.9f);
+		b.endColor = WithAlpha(tint, 0.0f);
+		b.drag = 2.0f;
 		break;
 
 	case EffectId::kEnemyHit: // 弾が来た側へ、跳ね返る白い火花

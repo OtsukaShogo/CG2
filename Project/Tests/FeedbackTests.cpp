@@ -19,12 +19,13 @@ Vector3 V3(float x, float y, float z) { return Vector3{ x, y, z }; }
 const FeedbackType kAllTypes[] = {
 	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletHitWall, FeedbackType::kBulletBounced,
 	FeedbackType::kEnemyHit, FeedbackType::kEnemyKilled, FeedbackType::kPlayerHit, FeedbackType::kPlayerDied,
-	FeedbackType::kPhaseCleared,
+	FeedbackType::kPhaseCleared, FeedbackType::kBulletRecalled, FeedbackType::kBulletCaught, FeedbackType::kBulletStopped,
 };
 
 const EffectId kAllEffects[] = {
 	EffectId::kMuzzleFlash, EffectId::kBulletTrail, EffectId::kBulletImpact, EffectId::kBounceSpark, EffectId::kEnemyHit,
 	EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath, EffectId::kPhaseClear,
+	EffectId::kRecallSpark, EffectId::kCatchFlash, EffectId::kStopPuff,
 };
 
 } // namespace
@@ -118,6 +119,21 @@ TEST_CASE(FeedbackSpec_PhaseClearIsBigAndAudible) {
 	CHECK(MakeBurst(EffectId::kPhaseClear, V3(0, 0, 1)).count > MakeBurst(EffectId::kEnemyKill, V3(0, 0, 1)).count);
 }
 
+TEST_CASE(FeedbackSpec_RecallHasSoundsAndEffects) {
+	CHECK(GetFeedbackSpec(FeedbackType::kBulletRecalled).se == SeId::kRecall);
+	CHECK(GetFeedbackSpec(FeedbackType::kBulletRecalled).effect == EffectId::kRecallSpark);
+	CHECK(GetFeedbackSpec(FeedbackType::kBulletCaught).se == SeId::kCatch);
+	CHECK(GetFeedbackSpec(FeedbackType::kBulletCaught).effect == EffectId::kCatchFlash);
+	CHECK(GetFeedbackSpec(FeedbackType::kBulletStopped).se == SeId::kBulletStop);
+	CHECK(GetFeedbackSpec(FeedbackType::kBulletStopped).effect == EffectId::kStopPuff);
+	// 止まった光は、跳弾の色（段階で変わる）
+	CHECK(MakeBurst(EffectId::kStopPuff, V3(0, 0, 0), 4).startColor.z == GetRicochetColor(4).z);
+	// 呼び戻した瞬間の光は、自機へ向かう向きに飛ぶ
+	const EffectBurst spark = MakeBurst(EffectId::kRecallSpark, V3(1, 0, 0), 2);
+	CHECK(NearlyEqual(spark.direction, V3(1, 0, 0)));
+	CHECK(spark.spreadAngle < kPi * 0.5f);
+}
+
 TEST_CASE(FeedbackSpec_BounceHasSoundAndSpark) {
 	const FeedbackSpec spec = GetFeedbackSpec(FeedbackType::kBulletBounced);
 	CHECK(spec.se == SeId::kBounce);
@@ -146,14 +162,21 @@ TEST_CASE(FeedbackSpec_RicochetLevelMakesEffectsBigger) {
 }
 
 TEST_CASE(FeedbackSpec_RicochetColorsGetHotter) {
-	// 黄 → 橙 → 赤（緑の成分が、段階ごとに減る）
+	// 黄 → 橙 → 赤（緑の成分が減る）→ 紅紫 → 紫（青の成分が増える）
 	CHECK(GetRicochetColor(1).y < GetRicochetColor(0).y);
 	CHECK(GetRicochetColor(2).y < GetRicochetColor(1).y);
-	for (int level = 0; level <= 2; ++level) {
+	CHECK(GetRicochetColor(3).z > GetRicochetColor(2).z);
+	CHECK(GetRicochetColor(4).z > GetRicochetColor(3).z);
+	for (int level = 0; level <= 4; ++level) {
 		CHECK(GetRicochetColor(level).w == 1.0f); // 弾の色は、透けない
+		for (int other = 0; other < level; ++other) {
+			const Vector4 a = GetRicochetColor(level);
+			const Vector4 b = GetRicochetColor(other);
+			CHECK(a.x != b.x || a.y != b.y || a.z != b.z); // 段階ごとに、見分けられる
+		}
 	}
 	// 範囲外は、端の色
-	CHECK(GetRicochetColor(5).y == GetRicochetColor(2).y);
+	CHECK(GetRicochetColor(9).z == GetRicochetColor(4).z);
 	CHECK(GetRicochetColor(-1).y == GetRicochetColor(0).y);
 }
 

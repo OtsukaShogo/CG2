@@ -129,6 +129,51 @@ int BulletDamageAt(const RicochetParams& params, int bounces) {
 	return params.baseDamage + params.damagePerBounce * (std::max)(bounces, 0);
 }
 
+RecallStepResult AdvanceRecalledBullet(BulletState& bullet, float deltaTime, const Vector3& target, float speed, float catchRadius) {
+	RecallStepResult result;
+	result.start = bullet.position;
+	const Vector3 toTarget = target - bullet.position;
+	const float distance = Length(toTarget);
+	const float step = (std::max)(speed, 0.0f) * (std::max)(deltaTime, 0.0f);
+	if (distance > 1e-6f) {
+		bullet.velocity = toTarget * ((std::max)(speed, 0.0f) / distance); // 見た目（軌跡の向き）のため、目標へ向けておく
+	}
+
+	if (distance <= catchRadius + step) {
+		// このフレームで届く: 受け止める距離まで進んで、止まる（すでに内側なら、その場で）
+		if (distance > catchRadius) {
+			bullet.position += toTarget * ((distance - catchRadius) / distance);
+		}
+		result.caught = true;
+	} else {
+		bullet.position += toTarget * (step / distance);
+	}
+	result.end = bullet.position;
+	return result;
+}
+
+bool BulletPiercesAt(const RicochetParams& params, int bounces) {
+	return bounces >= params.pierceAfterBounces;
+}
+
+bool PierceMemory::Contains(uint32_t id) const {
+	for (int i = 0; i < count_; ++i) {
+		if (ids_[static_cast<size_t>(i)] == id) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void PierceMemory::Add(uint32_t id) {
+	if (Contains(id)) {
+		return;
+	}
+	ids_[static_cast<size_t>(next_)] = id;
+	next_ = (next_ + 1) % kCapacity;
+	count_ = (std::min)(count_ + 1, kCapacity);
+}
+
 RicochetStepResult AdvanceRicochetBullet(BulletState& bullet, float deltaTime, const AABB* walls, size_t wallCount, const RicochetParams& params) {
 	RicochetStepResult result;
 	bullet.lifeRemaining -= deltaTime;
@@ -165,7 +210,12 @@ RicochetStepResult AdvanceRicochetBullet(BulletState& bullet, float deltaTime, c
 		}
 
 		leg.endType = BulletLegEnd::kBounced;
+		// 面の向きで反射し、速さを上げる（反射そのものは、速さを変えない）
+		const float speed = Length(bullet.velocity);
 		bullet.velocity = Reflect(bullet.velocity, hit.normal);
+		if (speed > 0.0f) {
+			bullet.velocity = bullet.velocity * ((speed + params.speedPerBounce) / speed);
+		}
 		++bullet.bounces;
 		// 壁の面から少し離し、大きくなった半径で、壁にめり込んでいれば押し出す（角に近ければ、隣の壁からも）
 		bullet.position = bullet.position + hit.normal * kBounceSeparation;

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 using namespace Engine;
@@ -41,6 +42,17 @@ TEST_CASE(GameParams_DefaultsHaveThreePhasesThatGetHarder) {
 	CHECK(params.enemy.speed * params.flow.phases.back().speedScale < params.player.speed);
 }
 
+TEST_CASE(GameParams_DefaultBulletRules) {
+	// 弾は1発だけ（撃ったら呼び戻す）、跳ね返りは4回まで、跳ね返っていなくても敵を貫通する
+	const GameParams params = MakeDefaultGameParams();
+	const ShotParams& shot = params.shot;
+	CHECK(shot.maxBullets == 1);
+	CHECK(shot.maxBounces == 4);
+	CHECK(shot.pierceAfterBounces == 0);
+	CHECK(shot.speedPerBounce > 0.0f); // 跳ね返るほど、速くなる
+	CHECK(shot.recallSpeed > params.player.speed); // 戻る弾は、自機より速い（逃げても、必ず追いつく）
+}
+
 TEST_CASE(GameParams_DefaultsAreAlreadyInRange) {
 	GameParams params = MakeDefaultGameParams();
 	const GameParams before = params;
@@ -64,6 +76,8 @@ TEST_CASE(GameParams_SanitizeClampsExtremeValues) {
 	params.player.maxHp = 0;
 	params.enemy.hp = 0;
 	params.flow.phases[0].maxAlive = 100000; // プールの容量より多い
+	params.shot.maxBullets = 0;              // 1発も撃てない
+	params.shot.pierceAfterBounces = -1;
 	params.flow.phases[1].duration = -5.0f;
 	SanitizeGameParams(params);
 	CHECK(params.arena.halfWidth >= 8.0f);
@@ -73,6 +87,8 @@ TEST_CASE(GameParams_SanitizeClampsExtremeValues) {
 	CHECK(params.player.maxHp >= 1);
 	CHECK(params.enemy.hp >= 1);
 	CHECK(params.flow.phases[0].maxAlive == Config::kEnemyPoolCapacity);
+	CHECK(params.shot.maxBullets >= 1);
+	CHECK(params.shot.pierceAfterBounces == 0);
 	CHECK(params.flow.phases[1].duration >= 1.0f);
 }
 
@@ -214,16 +230,64 @@ TEST_CASE(GameParams_LoadMissingOrBrokenFileFails) {
 	std::filesystem::remove_all(std::filesystem::path(broken).parent_path());
 }
 
-TEST_CASE(GameParams_ShippedFileMatchesDefaults) {
-	// リポジトリに入れてある既定のファイル（Resource/Data/GameParams.json）は、コードの既定値と同じ
+namespace {
+
+// expected にある項目が、actual にすべてあるか（オブジェクトは、入れ子まで調べる。配列は、各要素を expected の最初の要素と比べる）
+bool HasAllKeys(const JsonValue& expected, const JsonValue& actual) {
+	if (expected.IsObject()) {
+		if (!actual.IsObject()) {
+			return false;
+		}
+		for (size_t i = 0; i < expected.Size(); ++i) {
+			const JsonValue* member = actual.Find(expected.KeyAt(i));
+			if (!member || !HasAllKeys(expected.ValueAt(i), *member)) {
+				return false;
+			}
+		}
+		return true;
+	}
+	if (expected.IsArray() && expected.Size() > 0) {
+		if (!actual.IsArray()) {
+			return false;
+		}
+		for (size_t i = 0; i < actual.Size(); ++i) {
+			if (!HasAllKeys(expected.At(0), actual.At(i))) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+} // namespace
+
+TEST_CASE(GameParams_ShippedFileIsValidAndComplete) {
+	// リポジトリに入れてある調整値のファイル（Resource/Data/GameParams.json）は、読めて、すべての項目が書かれている
+	// （値は、遊びながら調整したもので、コードの既定値と違ってよい。項目を足したら、ファイルにも足す）
 	// このテストのソースの1つ上（Project）が、ゲームの作業フォルダ
 	const std::filesystem::path projectDir = std::filesystem::path(__FILE__).parent_path().parent_path();
 	const std::string path = (projectDir / Config::kGameParamsPath).string();
 	GameParams loaded = MakeDefaultGameParams();
-	loaded.player.speed = 1.0f; // ファイルから読んだことが分かるように、わざと変えておく
 	std::string error;
 	CHECK(LoadGameParamsFile(path, loaded, &error));
-	CHECK(SameParams(loaded, MakeDefaultGameParams()));
+	CHECK(error.empty());
+
+	std::ifstream file(path, std::ios::binary);
+	const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	const JsonParseResult parsed = ParseJson(text);
+	CHECK(parsed.ok);
+	CHECK(HasAllKeys(GameParamsToJson(MakeDefaultGameParams()), parsed.value));
+
+	// 範囲に収まった値が書かれている（読み直して保存しても、値が変わらない）
+	GameParams resaved = loaded;
+	SanitizeGameParams(resaved);
+	CHECK(SameParams(resaved, loaded));
+}
+
+TEST_CASE(GameParams_HasAllKeysDetectsMissing) {
+	CHECK(HasAllKeys(GameParamsToJson(MakeDefaultGameParams()), GameParamsToJson(MakeDefaultGameParams())));
+	const JsonParseResult missing = ParseJson(R"({ "arena": { "halfWidth": 20 } })");
+	CHECK(!HasAllKeys(GameParamsToJson(MakeDefaultGameParams()), missing.value));
 }
 
 // ---- 全体で共有する値 ----

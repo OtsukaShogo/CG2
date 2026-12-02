@@ -120,9 +120,13 @@ void SanitizeGameParams(GameParams& params) {
 	ClampFloat(s.bulletLifetime, 0.1f, 10.0f, d.shot.bulletLifetime);
 	ClampFloat(s.bulletRadius, 0.02f, 2.0f, d.shot.bulletRadius);
 	ClampInt(s.damage, 1, 99);
+	ClampInt(s.maxBullets, 1, Config::kBulletPoolCapacity); // プールの容量より多くは、飛ばせない
 	ClampInt(s.maxBounces, 0, 10);
 	ClampFloat(s.radiusPerBounce, 0.0f, 1.0f, d.shot.radiusPerBounce);
 	ClampInt(s.damagePerBounce, 0, 99);
+	ClampInt(s.pierceAfterBounces, 0, 11);
+	ClampFloat(s.speedPerBounce, 0.0f, 50.0f, d.shot.speedPerBounce);
+	ClampFloat(s.recallSpeed, 1.0f, 150.0f, d.shot.recallSpeed);
 
 	EnemyParams& e = params.enemy;
 	ClampFloat(e.speed, 0.0f, 40.0f, d.enemy.speed);
@@ -171,9 +175,13 @@ JsonValue GameParamsToJson(const GameParams& params) {
 	shot.Set("bulletLifetime", CleanFloat(s.bulletLifetime));
 	shot.Set("bulletRadius", CleanFloat(s.bulletRadius));
 	shot.Set("damage", s.damage);
+	shot.Set("maxBullets", s.maxBullets);
 	shot.Set("maxBounces", s.maxBounces);
 	shot.Set("radiusPerBounce", CleanFloat(s.radiusPerBounce));
 	shot.Set("damagePerBounce", s.damagePerBounce);
+	shot.Set("pierceAfterBounces", s.pierceAfterBounces);
+	shot.Set("speedPerBounce", CleanFloat(s.speedPerBounce));
+	shot.Set("recallSpeed", CleanFloat(s.recallSpeed));
 
 	const EnemyParams& e = params.enemy;
 	JsonValue enemy = JsonValue::MakeObject();
@@ -223,9 +231,13 @@ void GameParamsFromJson(const JsonValue& json, GameParams& params) {
 		ReadFloat(*shot, "bulletLifetime", s.bulletLifetime);
 		ReadFloat(*shot, "bulletRadius", s.bulletRadius);
 		ReadInt(*shot, "damage", s.damage);
+		ReadInt(*shot, "maxBullets", s.maxBullets);
 		ReadInt(*shot, "maxBounces", s.maxBounces);
 		ReadFloat(*shot, "radiusPerBounce", s.radiusPerBounce);
 		ReadInt(*shot, "damagePerBounce", s.damagePerBounce);
+		ReadInt(*shot, "pierceAfterBounces", s.pierceAfterBounces);
+		ReadFloat(*shot, "speedPerBounce", s.speedPerBounce);
+		ReadFloat(*shot, "recallSpeed", s.recallSpeed);
 	}
 	if (const JsonValue* enemy = FindObject(json, "enemy")) {
 		EnemyParams& e = params.enemy;

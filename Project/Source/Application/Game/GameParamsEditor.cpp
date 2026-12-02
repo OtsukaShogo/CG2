@@ -87,9 +87,13 @@ GameParamsEditResult GameParamsEditor::Draw(GameParamsStore& store, const std::s
 		changed |= EditFloat("Bullet Lifetime (s)", p.shot.bulletLifetime, 0.01f);
 		changed |= EditFloat("Bullet Radius", p.shot.bulletRadius, 0.005f, "%.3f");
 		changed |= EditInt("Damage", p.shot.damage);
+		changed |= EditInt("Max Bullets", p.shot.maxBullets);
 		changed |= EditInt("Max Bounces", p.shot.maxBounces);
 		changed |= EditFloat("Radius / Bounce", p.shot.radiusPerBounce, 0.005f, "%.3f");
 		changed |= EditInt("Damage / Bounce", p.shot.damagePerBounce);
+		changed |= EditInt("Pierce After Bounces", p.shot.pierceAfterBounces);
+		changed |= EditFloat("Speed / Bounce", p.shot.speedPerBounce, 0.1f, "%.1f");
+		changed |= EditFloat("Recall Speed", p.shot.recallSpeed, 0.1f, "%.1f");
 	}
 	if (ImGui::CollapsingHeader("Player")) {
 		changed |= EditFloat("Speed", p.player.speed, 0.05f);

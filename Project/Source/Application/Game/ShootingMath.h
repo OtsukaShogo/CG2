@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include "../../Engine/Collision/Collision3D.h"
 #include "../../Engine/Math/Vector2.h"
 #include "../../Engine/Math/Vector3.h"
@@ -85,6 +86,8 @@ struct RicochetParams {
 	float radiusPerBounce = 0.1f; //!< 跳ね返るたびに増える半径
 	int baseDamage = 1;           //!< 跳ね返る前の威力
 	int damagePerBounce = 1;      //!< 跳ね返るたびに増える威力
+	int pierceAfterBounces = 1;   //!< この回数以上跳ね返った弾は、敵を貫通する（maxBounces より大きければ、貫通しない）
+	float speedPerBounce = 0.0f;  //!< 跳ね返るたびに増える速さ（0 なら、速さは変わらない）
 };
 
 /// <summary>
@@ -98,12 +101,56 @@ struct RicochetParams {
 [[nodiscard]] int BulletDamageAt(const RicochetParams& params, int bounces);
 
 /// <summary>
+/// その回数跳ね返った弾が、敵を貫通するか（貫通しない弾は、最初に当たった敵で消える）
+/// </summary>
+[[nodiscard]] bool BulletPiercesAt(const RicochetParams& params, int bounces);
+
+/// <summary>
+/// 呼び戻した弾を、1フレーム進めた結果
+/// </summary>
+struct RecallStepResult {
+	Engine::Vector3 start = { 0.0f, 0.0f, 0.0f }; //!< このフレームに進んだ道のりの始まり（敵との当たりに使う）
+	Engine::Vector3 end = { 0.0f, 0.0f, 0.0f };   //!< 道のりの終わり
+	bool caught = false;                          //!< 自機に届いた（受け止めた）
+};
+
+/// <summary>
+/// 呼び戻した弾を、目標（自機）へ向けて、まっすぐ進める。壁は通り抜ける（どこにいても、必ず戻ってくる）。
+/// 毎フレーム、目標の今の位置へ向き直すので、自機が動いても追いかける。
+/// 目標から catchRadius の距離まで届いたら、受け止めたことにして、その位置で止まる
+/// </summary>
+/// <param name="target">戻る先（自機の、弾の高さの位置）</param>
+/// <param name="speed">戻る速さ</param>
+/// <param name="catchRadius">この距離まで近づいたら、受け止める</param>
+RecallStepResult AdvanceRecalledBullet(BulletState& bullet, float deltaTime, const Engine::Vector3& target, float speed, float catchRadius);
+
+/// <summary>
+/// 貫通する弾が、すでに当たった敵の覚え（同じ敵を、通り抜ける間に、毎フレーム当て続けないように）。
+/// 弾が跳ね返ったら、忘れる（跳ね返って戻ってきた弾は、同じ敵に、もう一度当たる）。
+/// 覚えられる数を超えたら、古いものから忘れる
+/// </summary>
+class PierceMemory {
+public:
+	static constexpr int kCapacity = 32;
+
+	[[nodiscard]] bool Contains(uint32_t id) const;
+	void Add(uint32_t id);
+	void Clear() { count_ = 0; next_ = 0; }
+	[[nodiscard]] int GetCount() const { return count_; }
+
+private:
+	std::array<uint32_t, kCapacity> ids_ = {};
+	int count_ = 0; // 覚えている数（最大 kCapacity）
+	int next_ = 0;  // 次に書き込む場所（満杯なら、最も古いもの）
+};
+
+/// <summary>
 /// 弾が飛んだ区間の、終わり方
 /// </summary>
 enum class BulletLegEnd {
 	kFlying,      //!< 壁に当たらず、このフレームの移動を終えた
 	kBounced,     //!< 壁に当たって、跳ね返った（終点で跳ね返り、次の区間へ続く）
-	kWallStopped, //!< 壁に当たって、止まった（跳ね返りを使い切った。弾は消える）
+	kWallStopped, //!< 壁に当たって、止まった（跳ね返りを使い切った。弾は、その場で回収待ちになる）
 };
 
 /// <summary>
@@ -125,13 +172,14 @@ struct RicochetStepResult {
 
 	std::array<BulletLeg, kMaxLegs> legs = {};
 	int legCount = 0;
-	bool alive = true; //!< まだ飛び続けるか（寿命切れ・跳ね返りを使い切って壁に当たった場合は false）
+	bool alive = true; //!< まだ飛び続けるか（寿命切れ・跳ね返りを使い切って壁に当たった場合は false。弾は、その場で止まる）
 };
 
 /// <summary>
 /// 跳ね返る弾を、1フレーム進める。壁に当たったとき、跳ね返れる回数が残っていれば、
 /// 面の向きで反射し、残りの移動時間で、そのフレームのうちに進み続ける（跳ね返りで、遅れて見えない）。
-/// 跳ね返るたびに、回数が増え（半径・威力が上がる）、寿命が元に戻る。
+/// 跳ね返るたびに、回数が増え（半径・威力が上がる）、速さが speedPerBounce だけ増え、寿命が元に戻る。
+/// 跳ね返ったあとの残りの時間は、増えた速さで進む。
 /// 大きくなった弾が壁にめり込まないよう、跳ね返った位置から、めり込んだ壁の外へ押し出す（角では、隣の壁で続けて跳ね返る）。
 /// 水平でない面（壁の上面など）や、最初から壁にめり込んでいる場合は、跳ね返らずに止まる
 /// </summary>

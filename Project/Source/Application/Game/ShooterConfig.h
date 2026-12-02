@@ -26,6 +26,7 @@ inline constexpr float kMuzzleDistance = kPlayerRadius + 0.3f; //!< 自機の中
 inline constexpr float kAimStickThreshold = 0.25f;  //!< 右スティックを、狙う操作とみなす傾き
 inline constexpr float kPadReticleDistance = 6.0f;  //!< ゲームパッドで狙うとき、照準を表示する自機からの距離
 inline constexpr float kReticleRadius = 0.5f;       //!< 照準の表示の大きさ
+inline constexpr float kRecallCatchMargin = 0.3f;   //!< 呼び戻した弾を受け止める距離の余裕（自機の半径 + 弾の半径 + これ）
 
 // ---- 敵 ----
 inline constexpr float kEnemyRadius = 0.45f;          //!< 敵の体の半径（敵どうし・自機・壁との押し合いに使う）
@@ -44,6 +45,10 @@ inline constexpr float kHudMargin = 24.0f;
 inline constexpr float kHpBarWidth = 280.0f;
 inline constexpr float kHpBarHeight = 24.0f;
 inline constexpr float kHpBarBorder = 3.0f;
+inline constexpr float kAmmoPipSize = 14.0f;     //!< 残りの弾の四角（体力のバーの下に、同時に飛べる数だけ並べる）
+inline constexpr float kAmmoPipGap = 6.0f;
+inline constexpr float kAmmoPipTopGap = 10.0f;   //!< 体力のバーから、四角までの間隔
+inline constexpr int kAmmoPipMaxShown = 20;      //!< 並べる四角の最大数（同時に飛べる数を大きくしても、画面からはみ出さないように）
 
 // ---- 調整値のファイル ----
 inline constexpr const char* kGameParamsPath = "Resource/Data/GameParams.json"; //!< 起動時に読み、調整の画面から保存する（作業フォルダからの相対パス）

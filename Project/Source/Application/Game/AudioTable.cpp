@@ -26,6 +26,9 @@ constexpr SeEntry kSeTable[static_cast<size_t>(SeId::kCount)] = {
 	{ kPlaceholderSe, 0.35f, 0.05f },     // kBounce（連射の弾が次々に跳ね返るので、小さめ・間引く）
 	{ kPlaceholderSe, 0.90f, 0.30f },     // kPhaseClear
 	{ kPlaceholderSe, 0.35f, 0.04f },     // kCursor
+	{ kPlaceholderSe, 0.45f, 0.05f },     // kRecall
+	{ kPlaceholderSe, 0.50f, 0.05f },     // kCatch
+	{ kPlaceholderSe, 0.40f, 0.05f },     // kBulletStop
 };
 
 struct BgmEntry {

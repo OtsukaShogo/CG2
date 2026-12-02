@@ -360,3 +360,142 @@ TEST_CASE(Ricochet_ExpiresWithoutWalls) {
 	CHECK(step.legCount == 1);
 	CHECK(step.legs[0].endType == BulletLegEnd::kFlying);
 }
+
+// ---- 貫通 ----
+
+TEST_CASE(Ricochet_PiercesAfterBounces) {
+	RicochetParams params;
+	params.maxBounces = 4;
+	params.pierceAfterBounces = 1;
+	CHECK(!BulletPiercesAt(params, 0)); // 撃ったばかりの弾は、最初の敵で消える
+	CHECK(BulletPiercesAt(params, 1));  // 1回でも跳ね返ったら、貫通する
+	CHECK(BulletPiercesAt(params, 4));
+	params.pierceAfterBounces = 0;
+	CHECK(BulletPiercesAt(params, 0));  // 0 なら、最初から貫通
+	params.pierceAfterBounces = 5;
+	for (int bounces = 0; bounces <= params.maxBounces; ++bounces) {
+		CHECK(!BulletPiercesAt(params, bounces)); // 跳ね返れる回数より大きければ、貫通しない
+	}
+}
+
+TEST_CASE(PierceMemory_RemembersAndClears) {
+	PierceMemory memory;
+	CHECK(memory.GetCount() == 0);
+	CHECK(!memory.Contains(7));
+	memory.Add(7);
+	memory.Add(9);
+	memory.Add(7); // 同じ敵は、1度だけ
+	CHECK(memory.GetCount() == 2);
+	CHECK(memory.Contains(7));
+	CHECK(memory.Contains(9));
+	CHECK(!memory.Contains(8));
+	memory.Clear(); // 跳ね返ったら、忘れる
+	CHECK(memory.GetCount() == 0);
+	CHECK(!memory.Contains(7));
+}
+
+TEST_CASE(PierceMemory_ForgetsOldestWhenFull) {
+	PierceMemory memory;
+	for (uint32_t id = 1; id <= static_cast<uint32_t>(PierceMemory::kCapacity); ++id) {
+		memory.Add(id);
+	}
+	CHECK(memory.GetCount() == PierceMemory::kCapacity);
+	CHECK(memory.Contains(1));
+	memory.Add(1000); // 満杯: 最も古い（1）を忘れる
+	CHECK(memory.GetCount() == PierceMemory::kCapacity);
+	CHECK(!memory.Contains(1));
+	CHECK(memory.Contains(2));
+	CHECK(memory.Contains(1000));
+}
+
+// ---- 跳ね返るほど速くなる ----
+
+TEST_CASE(Ricochet_SpeedsUpOnEachBounce) {
+	// 左右の壁の間を往復する。跳ね返るたびに、速さが 5 ずつ増える
+	const AABB walls[2] = { Box(10, 0, -5, 12, 3, 5), Box(-12, 0, -5, -10, 3, 5) };
+	RicochetParams params = Ricochet(4, 100.0f);
+	params.speedPerBounce = 5.0f;
+	BulletState bullet = Bullet(V3(0, 1, 0), V3(20, 0, 0), 100.0f);
+	int lastBounces = 0;
+	for (int frame = 0; frame < 2000; ++frame) {
+		const RicochetStepResult step = AdvanceRicochetBullet(bullet, 1.0f / 120.0f, walls, 2, params);
+		if (!step.alive) {
+			break;
+		}
+		if (bullet.bounces != lastBounces) {
+			lastBounces = bullet.bounces;
+			CHECK_NEAR(Length(bullet.velocity), 20.0 + 5.0 * bullet.bounces, 1e-3);
+			CHECK(std::abs(bullet.velocity.z) < 1e-5f); // 向きは、反射のまま（速さだけが増える）
+		}
+	}
+	CHECK(lastBounces == 4);
+}
+
+TEST_CASE(Ricochet_RestOfFrameUsesNewSpeed) {
+	// 跳ね返ったあとの残りの時間（1 - 9.85/20 = 0.5075秒）は、増えた速さ（20 + 10 = 30）で進む
+	const AABB wall = Box(10, 0, -5, 12, 3, 5);
+	RicochetParams params = Ricochet(2);
+	params.speedPerBounce = 10.0f;
+	BulletState bullet = Bullet(V3(0, 1, 0), V3(20, 0, 0), 5.0f);
+	AdvanceRicochetBullet(bullet, 1.0f, &wall, 1, params);
+	CHECK(NearlyEqual(bullet.velocity, V3(-30, 0, 0)));
+	CHECK_NEAR(bullet.position.x, 9.749 - 30.0 * 0.5075, 1e-3);
+}
+
+TEST_CASE(Ricochet_NoSpeedUpByDefault) {
+	const AABB wall = Box(10, 0, -5, 12, 3, 5);
+	BulletState bullet = Bullet(V3(0, 1, 0), V3(20, 0, 0), 5.0f);
+	AdvanceRicochetBullet(bullet, 1.0f, &wall, 1, RicochetParams{});
+	CHECK_NEAR(Length(bullet.velocity), 20.0, 1e-4); // speedPerBounce が 0 なら、速さは変わらない
+}
+
+// ---- 呼び戻し ----
+
+TEST_CASE(Recall_MovesStraightTowardTarget) {
+	BulletState bullet = Bullet(V3(10, 1, 0), V3(0, 0, 26), 1.0f);
+	const RecallStepResult r = AdvanceRecalledBullet(bullet, 0.1f, V3(0, 1, 0), 30.0f, 1.0f);
+	CHECK(!r.caught);
+	CHECK(NearlyEqual(r.start, V3(10, 1, 0)));
+	CHECK(NearlyEqual(bullet.position, V3(7, 1, 0)));       // 30 × 0.1 = 3 だけ、目標へ
+	CHECK(NearlyEqual(r.end, bullet.position));
+	CHECK(NearlyEqual(bullet.velocity, V3(-30, 0, 0)));      // 向きも、目標へ向き直す（軌跡の向きのため）
+}
+
+TEST_CASE(Recall_CatchesWithinRadius) {
+	// このフレームで、受け止める距離まで届く: その位置で止まる
+	BulletState bullet = Bullet(V3(3, 1, 0), V3(0, 0, 0), 1.0f);
+	RecallStepResult r = AdvanceRecalledBullet(bullet, 0.1f, V3(0, 1, 0), 30.0f, 1.0f);
+	CHECK(r.caught);
+	CHECK(NearlyEqual(bullet.position, V3(1, 1, 0)));
+	// すでに内側にいれば、その場で受け止める
+	BulletState inside = Bullet(V3(0.5f, 1, 0), V3(0, 0, 0), 1.0f);
+	r = AdvanceRecalledBullet(inside, 0.016f, V3(0, 1, 0), 30.0f, 1.0f);
+	CHECK(r.caught);
+	CHECK(NearlyEqual(inside.position, V3(0.5f, 1, 0)));
+	// 目標と同じ位置でも、壊れない
+	BulletState same = Bullet(V3(0, 1, 0), V3(5, 0, 0), 1.0f);
+	CHECK(AdvanceRecalledBullet(same, 0.016f, V3(0, 1, 0), 30.0f, 1.0f).caught);
+}
+
+TEST_CASE(Recall_FollowsMovingTargetAndAlwaysArrives) {
+	// 目標（自機）が動き回っても、毎フレーム向き直して、必ず届く（自機より速く戻るので）
+	BulletState bullet = Bullet(V3(-18, 1, 12), V3(0, 0, 0), 1.0f);
+	Vector3 target = V3(15, 1, -10);
+	bool caught = false;
+	int frames = 0;
+	for (; frames < 600 && !caught; ++frames) {
+		const float t = static_cast<float>(frames) / 60.0f;
+		target = V3(15.0f + 7.0f * std::sin(t * 3.0f) * 0.3f, 1.0f, -10.0f + 7.0f * t * 0.2f); // ゆっくり動く
+		caught = AdvanceRecalledBullet(bullet, 1.0f / 60.0f, target, 36.0f, 1.0f).caught;
+	}
+	CHECK(caught);
+	CHECK(frames < 120); // 2秒以内に戻る（およそ 40 の距離を、36 の速さで）
+}
+
+TEST_CASE(Recall_IgnoresWalls) {
+	// 壁は通り抜ける（呼び戻しの計算には、壁を渡さない）: 目標の手前に壁があっても、まっすぐ進む
+	BulletState bullet = Bullet(V3(10, 1, 0), V3(0, 0, 0), 1.0f);
+	const RecallStepResult r = AdvanceRecalledBullet(bullet, 0.5f, V3(-10, 1, 0), 30.0f, 1.0f);
+	CHECK(!r.caught);
+	CHECK_NEAR(bullet.position.x, -5.0, 1e-4); // x = 0 の壁があっても、関係なく 15 進む
+}

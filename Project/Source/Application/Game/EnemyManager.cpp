@@ -46,6 +46,10 @@ bool EnemyManager::SpawnAt(const Vector3& position, int hp) {
 	enemy->age = 0.0f;
 	enemy->health = MakeHealth((std::max)(hp, 1));
 	enemy->hitFlash = 0.0f;
+	enemy->id = nextId_++;
+	if (nextId_ == 0) {
+		nextId_ = 1; // 一周しても、0 は使わない
+	}
 	SyncModels(*enemy);
 	return true;
 }
@@ -147,12 +151,12 @@ void EnemyManager::DrawDebug(DebugDraw& debugDraw) const {
 	}
 }
 
-bool EnemyManager::TryHitByBullet(const Segment3D& path, float bulletRadius, int damage, Vector3* outHitPoint, bool* outKilled, Vector3* outEnemyPosition) {
-	// 弾の道のりに、最も手前で当たる敵を探す（出現演出の間は、判定がないので、当たらない）
+bool EnemyManager::TryHitByBullet(const Segment3D& path, float bulletRadius, int damage, const PierceMemory* ignore, BulletHit* outHit) {
+	// 弾の道のりに、最も手前で当たる敵を探す（出現演出の間は、判定がないので、当たらない。すでに貫通した敵も、除く）
 	Enemy* nearest = nullptr;
 	float nearestT = 2.0f;
 	for (Enemy& enemy : *pool_) {
-		if (enemy.age < Config::kEnemySpawnInTime) {
+		if (enemy.age < Config::kEnemySpawnInTime || (ignore && ignore->Contains(enemy.id))) {
 			continue;
 		}
 		float t = 0.0f;
@@ -165,12 +169,10 @@ bool EnemyManager::TryHitByBullet(const Segment3D& path, float bulletRadius, int
 		return false;
 	}
 
-	if (outHitPoint) {
-		*outHitPoint = path.start + (path.end - path.start) * nearestT;
-	}
-	if (outEnemyPosition) {
-		*outEnemyPosition = nearest->position;
-	}
+	BulletHit hit;
+	hit.hitPoint = path.start + (path.end - path.start) * nearestT;
+	hit.enemyPosition = nearest->position;
+	hit.enemyId = nearest->id;
 	TakeDamage(nearest->health, damage);
 	nearest->hitFlash = Config::kEnemyHitFlashTime;
 
@@ -179,8 +181,9 @@ bool EnemyManager::TryHitByBullet(const Segment3D& path, float bulletRadius, int
 		pool_->Release(nearest); // 走査中ではないので、安全に返却できる
 		++killCount_;
 	}
-	if (outKilled) {
-		*outKilled = killed;
+	hit.killed = killed;
+	if (outHit) {
+		*outHit = hit;
 	}
 	return true;
 }

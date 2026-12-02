@@ -111,12 +111,17 @@ private:
 	void UpdateAim(const Engine::Vector2& screenRight, const Engine::Vector2& screenUp);
 
 	/// <summary>
-	/// 発射ボタンが押されているか（マウス左・RT・RB。右スティックは、狙うだけで撃たない）
+	/// 射撃ボタンが、このフレームで押されたか（マウス左・RT。押した瞬間だけ）。弾が手元にあれば、撃つ
 	/// </summary>
-	[[nodiscard]] bool IsFireHeld() const;
+	[[nodiscard]] bool IsFirePressed() const;
 
 	/// <summary>
-	/// 体力のバーの長さ・色を、自機の体力に合わせる
+	/// 回収ボタンが、このフレームで押されたか（Space・A。押した瞬間だけ）。飛んでいる弾・止まっている弾を、呼び戻す
+	/// </summary>
+	[[nodiscard]] bool IsRecallPressed() const;
+
+	/// <summary>
+	/// 体力のバーの長さ・色と、残りの弾の四角を、今の状態に合わせる
 	/// </summary>
 	void UpdateHud();
 
@@ -134,6 +139,7 @@ private:
 	std::unique_ptr<Engine::Sprite> hpBack_;
 	std::unique_ptr<Engine::Sprite> hpFill_;
 	std::unique_ptr<Engine::Sprite> deathOverlay_;
+	std::vector<std::unique_ptr<Engine::Sprite>> ammoPips_; // 残りの弾（撃てる弾は明るく、飛んでいる弾の分は暗く）
 
 	// フェーズ: 進行と、画面の上のゲージ（フェーズごとに、枠と中身）と、区切りで画面を光らせる板
 	Shooter::PhaseDirector phases_;

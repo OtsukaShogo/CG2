@@ -6,6 +6,7 @@
 #include "CombatMath.h"
 #include "FeedbackEvent.h"
 #include "GameParams.h"
+#include "ShootingMath.h"
 #include "../../Engine/Containers/ObjectPool.h"
 #include "../../Engine/Graphics/AssetFactory.h"
 #include "../../Engine/Math/Matrix4x4.h"
@@ -54,15 +55,25 @@ public:
 	int DestroyAll(FeedbackQueue& feedback);
 
 	/// <summary>
-	/// 弾が1フレームで進んだ道のり（線分）に、最も手前で当たる敵にダメージを与える。体力が尽きた敵は、消える。
-	/// 出現演出の間の敵には、当たらない
+	/// 弾が敵に当たった結果
 	/// </summary>
-	/// <param name="path">弾の前フレームの位置から、今の位置までの線分</param>
-	/// <param name="outHitPoint">当たった位置（当たった場合のみ書き込まれる。不要なら nullptr）</param>
-	/// <param name="outKilled">倒した場合は true（不要なら nullptr）</param>
+	struct BulletHit {
+		Engine::Vector3 hitPoint = { 0.0f, 0.0f, 0.0f };      //!< 当たった位置（弾の中心）
+		Engine::Vector3 enemyPosition = { 0.0f, 0.0f, 0.0f }; //!< 当たった敵の足元の位置（倒した敵の位置を、演出に使うため）
+		uint32_t enemyId = 0;                                 //!< 当たった敵の番号（貫通する弾が、同じ敵に当て続けないように覚える）
+		bool killed = false;                                  //!< 倒したか
+	};
+
+	/// <summary>
+	/// 弾が進んだ道のり（線分）に、最も手前で当たる敵にダメージを与える。体力が尽きた敵は、消える。
+	/// 出現演出の間の敵と、ignore に覚えてある敵（貫通する弾が、すでに当たった敵）には、当たらない。
+	/// 貫通する弾は、当たらなくなるまで繰り返し呼ぶと、道のりの上の敵に、手前から順に当たる
+	/// </summary>
+	/// <param name="path">弾の前の位置から、今の位置までの線分</param>
+	/// <param name="ignore">当てない敵（不要なら nullptr）</param>
+	/// <param name="outHit">当たった結果（当たった場合のみ書き込まれる。不要なら nullptr）</param>
 	/// <returns>どれかの敵に当たったか</returns>
-	/// <param name="outEnemyPosition">当たった敵の足元の位置（倒した敵の位置を、演出に使うため。不要なら nullptr）</param>
-	bool TryHitByBullet(const Engine::Segment3D& path, float bulletRadius, int damage, Engine::Vector3* outHitPoint = nullptr, bool* outKilled = nullptr, Engine::Vector3* outEnemyPosition = nullptr);
+	bool TryHitByBullet(const Engine::Segment3D& path, float bulletRadius, int damage, const PierceMemory* ignore, BulletHit* outHit);
 
 	/// <summary>
 	/// 自機に触れている敵がいるか（出現演出の終わった敵だけが対象）
@@ -110,6 +121,7 @@ private:
 		float age = 0.0f; // 出現してからの時間
 		Health health;
 		float hitFlash = 0.0f; // 弾を受けて、白く光る残り時間
+		uint32_t id = 0;       // 出現するたびに振る番号（プールで使い回しても、別の敵として見分ける）
 	};
 
 	/// <summary>
@@ -123,6 +135,7 @@ private:
 	std::vector<Enemy*> scratch_; // 押し合いの計算に使う、出現演出の終わった敵の一覧（毎フレーム使い回す）
 	std::mt19937 random_{ std::random_device{}() };
 	float spawnTimer_ = 0.0f;
+	uint32_t nextId_ = 1; // 次に出現する敵の番号（0 は使わない）
 	int killCount_ = 0;
 	bool spawningEnabled_ = true;
 };

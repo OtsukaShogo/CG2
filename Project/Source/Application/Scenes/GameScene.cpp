@@ -395,19 +395,59 @@ void GameScene::UpdateHud() {
 	hpFill_->SetSize(Vector2{ fullWidth * ratio, Shooter::Config::kHpBarHeight - Shooter::Config::kHpBarBorder * 2.0f });
 	// 体力が減るほど、緑から赤へ
 	hpFill_->SetColor(Vector4{ 1.0f - ratio * 0.7f, 0.3f + ratio * 0.6f, 0.25f, 1.0f });
+
+	// 残りの弾: 同時に飛べる数だけ四角を並べ（調整の画面で数を変えたら、並べ直す）、撃てる数だけ明るくする
+	const int pipCount = (std::min)(Params().shot.maxBullets, Shooter::Config::kAmmoPipMaxShown);
+	if (static_cast<int>(ammoPips_.size()) != pipCount) {
+		AssetFactory* assetFactory = GetFramework()->GetAssetFactory();
+		ammoPips_.clear();
+		const float top = Shooter::Config::kHudMargin + Shooter::Config::kHpBarHeight + Shooter::Config::kAmmoPipTopGap;
+		for (int i = 0; i < pipCount; ++i) {
+			const float x = Shooter::Config::kHudMargin + static_cast<float>(i) * (Shooter::Config::kAmmoPipSize + Shooter::Config::kAmmoPipGap);
+			ammoPips_.push_back(Shooter::CreateColorBox(assetFactory, x, top, Shooter::Config::kAmmoPipSize, Shooter::Config::kAmmoPipSize, Vector4{ 1.0f, 1.0f, 1.0f, 1.0f }));
+		}
+	}
+	// 弾が止まって回収待ちの間は、撃てない四角が、橙に点滅する（呼び戻しを促す）
+	const int available = bullets_.GetAvailableShots();
+	const bool resting = bullets_.HasRestingBullets();
+	const float blink = 0.5f + 0.5f * std::sin(hudTime_ * 8.0f);
+	for (int i = 0; i < pipCount; ++i) {
+		Vector4 color = { 0.0f, 0.0f, 0.0f, 0.5f };
+		if (i < available) {
+			color = { 1.0f, 0.9f, 0.3f, 1.0f };
+		} else if (resting) {
+			color = { 1.0f, 0.5f, 0.15f, 0.35f + 0.65f * blink };
+		}
+		ammoPips_[static_cast<size_t>(i)]->SetColor(color);
+	}
 }
 
-bool GameScene::IsFireHeld() const {
+bool GameScene::IsFirePressed() const {
 	Input* input = GetFramework()->GetInput();
-	bool held = input->GetMouse().PushButton(MouseButton::kLeft);
+	bool pressed = input->GetMouse().TriggerButton(MouseButton::kLeft);
+#ifdef USE_IMGUI
+	if (ImGui::GetIO().WantCaptureMouse) {
+		pressed = false; // ImGui のウィンドウをクリックしたときは、撃たない
+	}
+#endif
 
 	const int padIndex = input->GetFirstConnectedGamepadIndex();
 	if (padIndex >= 0) {
-		const Gamepad& pad = input->GetGamepad(padIndex);
-		// 右スティックは、狙う向きを決めるだけで、倒しても撃たない（撃つのは RT / RB）
-		held = held || pad.PushRightTrigger() || pad.PushButton(GamepadButton::kRightShoulder);
+		// 右スティックは、狙う向きを決めるだけで、倒しても撃たない（撃つのは RT）
+		pressed = pressed || input->GetGamepad(padIndex).TriggerRightTrigger();
 	}
-	return held;
+	return pressed;
+}
+
+bool GameScene::IsRecallPressed() const {
+	Input* input = GetFramework()->GetInput();
+	bool pressed = input->GetKeyboard().TriggerKey(DIK_SPACE);
+
+	const int padIndex = input->GetFirstConnectedGamepadIndex();
+	if (padIndex >= 0) {
+		pressed = pressed || input->GetGamepad(padIndex).TriggerButton(GamepadButton::kA);
+	}
+	return pressed;
 }
 
 void GameScene::Update() {
@@ -426,7 +466,7 @@ void GameScene::Update() {
 	ImGui::Begin("Shooter");
 	ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
 	ImGui::Text("Move: WASD / Arrow keys / Left stick");
-	ImGui::Text("Aim: Mouse / Right stick   Fire: Left click / RT / RB (stick only aims)");
+	ImGui::Text("Aim: Mouse / Right stick   Fire: Left click / RT   Recall: Space / A");
 	ImGui::Text("Aim source: %s   Bullets: %d", aimSource_ == Shooter::AimSource::kMouse ? "Mouse" : "Gamepad", static_cast<int>(bullets_.GetActiveCount()));
 	ImGui::Text("HP: %d / %d   Kills: %d   Time: %.1f", player_.GetHealth().hp, player_.GetHealth().maxHp, enemies_.GetKillCount(), survivalTime_);
 	if (player_.IsDead()) {
@@ -466,8 +506,10 @@ void GameScene::Update() {
 #endif
 
 	// ポーズ: 開閉と、メニューの操作。開いている間は、ゲームの時間を止める（調整の画面は、そのまま使える）
+	// （閉じたフレームも、ゲームは進めない: メニューの決定の Space が、射撃にも効いてしまわないように）
+	const bool wasPaused = paused_;
 	UpdatePause(deltaTime);
-	if (!paused_) {
+	if (!paused_ && !wasPaused) {
 		UpdateGameplay(deltaTime);
 	} else {
 		UpdatePhaseHud(); // 止まっている間に、調整の画面でフェーズの数を変えても、ゲージが合うように
@@ -518,16 +560,23 @@ void GameScene::UpdateGameplay(float deltaTime) {
 	UpdateAim(screenRight, screenUp);
 	player_.Update(deltaTime, ReadMoveDirection(screenRight, screenUp), aiming_ ? aimDirection_ : Vector3{ 0.0f, 0.0f, 0.0f }, arena_);
 
-	// 倒れている間は、撃てない
-	const bool canFire = !player_.IsDead();
-	const int shots = Shooter::ConsumeShots(fireCooldown_, deltaTime, canFire && IsFireHeld(), params.shot.fireInterval);
-	if (shots > 0) {
-		// 撃つ向き: 狙っていればその向き。ゲームパッドで右スティックを離していれば、自機が向いている向き
-		const Vector3 fireDirection = aiming_ ? aimDirection_ : Vector3{ std::sin(player_.GetYaw()), 0.0f, std::cos(player_.GetYaw()) };
-		// 弾は、自機の位置から、少し前に出た高さ（弾の高さ）で発射する
-		const Vector3 muzzle = player_.GetPosition() + fireDirection * Shooter::Config::kMuzzleDistance + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
-		for (int i = 0; i < shots; ++i) {
-			bullets_.Fire(muzzle, fireDirection, feedback_);
+	// 回収ボタン（押した瞬間）: 外へ飛んでいる弾・止まっている弾を、呼び戻す。
+	// 射撃ボタン（押した瞬間）: 弾が手元にあれば、撃つ（前に撃ってから fireInterval 経っていれば）。
+	// 倒れている間は、どちらもできない（飛んでいる弾は、そのまま）
+	const Vector3 recallTarget = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
+	fireCooldown_ = (std::max)(0.0f, fireCooldown_ - deltaTime);
+	if (!player_.IsDead()) {
+		if (IsRecallPressed() && bullets_.HasOutgoingBullets()) {
+			bullets_.Recall(recallTarget, feedback_);
+		}
+		if (IsFirePressed() && fireCooldown_ <= 0.0f && bullets_.GetAvailableShots() > 0) {
+			// 撃つ向き: 狙っていればその向き。ゲームパッドで右スティックを離していれば、自機が向いている向き
+			const Vector3 fireDirection = aiming_ ? aimDirection_ : Vector3{ std::sin(player_.GetYaw()), 0.0f, std::cos(player_.GetYaw()) };
+			// 弾は、自機の位置から、少し前に出た高さ（弾の高さ）で発射する
+			const Vector3 muzzle = player_.GetPosition() + fireDirection * Shooter::Config::kMuzzleDistance + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
+			if (bullets_.Fire(muzzle, fireDirection, feedback_)) {
+				fireCooldown_ = params.shot.fireInterval;
+			}
 		}
 	}
 	// フェーズ: 時間を進める（フェーズを越えたら、敵を一掃する）。敵は、戦闘中だけ出てくる
@@ -535,7 +584,7 @@ void GameScene::UpdateGameplay(float deltaTime) {
 
 	// 戦闘: 敵が動いてから、弾の命中を調べる（最新の敵の位置に対して）。そのあと、敵が自機に触れていたらダメージ
 	enemies_.Update(deltaTime, player_.GetPosition(), Shooter::Config::kPlayerRadius, arena_, phases_.GetCurrentPhase(params.flow), phases_.IsBattle());
-	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_);
+	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_, recallTarget);
 	if (!player_.IsDead() && !phases_.IsCleared() && enemies_.IsTouchingPlayer(player_.GetPosition(), Shooter::Config::kPlayerRadius)) {
 		// 無敵中は、ダメージを受けないので、何も起きない。受けたら、被弾の演出と音（倒れたなら、倒れた演出）
 		if (player_.TakeDamage(params.enemy.contactDamage)) {
@@ -614,6 +663,9 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	}
 	hpBack_->Draw();
 	hpFill_->Draw();
+	for (auto& pip : ammoPips_) {
+		pip->Draw();
+	}
 	for (size_t i = 0; i < phaseBacks_.size(); ++i) {
 		phaseBacks_[i]->Draw();
 		phaseFills_[i]->Draw();

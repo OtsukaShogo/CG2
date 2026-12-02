@@ -14,6 +14,9 @@ enum class EffectId {
 	kBulletTrail,  //!< 弾の軌跡
 	kBulletImpact, //!< 壁に当たった火花
 	kBounceSpark,  //!< 壁で跳ね返った火花（段階が上がるほど、大きく、赤くなる）
+	kRecallSpark,  //!< 弾を呼び戻した瞬間の光（自機の向きへ、跳弾の色で散る）
+	kCatchFlash,   //!< 弾を受け止めた光（自機の周りに、小さく広がる）
+	kStopPuff,     //!< 弾が止まった（その場で、跳弾の色の光が、ふわっと広がる）
 	kEnemyHit,     //!< 敵に当たった火花
 	kEnemyKill,    //!< 敵を倒した爆発
 	kPlayerHit,    //!< 自機の被弾
@@ -45,7 +48,7 @@ struct FeedbackSpec {
 
 /// <summary>
 /// 跳弾の段階ごとの色（弾の見た目と、軌跡・火花の色に使う）。
-/// 0回: 黄、1回: 橙、2回以上: 赤。負の値は 0 として扱う
+/// 0回: 黄、1回: 橙、2回: 赤、3回: 紅紫、4回以上: 紫。負の値は 0 として扱う
 /// </summary>
 [[nodiscard]] Engine::Vector4 GetRicochetColor(int bounces);
 

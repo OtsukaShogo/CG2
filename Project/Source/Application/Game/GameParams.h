@@ -36,12 +36,16 @@ struct PlayerParams {
 struct ShotParams {
 	float fireInterval = 0.12f;   //!< 連射の間隔
 	float bulletSpeed = 26.0f;    //!< 弾の速さ
-	float bulletLifetime = 1.5f;  //!< 弾が飛び続ける時間。跳ね返るたびに、この長さに戻る
+	float bulletLifetime = 1.5f;  //!< 弾が飛び続ける時間。跳ね返るたびに、この長さに戻る。尽きたら、その場で止まって回収待ちになる
 	float bulletRadius = 0.15f;   //!< 跳ね返る前の弾の半径
 	int damage = 1;               //!< 跳ね返る前の弾の威力
-	int maxBounces = 2;           //!< 跳ね返れる回数。使い切った弾は、次に壁へ当たると消える
+	int maxBullets = 1;           //!< 同時に飛んでいられる弾の数。飛んでいる弾がこの数に達している間は、撃てない
+	int maxBounces = 4;           //!< 跳ね返れる回数。使い切った弾は、次に壁へ当たると、その場で止まって回収待ちになる
 	float radiusPerBounce = 0.1f; //!< 跳ね返るたびに増える半径
 	int damagePerBounce = 1;      //!< 跳ね返るたびに増える威力
+	int pierceAfterBounces = 0;   //!< この回数以上跳ね返った弾は、敵を貫通する（0 なら最初から。maxBounces より大きければ、貫通しない）
+	float speedPerBounce = 4.0f;  //!< 跳ね返るたびに増える速さ（26 → 30 → 34 → 38 → 42）
+	float recallSpeed = 36.0f;    //!< 呼び戻した弾が、自機へ戻る速さ（壁を通り抜けて、まっすぐ戻る）
 };
 
 /// <summary>

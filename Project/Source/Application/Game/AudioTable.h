@@ -17,6 +17,9 @@ enum class SeId {
 	kBounce,     //!< 弾が壁で跳ね返る
 	kPhaseClear, //!< フェーズを生き残った
 	kCursor,     //!< メニューのカーソルを動かす
+	kRecall,     //!< 弾を呼び戻す
+	kCatch,      //!< 呼び戻した弾を受け止める
+	kBulletStop, //!< 弾が止まって、回収待ちになる
 	kCount,
 };
 
