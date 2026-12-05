@@ -63,7 +63,7 @@ void TitleScene::Update() {
 	}
 	fade_.Update(deltaTime);
 	if (leaving_ && fade_.IsFadeOutFinished()) {
-		ChangeScene("Game");
+		ChangeScene("Tutorial"); // まずチュートリアル。終えたら、ゲームへ進む
 	}
 
 	// 「決定で始める」の板を、ゆっくり脈打たせる

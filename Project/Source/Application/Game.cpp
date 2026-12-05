@@ -23,9 +23,11 @@ void Game::OnInitialize() {
 		DebugUtil::Log("GameParams: using defaults (" + params.GetLastError() + ")\n");
 	}
 
-	// シーン登録。流れは、Title →（決定）→ Game →（倒れる・クリア）→ GameOver（結果） →（決定）→ Game / （戻る）→ Title
+	// シーン登録。流れは、Title →（決定）→ Tutorial →（終える）→ Game →（倒れる・クリア）→ GameOver（結果）
+	// →（決定）→ Game / （戻る）→ Title
 	SceneManager* sceneMgr = GetSceneManager();
 	sceneMgr->Register<TitleScene>("Title");
+	sceneMgr->Register("Tutorial", []() { return std::make_unique<GameScene>(GameScene::Mode::kTutorial); });
 	sceneMgr->Register<GameScene>("Game");
 	sceneMgr->Register<GameOverScene>("GameOver");
 	sceneMgr->Register<DemoScene>("Demo"); // エンジンの動作確認用（炎のパーティクル）

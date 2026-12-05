@@ -69,7 +69,7 @@ void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity, const
 	scratch_.reserve(capacity);
 }
 
-bool EnemyManager::SpawnAt(const Vector3& position, int hp) {
+bool EnemyManager::SpawnAt(const Vector3& position, int hp, bool stationary) {
 	Enemy* enemy = pool_->Acquire();
 	if (!enemy) {
 		return false;
@@ -81,6 +81,7 @@ bool EnemyManager::SpawnAt(const Vector3& position, int hp) {
 	enemy->age = 0.0f;
 	enemy->health = MakeHealth((std::max)(hp, 1));
 	enemy->hitFlash = 0.0f;
+	enemy->stationary = stationary;
 	enemy->id = nextId_++;
 	if (nextId_ == 0) {
 		nextId_ = 1; // 一周しても、0 は使わない
@@ -161,8 +162,15 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 		if (enemy.age < Config::kEnemySpawnInTime) {
 			continue;
 		}
-		const Vector3 target = DirectionToTarget(enemy.position, playerPosition) * speed;
-		enemy.velocity = ApproachVelocity(enemy.velocity, target, tuning.acceleration * deltaTime);
+		const Vector3 toPlayer = DirectionToTarget(enemy.position, playerPosition);
+		if (enemy.stationary) {
+			// その場にとどまり、自機の方を向くだけ（押されて動いても、追いかけない）
+			enemy.velocity = Vector3{ 0.0f, 0.0f, 0.0f };
+			enemy.yaw = RotateTowardsAngle(enemy.yaw, YawFromDirection(toPlayer, enemy.yaw), tuning.turnSpeed * deltaTime);
+			scratch_.push_back(&enemy);
+			continue;
+		}
+		enemy.velocity = ApproachVelocity(enemy.velocity, toPlayer * speed, tuning.acceleration * deltaTime);
 		enemy.position += enemy.velocity * deltaTime;
 
 		if (Length(enemy.velocity) > 0.3f) {

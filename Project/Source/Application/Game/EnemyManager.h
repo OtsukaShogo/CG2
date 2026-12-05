@@ -45,8 +45,9 @@ public:
 	/// 指定の位置に、敵を1体出す（出現演出から始まる）。プールが満杯なら、何もしない
 	/// </summary>
 	/// <param name="hp">体力</param>
+	/// <param name="stationary">true なら、自機を追わずに、その場にとどまる（自機の方を向くだけ。チュートリアルの的）</param>
 	/// <returns>出せた場合は true</returns>
-	bool SpawnAt(const Engine::Vector3& position, int hp);
+	bool SpawnAt(const Engine::Vector3& position, int hp, bool stationary = false);
 
 	/// <summary>
 	/// すべての敵を、爆発させて消す（フェーズを生き残ったとき）。撃破数には数えない。
@@ -130,6 +131,7 @@ private:
 		Health health;
 		float hitFlash = 0.0f; // 弾を受けて、白く光る残り時間
 		uint32_t id = 0;       // 出現するたびに振る番号（プールで使い回しても、別の敵として見分ける）
+		bool stationary = false; // 自機を追わずに、その場にとどまる
 	};
 
 	/// <summary>

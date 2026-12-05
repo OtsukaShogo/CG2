@@ -152,6 +152,14 @@ void GameScene::Initialize() {
 	bannerTimer_ = -(Shooter::Config::kFadeInTime + Shooter::Config::kPhaseBannerFirstDelay);
 	UpdatePhaseAnnounce(0.0f);
 
+	// チュートリアル: 説明の表示を作り、最初の段階（移動）から始める
+	if (IsTutorial()) {
+		tutorialOverlay_.Initialize(assetFactory);
+		tutorial_.Start();
+		countedKills_ = 0;
+		tutorialOverlay_.Update(tutorial_);
+	}
+
 	// 斜めから見るので、光は、手前上から奥へ向かう向きにして、箱の側面にも陰影が出るようにする
 	light_.GetDirectionalLight()->direction = Normalize(Vector3{ -0.4f, -1.0f, 0.6f });
 
@@ -287,6 +295,11 @@ void GameScene::UpdatePhaseHud() {
 }
 
 void GameScene::UpdatePhaseAnnounce(float deltaTime) {
+	if (IsTutorial()) {
+		bannerView_ = Shooter::BannerView{};
+		countView_ = Shooter::CountdownView{};
+		return; // チュートリアルには、フェーズがない
+	}
 	// 開始の文字: 小さく出て、弾みながら広がり、しばらく見せて、広がりながら消える
 	bannerTimer_ += deltaTime;
 	bannerView_ = Shooter::EvaluatePhaseBanner(bannerTimer_);
@@ -320,6 +333,38 @@ void GameScene::DrawPhaseAnnounce() {
 	}
 	if (countView_.number > 0 && countView_.number <= static_cast<int>(countDigits_.size())) {
 		countDigits_[static_cast<size_t>(countView_.number - 1)].sprite->Draw();
+	}
+}
+
+void GameScene::UpdateTutorial(float deltaTime, const Shooter::TutorialInput& input) {
+	HandleTutorialResult(tutorial_.Update(deltaTime, input));
+	tutorialOverlay_.Update(tutorial_);
+}
+
+void GameScene::HandleTutorialResult(const Shooter::TutorialUpdateResult& result) {
+	if (result.stepCompleted && Shooter::TutorialDirector::ShowsAchievement(tutorial_.GetStep())) {
+		// 達成: 音と、控えめな緑の光で知らせる（「OK!」は、表示が出す）。反射で強化の説明は、知らせずに次へ進む
+		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kPhaseClear);
+		StartFlash(Vector4{ 0.4f, 1.0f, 0.55f, 0.2f });
+	}
+	if (result.stepStarted && tutorial_.GetStep() == Shooter::TutorialStep::kDefeat) {
+		SpawnTutorialTargets();
+	}
+	if (result.finished && !leaving_) {
+		LeaveTo("Game"); // すべて終えたら、ゲーム本体へ
+	}
+}
+
+void GameScene::SpawnTutorialTargets() {
+	// 3体を、三角に離して置く（自機の近くでも、触れてダメージを受けることはない）
+	const Shooter::ArenaParams& arena = Params().arena;
+	const Vector3 positions[Shooter::TutorialDirector::kEnemiesRequired] = {
+		Vector3{ -arena.halfWidth * 0.55f, 0.0f, arena.halfDepth * 0.5f },
+		Vector3{ arena.halfWidth * 0.55f, 0.0f, arena.halfDepth * 0.5f },
+		Vector3{ 0.0f, 0.0f, -arena.halfDepth * 0.55f },
+	};
+	for (const Vector3& position : positions) {
+		enemies_.SpawnAt(position, Params().enemy.hp, true);
 	}
 }
 
@@ -379,7 +424,7 @@ void GameScene::UpdatePause(float deltaTime) {
 			paused_ = false;
 			break;
 		case kPauseRetry:
-			LeaveTo("Game"); // 結果は記録しない（途中でやめたプレイなので）
+			LeaveTo(GetSceneName()); // 結果は記録しない（途中でやめたプレイなので）。チュートリアルなら、チュートリアルを最初から
 			break;
 		case kPauseTitle:
 			LeaveTo("Title");
@@ -594,7 +639,13 @@ void GameScene::Update() {
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("Restart")) {
-			ChangeScene("Game");
+			ChangeScene(GetSceneName());
+		}
+	}
+	if (IsTutorial()) {
+		ImGui::Text("Tutorial: step %d / %d  progress %.2f", tutorial_.GetStepIndex() + 1, Shooter::kTutorialStepCount, tutorial_.GetProgress());
+		if (ImGui::Button("Complete Step")) {
+			HandleTutorialResult(tutorial_.CompleteStep());
 		}
 	}
 	ImGui::Text("Enemies: %d", static_cast<int>(enemies_.GetActiveCount()));
@@ -671,7 +722,10 @@ void GameScene::UpdateGameplay(float deltaTime) {
 
 	// 照準 → 自機の移動と向き → 発射 の順（照準は、直前のカメラの位置で決まる）
 	UpdateAim(screenRight, screenUp);
-	player_.Update(deltaTime, ReadMoveDirection(screenRight, screenUp), aiming_ ? aimDirection_ : Vector3{ 0.0f, 0.0f, 0.0f }, arena_);
+	const Vector3 moveDirection = ReadMoveDirection(screenRight, screenUp);
+	player_.Update(deltaTime, moveDirection, aiming_ ? aimDirection_ : Vector3{ 0.0f, 0.0f, 0.0f }, arena_);
+	Shooter::TutorialInput tutorialInput; // チュートリアルに渡す、このフレームの行動
+	tutorialInput.moving = !player_.IsDead() && Length(moveDirection) > 0.1f;
 
 	// 回収ボタン（押した瞬間）: 外へ飛んでいる弾・止まっている弾を、呼び戻す。
 	// 射撃ボタン（押した瞬間）: 弾が手元にあれば、撃つ（前に撃ってから fireInterval 経っていれば）。
@@ -681,23 +735,37 @@ void GameScene::UpdateGameplay(float deltaTime) {
 	if (!player_.IsDead()) {
 		if (IsRecallPressed() && bullets_.HasOutgoingBullets()) {
 			bullets_.Recall(recallTarget, feedback_);
+			++tutorialInput.recalls;
 		}
-		if (IsFirePressed() && fireCooldown_ <= 0.0f && bullets_.GetAvailableShots() > 0) {
+		// （チュートリアルの移動の段階では、撃てない）
+		const bool fireAllowed = !IsTutorial() || tutorial_.CanFire();
+		if (fireAllowed && IsFirePressed() && fireCooldown_ <= 0.0f && bullets_.GetAvailableShots() > 0) {
 			// 撃つ向き: 狙っていればその向き。ゲームパッドで右スティックを離していれば、自機が向いている向き
 			const Vector3 fireDirection = aiming_ ? aimDirection_ : Vector3{ std::sin(player_.GetYaw()), 0.0f, std::cos(player_.GetYaw()) };
 			// 弾は、自機の位置から、少し前に出た高さ（弾の高さ）で発射する
 			const Vector3 muzzle = player_.GetPosition() + fireDirection * Shooter::Config::kMuzzleDistance + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
 			if (bullets_.Fire(muzzle, fireDirection, feedback_)) {
 				fireCooldown_ = params.shot.fireInterval;
+				++tutorialInput.shotsFired;
 			}
 		}
 	}
-	// フェーズ: 時間を進める（フェーズを越えたら、敵を一掃する）。敵は、戦闘中だけ出てくる
-	UpdatePhases(deltaTime);
+	// フェーズ: 時間を進める（フェーズを越えたら、敵を一掃する）。敵は、戦闘中だけ出てくる。
+	// チュートリアルでは、フェーズは進まず、敵は自然には出てこない（的は、チュートリアルが出す）
+	if (!IsTutorial()) {
+		UpdatePhases(deltaTime);
+	}
 
 	// 戦闘: 敵が動いてから、弾の命中を調べる（最新の敵の位置に対して）。そのあと、敵が自機に触れていたらダメージ
-	enemies_.Update(deltaTime, player_.GetPosition(), Shooter::Config::kPlayerRadius, arena_, phases_.GetCurrentPhase(params.flow), phases_.IsBattle());
+	enemies_.Update(deltaTime, player_.GetPosition(), Shooter::Config::kPlayerRadius, arena_, phases_.GetCurrentPhase(params.flow), !IsTutorial() && phases_.IsBattle());
 	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_, recallTarget);
+
+	// チュートリアル: このフレームの行動（移動・射撃・回収・撃破）で、進める
+	if (IsTutorial()) {
+		tutorialInput.enemiesDefeated = enemies_.GetKillCount() - countedKills_;
+		countedKills_ = enemies_.GetKillCount();
+		UpdateTutorial(deltaTime, tutorialInput);
+	}
 
 	// 自機の武器の見た目: 受け口の玉は、撃てる数だけ光る。レールとエンジンの光は、弾の状態
 	// （戻ってくる途中 > 回収待ち > 撃てる > 空 の順に、優先して見せる）
@@ -710,7 +778,8 @@ void GameScene::UpdateGameplay(float deltaTime) {
 		weaponLight = Shooter::WeaponLight::kReady;
 	}
 	player_.SetWeaponState(bullets_.GetAvailableShots(), params.shot.maxBullets, weaponLight);
-	if (!player_.IsDead() && !phases_.IsCleared() && enemies_.IsTouchingPlayer(player_.GetPosition(), Shooter::Config::kPlayerRadius)) {
+	// （チュートリアルでは、的に触れても、ダメージを受けない）
+	if (!IsTutorial() && !player_.IsDead() && !phases_.IsCleared() && enemies_.IsTouchingPlayer(player_.GetPosition(), Shooter::Config::kPlayerRadius)) {
 		// 無敵中は、ダメージを受けないので、何も起きない。受けたら、被弾の演出と音（倒れたなら、倒れた演出）
 		if (player_.TakeDamage(params.enemy.contactDamage)) {
 			const Vector3 chest = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kPlayerChestHeight, 0.0f };
@@ -796,11 +865,15 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	for (auto& pip : ammoPips_) {
 		pip->Draw();
 	}
-	for (size_t i = 0; i < phaseBacks_.size(); ++i) {
-		phaseBacks_[i]->Draw();
-		phaseFills_[i]->Draw();
+	if (IsTutorial()) {
+		tutorialOverlay_.Draw(); // フェーズのゲージの代わりに、チュートリアルの説明
+	} else {
+		for (size_t i = 0; i < phaseBacks_.size(); ++i) {
+			phaseBacks_[i]->Draw();
+			phaseFills_[i]->Draw();
+		}
+		DrawPhaseAnnounce();
 	}
-	DrawPhaseAnnounce();
 	if (paused_) {
 		// ポーズのメニュー: 画面を暗くして、その上に重ねる
 		pauseDim_->Draw();

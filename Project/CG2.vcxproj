@@ -235,6 +235,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Application\Game\MenuCursor.cpp" />
     <ClCompile Include="Source\Application\Game\Reticle.cpp" />
     <ClCompile Include="Source\Application\Game\HudAnimation.cpp" />
+    <ClCompile Include="Source\Application\Game\TutorialDirector.cpp" />
+    <ClCompile Include="Source\Application\Game\TutorialOverlay.cpp" />
     <ClCompile Include="Source\Application\Game\ScreenFade.cpp" />
     <ClCompile Include="Source\Application\Scenes\TitleScene.cpp" />
     <ClCompile Include="Source\Application\Scenes\GameOverScene.cpp" />
@@ -302,6 +304,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Application\Game\MenuCursor.h" />
     <ClInclude Include="Source\Application\Game\Reticle.h" />
     <ClInclude Include="Source\Application\Game\HudAnimation.h" />
+    <ClInclude Include="Source\Application\Game\TutorialDirector.h" />
+    <ClInclude Include="Source\Application\Game\TutorialOverlay.h" />
     <ClInclude Include="Source\Application\Game\ScreenFade.h" />
     <ClInclude Include="Source\Application\Scenes\TitleScene.h" />
     <ClInclude Include="Source\Application\Scenes\GameOverScene.h" />

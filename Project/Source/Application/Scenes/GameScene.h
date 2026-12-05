@@ -18,13 +18,27 @@
 #include "../Game/Player.h"
 #include "../Game/Reticle.h"
 #include "../Game/ShootingMath.h"
+#include "../Game/TutorialDirector.h"
+#include "../Game/TutorialOverlay.h"
 
 /// <summary>
 /// ゲーム本体のシーン。壁で囲まれたアリーナで、自機を動かし、狙って弾を撃つ。
-/// フェーズごとに敵が強くなり、最後のフェーズを生き残れば、クリア
+/// フェーズごとに敵が強くなり、最後のフェーズを生き残れば、クリア。
+/// チュートリアルも、このシーンで遊ぶ（操作はゲームと同じ。フェーズは進まず、敵は自然には出てこない。
+/// 説明に沿って、移動・射撃・回収を試し、最後に動かない敵を倒したら、ゲームへ進む）
 /// </summary>
 class GameScene : public Engine::Scene {
 public:
+	/// <summary>
+	/// シーンの種類
+	/// </summary>
+	enum class Mode {
+		kGame,     //!< ゲーム本体
+		kTutorial, //!< チュートリアル（終えたら、ゲーム本体へ）
+	};
+
+	explicit GameScene(Mode mode = Mode::kGame) : mode_(mode) {}
+
 	void Initialize() override;
 	void Update() override;
 	void Draw(ID3D12GraphicsCommandList* commandList) override;
@@ -88,6 +102,28 @@ private:
 	/// フェーズの開始の文字と、カウントを描く（出していなければ、何もしない）
 	/// </summary>
 	void DrawPhaseAnnounce();
+
+	[[nodiscard]] bool IsTutorial() const { return mode_ == Mode::kTutorial; }
+
+	/// <summary>
+	/// このシーンの登録名（やり直すときに、同じシーンを作り直すため）
+	/// </summary>
+	[[nodiscard]] const char* GetSceneName() const { return IsTutorial() ? "Tutorial" : "Game"; }
+
+	/// <summary>
+	/// チュートリアルを進める（段階を達成したら、音と光で知らせる。敵を倒す段階が始まったら、的を出す。終えたら、ゲームへ）
+	/// </summary>
+	void UpdateTutorial(float deltaTime, const Shooter::TutorialInput& input);
+
+	/// <summary>
+	/// 段階を達成したとき・次の段階が始まったときの処理
+	/// </summary>
+	void HandleTutorialResult(const Shooter::TutorialUpdateResult& result);
+
+	/// <summary>
+	/// チュートリアルの的（動かない敵）を、アリーナの中に出す
+	/// </summary>
+	void SpawnTutorialTargets();
 
 	/// <summary>
 	/// プレイを終える（結果を記録して、結果の画面へ）。倒れたとき・クリアしたとき
@@ -184,6 +220,12 @@ private:
 	int bannerPhase_ = 0;                     // 開始の文字に出す、フェーズの番号（0から）
 	Shooter::BannerView bannerView_;
 	Shooter::CountdownView countView_;
+
+	// チュートリアル（Mode::kTutorial のときだけ使う）
+	Mode mode_ = Mode::kGame;
+	Shooter::TutorialDirector tutorial_;
+	Shooter::TutorialOverlay tutorialOverlay_;
+	int countedKills_ = 0; // チュートリアルで、数え終えた撃破数（増えた分を、倒した数として渡す）
 
 	// 調整の画面（Debug/Development のみ）
 	Shooter::GameParamsEditor paramsEditor_;
