@@ -26,7 +26,7 @@ struct PlayerParams {
 	float acceleration = 60.0f;    //!< 加速（1秒あたりの速度の変化）
 	float deceleration = 80.0f;    //!< 減速（入力をやめたとき。加速より強く、止まりやすくする）
 	float turnSpeed = 14.0f;       //!< 向きを変える速さ（ラジアン/秒）
-	int maxHp = 5;                 //!< 体力（次のプレイから効く）
+	int maxHp = 5;                 //!< 残機（ハートの数。次のプレイから効く）
 	float invulnerableTime = 1.0f; //!< 被弾したあとの無敵時間
 };
 
@@ -39,7 +39,7 @@ struct ShotParams {
 	float bulletLifetime = 1.5f;  //!< 弾が飛び続ける時間。跳ね返るたびに、この長さに戻る。尽きたら、その場で止まって回収待ちになる
 	float bulletRadius = 0.15f;   //!< 跳ね返る前の弾の半径
 	int damage = 1;               //!< 跳ね返る前の弾の威力
-	int maxBullets = 1;           //!< 同時に飛んでいられる弾の数。飛んでいる弾がこの数に達している間は、撃てない
+	int maxBullets = 3;           //!< 同時に飛んでいられる弾の数（自機の受け口に並ぶ玉の数）。飛んでいる弾がこの数に達している間は、撃てない
 	int maxBounces = 4;           //!< 跳ね返れる回数。使い切った弾は、次に壁へ当たると、その場で止まって回収待ちになる
 	float radiusPerBounce = 0.1f; //!< 跳ね返るたびに増える半径
 	int damagePerBounce = 1;      //!< 跳ね返るたびに増える威力
@@ -56,7 +56,7 @@ struct EnemyParams {
 	float acceleration = 25.0f;     //!< 加速
 	float turnSpeed = 10.0f;        //!< 向きを変える速さ（ラジアン/秒）
 	int hp = 3;                     //!< 体力
-	int contactDamage = 1;          //!< 触れたときに、自機が受けるダメージ
+	int contactDamage = 1;          //!< 触れたときに、自機が失う残機の数
 	float spawnMinDistance = 14.0f; //!< 出現位置を、自機からこれ以上離す
 };
 

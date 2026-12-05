@@ -61,6 +61,11 @@ public:
 	[[nodiscard]] bool HasRestingBullets() const;
 
 	/// <summary>
+	/// 自機へ戻ってくる途中の弾があるか
+	/// </summary>
+	[[nodiscard]] bool HasReturningBullets() const;
+
+	/// <summary>
 	/// すべての弾を進める。弾は壁で跳ね返り、跳ね返るたびに、強く・大きく・速くなる。
 	/// 呼び戻した弾は、recallTarget へ戻り、届いたら受け止めて消える（受け止めた演出を、feedback に入れる）。
 	/// 跳ね返った弾（調整値の pierceAfterBounces 回以上）は、敵を貫通し、道のりの上の敵すべてに当たる（同じ敵には、跳ね返るまで1度だけ）。

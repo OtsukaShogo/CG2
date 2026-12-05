@@ -39,6 +39,7 @@ FeedbackSpec GetFeedbackSpec(FeedbackType type) {
 	switch (type) {
 	case FeedbackType::kBulletFired:   return { SeId::kShot, EffectId::kMuzzleFlash };
 	case FeedbackType::kBulletTrail:   return { SeId::kNone, EffectId::kBulletTrail };
+	case FeedbackType::kBulletGlow:    return { SeId::kNone, EffectId::kBulletGlow };
 	case FeedbackType::kBulletHitWall: return { SeId::kNone, EffectId::kBulletImpact };
 	case FeedbackType::kBulletBounced: return { SeId::kBounce, EffectId::kBounceSpark };
 	case FeedbackType::kBulletRecalled: return { SeId::kRecall, EffectId::kRecallSpark };
@@ -75,11 +76,11 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.spreadAngle = ToRadians(35.0f);
 		break;
 
-	case EffectId::kBulletTrail: // その場に残る、小さな光（飛んだあとに、尾を引く）
-		b.count = 10;
-		b.speedMin = 0.0f; b.speedMax = 1.2f;
-		b.positionJitter = { 0.08f, 0.08f, 0.08f };
-		b.lifetimeMin = 0.18f; b.lifetimeMax = 0.3f;
+	case EffectId::kBulletTrail: // その場に残る、小さな光（飛んだあとに、長く尾を引く）
+		b.count = 8;
+		b.speedMin = 0.0f; b.speedMax = 0.8f;
+		b.positionJitter = { 0.06f, 0.06f, 0.06f };
+		b.lifetimeMin = 0.25f; b.lifetimeMax = 0.42f;
 		b.sizeMin = 0.28f; b.sizeMax = 0.36f;
 		b.endSizeRatio = 0.0f;
 		b.startColor = { 1.0f, 0.85f, 0.3f, 0.8f };
@@ -105,6 +106,18 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.direction = direction;
 		b.spreadAngle = ToRadians(70.0f);
 		b.acceleration = { 0.0f, -7.0f, 0.0f };
+		break;
+
+	case EffectId::kBulletGlow: // 弾の輪郭に、薄くにじむ光（毎フレーム、ごく短い寿命で重ねる）。
+		// 大きさは、半径1の弾に対する値（出来事の scale に、弾の半径を入れて掛ける）。
+		// 弾の直径の 1.5 倍ほどに抑え、球の輪郭と陰影が、光に隠れないようにする
+		b.count = 2;
+		b.speedMin = 0.0f; b.speedMax = 0.1f;
+		b.lifetimeMin = 0.05f; b.lifetimeMax = 0.08f;
+		b.sizeMin = 2.8f; b.sizeMax = 3.2f;
+		b.endSizeRatio = 0.85f;
+		b.startColor = WithAlpha(tint, 0.25f);
+		b.endColor = WithAlpha(tint, 0.0f);
 		break;
 
 	case EffectId::kBounceSpark: // 壁の面から、勢いよく散る火花。段階が上がるほど、多く・大きく・赤くなる

@@ -2,7 +2,7 @@
 
 namespace Shooter {
 
-bool FeedbackQueue::Push(FeedbackType type, const Engine::Vector3& position, const Engine::Vector3& direction, int level) {
+bool FeedbackQueue::Push(FeedbackType type, const Engine::Vector3& position, const Engine::Vector3& direction, int level, float scale) {
 	if (events_.size() >= kMaxEventsPerFrame) {
 		return false;
 	}
@@ -11,6 +11,7 @@ bool FeedbackQueue::Push(FeedbackType type, const Engine::Vector3& position, con
 	event.position = position;
 	event.direction = direction;
 	event.level = level;
+	event.scale = scale;
 	events_.push_back(event);
 	return true;
 }

@@ -24,8 +24,10 @@ inline constexpr float kBulletHeight = 1.0f;        //!< 弾を撃つ高さ。�
 inline constexpr int kBulletPoolCapacity = 256;     //!< 同時に飛べる弾の最大数
 inline constexpr float kMuzzleDistance = kPlayerRadius + 0.3f; //!< 自機の中心から、弾が出る位置までの距離
 inline constexpr float kAimStickThreshold = 0.25f;  //!< 右スティックを、狙う操作とみなす傾き
-inline constexpr float kPadReticleDistance = 6.0f;  //!< ゲームパッドで狙うとき、照準を表示する自機からの距離
-inline constexpr float kReticleRadius = 0.5f;       //!< 照準の表示の大きさ
+inline constexpr float kReticleDistance = 5.0f;     //!< 照準を出す、自機からの距離（マウスでもスティックでも、狙う向きのこの距離に出す）
+inline constexpr float kReticleRadius = 0.45f;      //!< 照準の輪の半径
+inline constexpr float kReticleDotSpacing = 0.32f;  //!< 自機と照準を結ぶ点線の、点の間隔
+inline constexpr float kReticleDotSpeed = 1.6f;     //!< 点線の点が、照準の方へ流れる速さ（1秒あたりの長さ）
 inline constexpr float kRecallCatchMargin = 0.3f;   //!< 呼び戻した弾を受け止める距離の余裕（自機の半径 + 弾の半径 + これ）
 
 // ---- 敵 ----
@@ -40,14 +42,15 @@ inline constexpr float kEnemyHitFlashTime = 0.09f;    //!< 敵が弾を受けた
 inline constexpr float kContactMargin = 0.12f;        //!< 接触とみなす距離の余裕（押し合いで、ちょうど接した状態でも、途切れないように）
 inline constexpr float kBlinkPeriod = 0.08f;          //!< 無敵中の点滅の周期（秒）
 
-// ---- HUD（画面の左上に出す、体力のバー。ピクセル単位） ----
+// ---- HUD（画面の左上に出す、残機のハート。ピクセル単位） ----
 inline constexpr float kHudMargin = 24.0f;
-inline constexpr float kHpBarWidth = 280.0f;
-inline constexpr float kHpBarHeight = 24.0f;
-inline constexpr float kHpBarBorder = 3.0f;
-inline constexpr float kAmmoPipSize = 14.0f;     //!< 残りの弾の四角（体力のバーの下に、同時に飛べる数だけ並べる）
+inline constexpr float kHeartSize = 36.0f;       //!< ハート1つの大きさ
+inline constexpr float kHeartGap = 6.0f;         //!< ハートの間隔
+inline constexpr int kHeartMaxShown = 12;        //!< 並べるハートの最大数（残機を大きくしても、画面からはみ出さないように）
+inline constexpr float kHeartPopTime = 0.45f;    //!< 残機を失ったとき、ハートがふくらんで消える時間（秒）
+inline constexpr float kAmmoPipSize = 14.0f;     //!< 残りの弾の四角（ハートの下に、同時に飛べる数だけ並べる）
 inline constexpr float kAmmoPipGap = 6.0f;
-inline constexpr float kAmmoPipTopGap = 10.0f;   //!< 体力のバーから、四角までの間隔
+inline constexpr float kAmmoPipTopGap = 10.0f;   //!< ハートから、四角までの間隔
 inline constexpr int kAmmoPipMaxShown = 20;      //!< 並べる四角の最大数（同時に飛べる数を大きくしても、画面からはみ出さないように）
 
 // ---- 調整値のファイル ----
@@ -60,6 +63,11 @@ inline constexpr float kPhaseBarGap = 8.0f;       //!< フェーズの間の隙�
 inline constexpr float kPhaseBarTop = 24.0f;      //!< 画面の上からの位置
 inline constexpr float kPhaseBarBorder = 3.0f;
 inline constexpr float kPhaseFlashTime = 0.6f;    //!< フェーズの区切りで、画面が光る時間（秒）
+inline constexpr int kPhaseCountdownFrom = 3;      //!< フェーズの戦闘が終わる、この秒数前から、画面の中央上に、残り秒数を数えて出す
+inline constexpr float kPhaseCountCenterY = 150.0f; //!< カウントの数字の、中心の高さ（画面の上から）
+inline constexpr float kPhaseBannerCenterY = 230.0f; //!< フェーズの開始の文字（PHASE と番号）の、中心の高さ（画面の上から）
+inline constexpr float kPhaseBannerDigitGap = 0.0f; //!< 「PHASE」と番号の間隔（画像の光の余白に、足す量）
+inline constexpr float kPhaseBannerFirstDelay = 0.35f; //!< 最初のフェーズの文字を、シーンが明るくなってから出すまでの時間（秒）
 inline constexpr float kClearToResultDelay = 2.5f; //!< クリアしてから、結果の画面へ進むまでの時間（秒）
 
 // ---- ゲームの流れ（シーンの遷移） ----
@@ -70,7 +78,7 @@ inline constexpr float kDeathToResultDelay = 1.6f;  //!< 倒れてから、ゲ�
 inline constexpr float kDeathSkipLockTime = 0.5f;   //!< 倒れた直後に、決定ボタンで先へ進めない時間（連射のクリックで、飛ばしてしまわないように）
 
 // ---- 演出・音 ----
-inline constexpr float kBulletTrailInterval = 0.03f; //!< 弾が、軌跡のパーティクルを残す間隔（秒）
+inline constexpr float kBulletTrailInterval = 0.015f; //!< 弾が、軌跡のパーティクルを残す間隔（秒。短いほど、軌跡が途切れない線になる）
 inline constexpr float kPlayerChestHeight = 1.0f;    //!< 自機の被弾の演出を出す高さ（胸の高さ）
 
 } // namespace Shooter::Config

@@ -172,6 +172,12 @@
     <ClCompile Include="Source\Application\Game\MenuCursor.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Application\Game\Reticle.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Application\Game\HudAnimation.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Engine\Utility\Json.cpp">
       <Filter>Source\Engine\Utility</Filter>
     </ClCompile>
@@ -424,6 +430,12 @@
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\MenuCursor.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\Reticle.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\HudAnimation.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\Utility\Json.h">

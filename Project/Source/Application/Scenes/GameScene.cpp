@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include "../../Engine/Core/Framework.h"
 #include "../../Engine/3D/CameraManager.h"
@@ -50,6 +51,38 @@ std::unique_ptr<Sprite> CreateLabel(AssetFactory* assetFactory, const char* path
 	return assetFactory->CreateSprite(assetFactory->LoadTexture(path));
 }
 
+// ハートの画像のスプライト（大きさは、HUD のハートの大きさにそろえる）
+std::unique_ptr<Sprite> CreateHeart(AssetFactory* assetFactory, const char* path) {
+	std::unique_ptr<Sprite> heart = assetFactory->CreateSprite(assetFactory->LoadTexture(path));
+	heart->SetSize(Vector2{ Shooter::Config::kHeartSize, Shooter::Config::kHeartSize });
+	return heart;
+}
+
+// i 番目のハートの、左上の位置
+Vector2 HeartPosition(int index) {
+	return Vector2{ Shooter::Config::kHudMargin + static_cast<float>(index) * (Shooter::Config::kHeartSize + Shooter::Config::kHeartGap), Shooter::Config::kHudMargin };
+}
+
+// ネオンのハートの色
+const Vector4 kHeartFullColor = { 1.0f, 0.25f, 0.55f, 1.0f };  // 残っている: ピンク
+const Vector4 kHeartEmptyColor = { 0.4f, 0.42f, 0.6f, 0.7f };  // 失った: 青みの灰色（枠だけ）
+
+// 画像を読み、中心を基準に拡大・縮小できるスプライトにする（フェーズの開始の文字・カウント）
+GameScene::AnnounceSprite CreateAnnounceSprite(AssetFactory* assetFactory, const std::string& path) {
+	GameScene::AnnounceSprite result;
+	result.sprite = assetFactory->CreateSprite(assetFactory->LoadTexture(path));
+	result.sprite->SetAnchorPoint(Vector2{ 0.5f, 0.5f });
+	result.baseSize = result.sprite->GetSize();
+	return result;
+}
+
+// 中心の位置・倍率・不透明度を、スプライトに反映する
+void PlaceAnnounceSprite(GameScene::AnnounceSprite& target, const Vector2& center, float scale, float alpha) {
+	target.sprite->SetSize(Vector2{ target.baseSize.x * scale, target.baseSize.y * scale });
+	target.sprite->SetPosition(center);
+	target.sprite->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, alpha }); // 色は画像に焼き込んであるので、白（透明度だけ変える）
+}
+
 // スプライトを、横は画面の中央、縦は top の位置に置く
 void PlaceCentered(Sprite& sprite, float top) {
 	const float width = sprite.GetSize().x;
@@ -70,22 +103,14 @@ void GameScene::Initialize() {
 	enemies_.Initialize(assetFactory, Shooter::Config::kEnemyPoolCapacity, params);
 
 	// 照準: 地面に置く、薄い円盤（光を受けず、常に見えるようにする）
-	reticle_ = assetFactory->CreateModelInstance(assetFactory->CreatePrimitiveModelData(PrimitiveType::kCylinder));
-	reticle_->GetScale() = Vector3{ Shooter::Config::kReticleRadius * 2.0f, 0.02f, Shooter::Config::kReticleRadius * 2.0f };
-	reticle_->SetColor(Vector4{ 1.0f, 0.35f, 0.3f, 1.0f });
-	reticle_->GetMaterial().SetEnableLighting(false);
+	reticle_.Initialize(assetFactory);
 
-	// HUD: 体力のバー（背景の枠と、中身）と、倒れたときに画面を赤く染める板。すべて、白い1x1のテクスチャに色を掛けて作る
-	const Vector2 barOrigin = { Shooter::Config::kHudMargin, Shooter::Config::kHudMargin };
-	hpBack_ = assetFactory->CreateSprite(Shooter::Config::kHpBarWidth, Shooter::Config::kHpBarHeight);
-	hpBack_->SetColor(Vector4{ 0.0f, 0.0f, 0.0f, 0.6f });
-	hpBack_->SetPosition(barOrigin);
-	hpFill_ = assetFactory->CreateSprite(Shooter::Config::kHpBarWidth - Shooter::Config::kHpBarBorder * 2.0f, Shooter::Config::kHpBarHeight - Shooter::Config::kHpBarBorder * 2.0f);
-	hpFill_->SetPosition(Vector2{ barOrigin.x + Shooter::Config::kHpBarBorder, barOrigin.y + Shooter::Config::kHpBarBorder });
+	// HUD: 残機のハート（左上に、残機の数だけ並べる。並べるのは UpdateHud）と、倒れたときに画面を赤く染める板
+	heartPop_ = CreateHeart(assetFactory, "Resource/UI/heart_full.png");
 	deathOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
 	deathOverlay_->SetColor(Vector4{ 0.7f, 0.05f, 0.05f, 0.35f });
 	flashOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
-	UpdateHud();
+	UpdateHud(0.0f);
 
 	// ポーズのメニュー: 暗くする板・背景・文字（文字は、画像）。項目の位置は、上から順に並べる
 	{
@@ -114,6 +139,18 @@ void GameScene::Initialize() {
 	phases_.Start();
 	RebuildPhaseHud(static_cast<int>(params->flow.phases.size()));
 	UpdatePhaseHud();
+
+	// フェーズの開始の文字と、カウントの画像（Resource/UI に、作ってある）。最初のフェーズの文字は、明るくなってから出す
+	phaseLabel_ = CreateAnnounceSprite(assetFactory, "Resource/UI/phase_label.png");
+	for (int n = 1; n <= 9; ++n) {
+		phaseDigits_.push_back(CreateAnnounceSprite(assetFactory, "Resource/UI/phase_digit_" + std::to_string(n) + ".png"));
+	}
+	for (int n = 1; n <= Shooter::Config::kPhaseCountdownFrom; ++n) {
+		countDigits_.push_back(CreateAnnounceSprite(assetFactory, "Resource/UI/count_" + std::to_string(n) + ".png"));
+	}
+	bannerPhase_ = 0;
+	bannerTimer_ = -(Shooter::Config::kFadeInTime + Shooter::Config::kPhaseBannerFirstDelay);
+	UpdatePhaseAnnounce(0.0f);
 
 	// 斜めから見るので、光は、手前上から奥へ向かう向きにして、箱の側面にも陰影が出るようにする
 	light_.GetDirectionalLight()->direction = Normalize(Vector3{ -0.4f, -1.0f, 0.6f });
@@ -187,6 +224,9 @@ void GameScene::HandlePhaseResult(const Shooter::PhaseUpdateResult& result) {
 	}
 	if (result.phaseStarted) {
 		StartFlash(Vector4{ 1.0f, 1.0f, 1.0f, 0.25f }); // 次のフェーズの始まり（控えめに）
+		// 「PHASE 2」のように、始まったフェーズの番号を出す
+		bannerPhase_ = phases_.GetPhaseIndex();
+		bannerTimer_ = 0.0f;
 	}
 }
 
@@ -243,6 +283,43 @@ void GameScene::UpdatePhaseHud() {
 		phaseBacks_[static_cast<size_t>(i)]->SetColor(backColor);
 		phaseFills_[static_cast<size_t>(i)]->SetSize(Vector2{ fullWidth * ratio, fillHeight });
 		phaseFills_[static_cast<size_t>(i)]->SetColor(fillColor);
+	}
+}
+
+void GameScene::UpdatePhaseAnnounce(float deltaTime) {
+	// 開始の文字: 小さく出て、弾みながら広がり、しばらく見せて、広がりながら消える
+	bannerTimer_ += deltaTime;
+	bannerView_ = Shooter::EvaluatePhaseBanner(bannerTimer_);
+	if (bannerView_.visible && !phaseDigits_.empty()) {
+		// 「PHASE」と番号を、横に並べた全体の中心を基準に、まとめて拡大・縮小する
+		AnnounceSprite& digit = phaseDigits_[static_cast<size_t>((std::clamp)(bannerPhase_, 0, static_cast<int>(phaseDigits_.size()) - 1))];
+		const float labelWidth = phaseLabel_.baseSize.x;
+		const float digitWidth = digit.baseSize.x;
+		const float totalWidth = labelWidth + Shooter::Config::kPhaseBannerDigitGap + digitWidth;
+		const float centerX = static_cast<float>(WinApp::kClientWidth) * 0.5f;
+		const float centerY = Shooter::Config::kPhaseBannerCenterY;
+		const float scale = bannerView_.scale;
+		PlaceAnnounceSprite(phaseLabel_, Vector2{ centerX + (-totalWidth * 0.5f + labelWidth * 0.5f) * scale, centerY }, scale, bannerView_.alpha);
+		PlaceAnnounceSprite(digit, Vector2{ centerX + (totalWidth * 0.5f - digitWidth * 0.5f) * scale, centerY }, scale, bannerView_.alpha);
+	}
+
+	// カウント: 戦闘が終わる3秒前から、3・2・1 と数える（倒れている間は、フェーズが止まるので、出さない）
+	countView_ = player_.IsDead()
+		? Shooter::CountdownView{}
+		: Shooter::EvaluateCountdown(phases_.GetBattleTimeLeft(Params().flow), Shooter::Config::kPhaseCountdownFrom);
+	if (countView_.number > 0 && countView_.number <= static_cast<int>(countDigits_.size())) {
+		const Vector2 center = { static_cast<float>(WinApp::kClientWidth) * 0.5f, Shooter::Config::kPhaseCountCenterY };
+		PlaceAnnounceSprite(countDigits_[static_cast<size_t>(countView_.number - 1)], center, countView_.scale, countView_.alpha);
+	}
+}
+
+void GameScene::DrawPhaseAnnounce() {
+	if (bannerView_.visible && !phaseDigits_.empty()) {
+		phaseLabel_.sprite->Draw();
+		phaseDigits_[static_cast<size_t>((std::clamp)(bannerPhase_, 0, static_cast<int>(phaseDigits_.size()) - 1))].sprite->Draw();
+	}
+	if (countView_.number > 0 && countView_.number <= static_cast<int>(countDigits_.size())) {
+		countDigits_[static_cast<size_t>(countView_.number - 1)].sprite->Draw();
 	}
 }
 
@@ -365,7 +442,6 @@ void GameScene::UpdateAim(const Vector2& screenRight, const Vector2& screenUp) {
 	aimSource_ = Shooter::ChooseAimSource(aimSource_, mouseActive, stickActive);
 
 	const Vector3& playerPosition = player_.GetPosition();
-	reticleVisible_ = false;
 
 	if (aimSource_ == Shooter::AimSource::kMouse) {
 		// マウス: カーソルを通る視線と、弾の高さの水平面との交点を狙う
@@ -373,35 +449,69 @@ void GameScene::UpdateAim(const Vector2& screenRight, const Vector2& screenUp) {
 		Vector3 point;
 		if (mouse.IsInsideWindow() && camera->ScreenToWorldOnPlane(mouse.GetPosition(), Shooter::Config::kBulletHeight, &point)) {
 			aimDirection_ = Shooter::AimDirectionFromPoint(playerPosition, point, aimDirection_);
-			aimPoint_ = Vector3{ point.x, 0.0f, point.z };
-			reticleVisible_ = true;
+			aimPoint_ = point;
 		}
+		// カーソルが画面の外にある間は、直近の向きのまま狙う
 	} else if (stickActive) {
 		// ゲームパッド: 右スティックを倒した向きへ（画面基準 → カメラの向きに合わせる）
 		aiming_ = true;
 		const Vector3 world = Shooter::MoveInputToWorld(rightStick, screenRight, screenUp);
 		aimDirection_ = Normalize(world);
-		aimPoint_ = playerPosition + aimDirection_ * Shooter::Config::kPadReticleDistance;
-		aimPoint_.y = 0.0f;
-		reticleVisible_ = true;
 	} else {
 		aiming_ = false; // スティックを離している間は、狙っていない（直近の向きは覚えておく）
 	}
 }
 
-void GameScene::UpdateHud() {
-	const float ratio = Shooter::HealthRatio(player_.GetHealth());
-	const float fullWidth = Shooter::Config::kHpBarWidth - Shooter::Config::kHpBarBorder * 2.0f;
-	hpFill_->SetSize(Vector2{ fullWidth * ratio, Shooter::Config::kHpBarHeight - Shooter::Config::kHpBarBorder * 2.0f });
-	// 体力が減るほど、緑から赤へ
-	hpFill_->SetColor(Vector4{ 1.0f - ratio * 0.7f, 0.3f + ratio * 0.6f, 0.25f, 1.0f });
+void GameScene::UpdateHud(float deltaTime) {
+	AssetFactory* assetFactory = GetFramework()->GetAssetFactory();
+
+	// 残機のハート: 残機の最大の数だけ並べる（調整の画面で数を変えたら、並べ直す）
+	const Shooter::Health& health = player_.GetHealth();
+	const int heartCount = (std::min)(health.maxHp, Shooter::Config::kHeartMaxShown);
+	if (static_cast<int>(heartsFull_.size()) != heartCount) {
+		heartsFull_.clear();
+		heartsEmpty_.clear();
+		for (int i = 0; i < heartCount; ++i) {
+			heartsFull_.push_back(CreateHeart(assetFactory, "Resource/UI/heart_full.png"));
+			heartsEmpty_.push_back(CreateHeart(assetFactory, "Resource/UI/heart_empty.png"));
+			heartsFull_.back()->SetPosition(HeartPosition(i));
+			heartsFull_.back()->SetColor(kHeartFullColor);
+			heartsEmpty_.back()->SetPosition(HeartPosition(i));
+			heartsEmpty_.back()->SetColor(kHeartEmptyColor);
+		}
+	}
+	// 残機が減ったら、失ったハートが、ふくらみながら消える
+	if (shownLives_ >= 0 && health.hp < shownLives_) {
+		heartPopIndex_ = (std::min)(health.hp, heartCount - 1);
+		heartPopTimer_ = Shooter::Config::kHeartPopTime;
+	}
+	shownLives_ = health.hp;
+	heartPopTimer_ = (std::max)(0.0f, heartPopTimer_ - deltaTime);
+	{
+		const float progress = 1.0f - heartPopTimer_ / Shooter::Config::kHeartPopTime; // 0 → 1
+		const float size = Shooter::Config::kHeartSize * (1.0f + 0.9f * progress);
+		const Vector2 base = HeartPosition((std::max)(heartPopIndex_, 0));
+		const float offset = (size - Shooter::Config::kHeartSize) * 0.5f; // ハートの中心を保ったまま、ふくらむ
+		heartPop_->SetSize(Vector2{ size, size });
+		heartPop_->SetPosition(Vector2{ base.x - offset, base.y - offset });
+		heartPop_->SetColor(Vector4{ 1.0f, 0.6f, 0.8f, 1.0f - progress });
+	}
+	// 残機が最後の1つのときは、そのハートが鼓動する（危ないことを知らせる）
+	for (int i = 0; i < heartCount; ++i) {
+		const bool lastOne = health.hp == 1 && i == 0;
+		const float beat = lastOne ? 1.0f + 0.15f * (0.5f + 0.5f * std::sin(hudTime_ * 9.0f)) : 1.0f;
+		const float size = Shooter::Config::kHeartSize * beat;
+		const float offset = (size - Shooter::Config::kHeartSize) * 0.5f;
+		const Vector2 base = HeartPosition(i);
+		heartsFull_[static_cast<size_t>(i)]->SetSize(Vector2{ size, size });
+		heartsFull_[static_cast<size_t>(i)]->SetPosition(Vector2{ base.x - offset, base.y - offset });
+	}
 
 	// 残りの弾: 同時に飛べる数だけ四角を並べ（調整の画面で数を変えたら、並べ直す）、撃てる数だけ明るくする
 	const int pipCount = (std::min)(Params().shot.maxBullets, Shooter::Config::kAmmoPipMaxShown);
 	if (static_cast<int>(ammoPips_.size()) != pipCount) {
-		AssetFactory* assetFactory = GetFramework()->GetAssetFactory();
 		ammoPips_.clear();
-		const float top = Shooter::Config::kHudMargin + Shooter::Config::kHpBarHeight + Shooter::Config::kAmmoPipTopGap;
+		const float top = Shooter::Config::kHudMargin + Shooter::Config::kHeartSize + Shooter::Config::kAmmoPipTopGap;
 		for (int i = 0; i < pipCount; ++i) {
 			const float x = Shooter::Config::kHudMargin + static_cast<float>(i) * (Shooter::Config::kAmmoPipSize + Shooter::Config::kAmmoPipGap);
 			ammoPips_.push_back(Shooter::CreateColorBox(assetFactory, x, top, Shooter::Config::kAmmoPipSize, Shooter::Config::kAmmoPipSize, Vector4{ 1.0f, 1.0f, 1.0f, 1.0f }));
@@ -468,7 +578,7 @@ void GameScene::Update() {
 	ImGui::Text("Move: WASD / Arrow keys / Left stick");
 	ImGui::Text("Aim: Mouse / Right stick   Fire: Left click / RT   Recall: Space / A");
 	ImGui::Text("Aim source: %s   Bullets: %d", aimSource_ == Shooter::AimSource::kMouse ? "Mouse" : "Gamepad", static_cast<int>(bullets_.GetActiveCount()));
-	ImGui::Text("HP: %d / %d   Kills: %d   Time: %.1f", player_.GetHealth().hp, player_.GetHealth().maxHp, enemies_.GetKillCount(), survivalTime_);
+	ImGui::Text("Lives: %d / %d   Kills: %d   Time: %.1f", player_.GetHealth().hp, player_.GetHealth().maxHp, enemies_.GetKillCount(), survivalTime_);
 	if (player_.IsDead()) {
 		ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "DEAD - going to Game Over (Enter / Click / Start / A to skip)");
 	}
@@ -523,6 +633,9 @@ void GameScene::Update() {
 
 	// 演出と効果音: このフレームに起きた出来事を、まとめて処理する。そのあと、パーティクルを進める（カメラが動いたあとに）
 	for (const Shooter::FeedbackEvent& event : feedback_.GetEvents()) {
+		if (event.type == Shooter::FeedbackType::kBulletBounced || event.type == Shooter::FeedbackType::kBulletHitWall) {
+			arena_.FlashNear(event.position); // 弾が当たった壁の線が、白く光る
+		}
 		const Shooter::SeId se = Shooter::GetFeedbackSpec(event.type).se;
 		if (se != Shooter::SeId::kNone) {
 			Shooter::GameAudio::Get().PlaySe(se);
@@ -540,10 +653,10 @@ void GameScene::Update() {
 		player_.DrawDebug(*debugDraw);
 		bullets_.DrawDebug(*debugDraw);
 		enemies_.DrawDebug(*debugDraw);
-		if (reticleVisible_) {
-			// 自機から照準までの線（弾が進む向き）
+		if (reticle_.IsVisible() && aimSource_ == Shooter::AimSource::kMouse) {
+			// 自機から、マウスのカーソルが指す位置までの線（照準は、この線の上の、一定の距離に出る）
 			const Vector3 from = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
-			debugDraw->Line(from, Vector3{ aimPoint_.x, Shooter::Config::kBulletHeight, aimPoint_.z }, Vector4{ 1.0f, 0.4f, 0.3f, 0.6f });
+			debugDraw->Line(from, aimPoint_, Vector4{ 1.0f, 0.4f, 0.3f, 0.6f });
 		}
 	}
 }
@@ -585,6 +698,18 @@ void GameScene::UpdateGameplay(float deltaTime) {
 	// 戦闘: 敵が動いてから、弾の命中を調べる（最新の敵の位置に対して）。そのあと、敵が自機に触れていたらダメージ
 	enemies_.Update(deltaTime, player_.GetPosition(), Shooter::Config::kPlayerRadius, arena_, phases_.GetCurrentPhase(params.flow), phases_.IsBattle());
 	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_, recallTarget);
+
+	// 自機の武器の見た目: 受け口の玉は、撃てる数だけ光る。レールとエンジンの光は、弾の状態
+	// （戻ってくる途中 > 回収待ち > 撃てる > 空 の順に、優先して見せる）
+	Shooter::WeaponLight weaponLight = Shooter::WeaponLight::kEmpty;
+	if (bullets_.HasReturningBullets()) {
+		weaponLight = Shooter::WeaponLight::kReturning;
+	} else if (bullets_.HasRestingBullets()) {
+		weaponLight = Shooter::WeaponLight::kResting;
+	} else if (bullets_.GetAvailableShots() > 0) {
+		weaponLight = Shooter::WeaponLight::kReady;
+	}
+	player_.SetWeaponState(bullets_.GetAvailableShots(), params.shot.maxBullets, weaponLight);
 	if (!player_.IsDead() && !phases_.IsCleared() && enemies_.IsTouchingPlayer(player_.GetPosition(), Shooter::Config::kPlayerRadius)) {
 		// 無敵中は、ダメージを受けないので、何も起きない。受けたら、被弾の演出と音（倒れたなら、倒れた演出）
 		if (player_.TakeDamage(params.enemy.contactDamage)) {
@@ -617,14 +742,16 @@ void GameScene::UpdateGameplay(float deltaTime) {
 		}
 	}
 
-	UpdateHud();
 	hudTime_ += deltaTime;
+	UpdateHud(deltaTime);
+	arena_.Update(deltaTime);
 	UpdatePhaseHud();
+	UpdatePhaseAnnounce(deltaTime);
 	flashTimer_ = (std::max)(0.0f, flashTimer_ - deltaTime);
 	flashOverlay_->SetColor(Vector4{ flashColor_.x, flashColor_.y, flashColor_.z, flashColor_.w * (flashTimer_ / Shooter::Config::kPhaseFlashTime) });
 
-	// 照準の円盤の位置
-	reticle_->GetTranslate() = Vector3{ aimPoint_.x, 0.03f, aimPoint_.z };
+	// 照準: 自機から一定の距離の、狙う向きに出し、自機と点線で結ぶ（狙っていない・倒れた間は、出さない）
+	reticle_.Update(deltaTime, player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f }, aimDirection_, aiming_ && !player_.IsDead());
 
 	// 追従カメラは、自機の更新後に動かす
 	cameraMgr->GetController()->Update(deltaTime);
@@ -645,9 +772,7 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 		framework->GetCameraManager()->GetActiveCamera()->GetCameraAddress(constantBuffers));
 
 	arena_.Draw(viewProjection);
-	if (reticleVisible_) {
-		reticle_->Draw(viewProjection);
-	}
+	reticle_.Draw(viewProjection);
 	player_.Draw(viewProjection);
 	bullets_.Draw(viewProjection);
 	enemies_.Draw(viewProjection);
@@ -661,8 +786,13 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	if (flashTimer_ > 0.0f) {
 		flashOverlay_->Draw();
 	}
-	hpBack_->Draw();
-	hpFill_->Draw();
+	for (size_t i = 0; i < heartsFull_.size(); ++i) {
+		const bool alive = static_cast<int>(i) < player_.GetHealth().hp;
+		(alive ? heartsFull_[i] : heartsEmpty_[i])->Draw();
+	}
+	if (heartPopTimer_ > 0.0f) {
+		heartPop_->Draw();
+	}
 	for (auto& pip : ammoPips_) {
 		pip->Draw();
 	}
@@ -670,6 +800,7 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 		phaseBacks_[i]->Draw();
 		phaseFills_[i]->Draw();
 	}
+	DrawPhaseAnnounce();
 	if (paused_) {
 		// ポーズのメニュー: 画面を暗くして、その上に重ねる
 		pauseDim_->Draw();

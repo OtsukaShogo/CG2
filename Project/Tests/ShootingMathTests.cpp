@@ -499,3 +499,37 @@ TEST_CASE(Recall_IgnoresWalls) {
 	CHECK(!r.caught);
 	CHECK_NEAR(bullet.position.x, -5.0, 1e-4); // x = 0 の壁があっても、関係なく 15 進む
 }
+
+// ---- 照準の点線 ----
+
+TEST_CASE(DottedLine_EvenlySpacedAndStopsBeforeEnd) {
+	Vector3 points[16];
+	const int count = LayoutDottedLine(V3(0, 1, 0), V3(1, 1, 0), 0.3f, 0.0f, points, 16);
+	CHECK(count == 4); // 0, 0.3, 0.6, 0.9（1.0 の手前で止める）
+	for (int i = 0; i < count; ++i) {
+		CHECK(NearlyEqual(points[i], V3(0.3f * static_cast<float>(i), 1, 0)));
+	}
+}
+
+TEST_CASE(DottedLine_PhaseShiftsPointsTowardEnd) {
+	// phase を増やすと、点が to の方へずれる（時間で増やすと、流れて見える）
+	Vector3 a[16];
+	Vector3 b[16];
+	LayoutDottedLine(V3(0, 0, 0), V3(0, 0, 2), 0.5f, 0.0f, a, 16);
+	LayoutDottedLine(V3(0, 0, 0), V3(0, 0, 2), 0.5f, 0.1f, b, 16);
+	CHECK_NEAR(b[0].z - a[0].z, 0.1, 1e-5);
+	// spacing を超える phase・負の phase は、余りを使う（一周したら、同じ並び）
+	Vector3 c[16];
+	LayoutDottedLine(V3(0, 0, 0), V3(0, 0, 2), 0.5f, 0.6f, c, 16);
+	CHECK_NEAR(c[0].z, 0.1, 1e-5);
+	LayoutDottedLine(V3(0, 0, 0), V3(0, 0, 2), 0.5f, -0.1f, c, 16);
+	CHECK_NEAR(c[0].z, 0.4, 1e-5);
+}
+
+TEST_CASE(DottedLine_RespectsLimitsAndBadInput) {
+	Vector3 points[3];
+	CHECK(LayoutDottedLine(V3(0, 0, 0), V3(10, 0, 0), 0.5f, 0.0f, points, 3) == 3); // 最大数まで
+	CHECK(LayoutDottedLine(V3(0, 0, 0), V3(10, 0, 0), 0.0f, 0.0f, points, 3) == 0); // 間隔が0
+	CHECK(LayoutDottedLine(V3(1, 0, 1), V3(1, 0, 1), 0.5f, 0.0f, points, 3) == 0);  // 長さが0
+	CHECK(LayoutDottedLine(V3(0, 0, 0), V3(10, 0, 0), 0.5f, 0.0f, nullptr, 3) == 0);
+}

@@ -100,7 +100,7 @@ GameParamsEditResult GameParamsEditor::Draw(GameParamsStore& store, const std::s
 		changed |= EditFloat("Acceleration", p.player.acceleration, 0.5f, "%.1f");
 		changed |= EditFloat("Deceleration", p.player.deceleration, 0.5f, "%.1f");
 		changed |= EditFloat("Turn Speed", p.player.turnSpeed, 0.1f, "%.1f");
-		changed |= EditInt("Max HP (next play)", p.player.maxHp);
+		changed |= EditInt("Lives (next play)", p.player.maxHp);
 		changed |= EditFloat("Invulnerable Time (s)", p.player.invulnerableTime, 0.01f);
 	}
 	if (ImGui::CollapsingHeader("Enemy")) {
@@ -109,7 +109,7 @@ GameParamsEditResult GameParamsEditor::Draw(GameParamsStore& store, const std::s
 		changed |= EditFloat("Acceleration", p.enemy.acceleration, 0.5f, "%.1f");
 		changed |= EditFloat("Turn Speed", p.enemy.turnSpeed, 0.1f, "%.1f");
 		changed |= EditInt("HP", p.enemy.hp);
-		changed |= EditInt("Contact Damage", p.enemy.contactDamage);
+		changed |= EditInt("Lives Lost / Hit", p.enemy.contactDamage);
 		changed |= EditFloat("Spawn Min Distance", p.enemy.spawnMinDistance, 0.1f, "%.1f");
 		ImGui::PopID();
 	}

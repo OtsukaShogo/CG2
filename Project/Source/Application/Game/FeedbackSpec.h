@@ -12,6 +12,7 @@ enum class EffectId {
 	kNone,
 	kMuzzleFlash,  //!< 銃口の閃光
 	kBulletTrail,  //!< 弾の軌跡
+	kBulletGlow,   //!< 弾の周りの光（加算で重ねて、ネオンのように光って見せる）
 	kBulletImpact, //!< 壁に当たった火花
 	kBounceSpark,  //!< 壁で跳ね返った火花（段階が上がるほど、大きく、赤くなる）
 	kRecallSpark,  //!< 弾を呼び戻した瞬間の光（自機の向きへ、跳弾の色で散る）

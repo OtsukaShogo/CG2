@@ -11,6 +11,7 @@ namespace Shooter {
 enum class FeedbackType {
 	kBulletFired,   //!< 弾を撃った（位置 = 銃口、向き = 撃つ向き）
 	kBulletTrail,   //!< 飛んでいる弾の軌跡（位置 = 弾の位置、向き = 進む向き）
+	kBulletGlow,    //!< 弾の周りの光（毎フレーム。位置 = 弾の位置、段階 = 跳ね返った回数、大きさ = 弾の半径）
 	kBulletHitWall, //!< 弾が壁に当たって消えた（位置 = 当たった点、向き = 壁の面の向き）
 	kBulletBounced, //!< 弾が壁で跳ね返った（位置 = 当たった点、向き = 壁の面の向き、段階 = 跳ね返ったあとの回数）
 	kBulletRecalled, //!< 弾を呼び戻した（位置 = 弾の位置、向き = 自機へ向かう向き、段階 = 跳ね返った回数）
@@ -31,6 +32,7 @@ struct FeedbackEvent {
 	Engine::Vector3 position = { 0.0f, 0.0f, 0.0f };
 	Engine::Vector3 direction = { 0.0f, 0.0f, 0.0f }; //!< 出来事ごとの意味は、FeedbackType のコメントのとおり（使わないなら 0）
 	int level = 0; //!< 演出の強さの段階（跳弾の回数など。大きいほど派手になる。使わない出来事は 0）
+	float scale = 1.0f; //!< 粒の大きさに掛ける倍率（弾の周りの光は、弾の半径。使わない出来事は 1）
 };
 
 /// <summary>
@@ -46,8 +48,9 @@ public:
 	/// 出来事を入れる。上限を超えている場合は、何もしない
 	/// </summary>
 	/// <param name="level">演出の強さの段階（FeedbackEvent::level。使わない出来事は省略）</param>
+	/// <param name="scale">粒の大きさの倍率（FeedbackEvent::scale。使わない出来事は省略）</param>
 	/// <returns>入れられたか</returns>
-	bool Push(FeedbackType type, const Engine::Vector3& position, const Engine::Vector3& direction = { 0.0f, 0.0f, 0.0f }, int level = 0);
+	bool Push(FeedbackType type, const Engine::Vector3& position, const Engine::Vector3& direction = { 0.0f, 0.0f, 0.0f }, int level = 0, float scale = 1.0f);
 
 	[[nodiscard]] const std::vector<FeedbackEvent>& GetEvents() const { return events_; }
 

@@ -31,7 +31,10 @@ void EffectManager::Handle(const FeedbackEvent& event) {
 	if (spec.effect == EffectId::kNone) {
 		return;
 	}
-	particles_.EmitBurst(MakeBurst(spec.effect, event.direction, event.level), event.position);
+	EffectBurst burst = MakeBurst(spec.effect, event.direction, event.level);
+	burst.sizeMin *= event.scale; // 弾の周りの光は、弾の大きさに合わせる
+	burst.sizeMax *= event.scale;
+	particles_.EmitBurst(burst, event.position);
 }
 
 void EffectManager::Update(Framework* framework, float deltaTime) {

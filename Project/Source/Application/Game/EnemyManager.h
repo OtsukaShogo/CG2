@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <random>
@@ -112,9 +113,16 @@ public:
 	[[nodiscard]] size_t GetActiveCount() const { return pool_ ? pool_->GetActiveCount() : 0; }
 
 private:
+	static constexpr int kBladeCount = 3; // 円盤の周りを回る刃の数
+
+	// 見た目はソーサー（円盤の無人機）: 刃が回る円盤の上に、回る結晶の核を載せ、前に目を付ける
 	struct Enemy {
-		std::unique_ptr<Engine::Model> body;
-		std::unique_ptr<Engine::Model> eye; // 向きが分かるように、前に付ける小さな箱
+		std::unique_ptr<Engine::Model> body; // 円盤（薄い円柱）
+		std::unique_ptr<Engine::Model> rim;  // 円盤の縁の、光る輪（円盤より少し大きく薄い円柱）
+		std::unique_ptr<Engine::Model> core; // 円盤の上で回る、結晶の核（傾けた立方体）
+		std::array<std::unique_ptr<Engine::Model>, kBladeCount> blades; // 円盤の周りを回る刃（触ると危ないことを示す）
+		std::unique_ptr<Engine::Model> eye;  // 向きが分かるように、前の縁に付ける小さな箱
+		std::unique_ptr<Engine::Model> glow; // 足元の、暗く光る円盤
 		Engine::Vector3 position = { 0.0f, 0.0f, 0.0f };
 		Engine::Vector3 velocity = { 0.0f, 0.0f, 0.0f };
 		float yaw = 0.0f;

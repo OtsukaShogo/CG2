@@ -12,7 +12,36 @@ namespace Shooter {
 namespace {
 
 constexpr float kRestPulseSpeed = 7.0f;  // 回収待ちの弾が、明滅する速さ（ラジアン/秒）
+
+// 弾の見た目の方式。true: 縁だけが光る殻（中は暗く、輪郭だけが跳弾の段階の色で光る。ワイヤーフレームのような軽さ）。
+// false: 陰影と艶のある球に、縁の光を足す（中まで光る、重みのある球）
+constexpr bool kBulletShellStyle = true;
+
+// 縁だけが光る殻
+constexpr float kShellCoreBrightness = 0.12f; // 中の明るさ（段階の色に掛ける。暗いほど、縁が際立つ）
+constexpr float kShellRimStrength = 2.4f;     // 縁の光の強さ
+constexpr float kShellRimPower = 2.5f;        // 縁の光の鋭さ（大きいほど、細い縁だけが光る）
+
+// 陰影と艶のある球
+constexpr float kBulletShininess = 60.0f;  // 光沢（大きいほど、ハイライトが小さく鋭い）
+constexpr float kBulletBrightness = 1.35f; // 色を明るくする倍率（光を受けると陰の側が暗くなるので、ネオンの明るさを保つ）
+constexpr float kBulletRimStrength = 1.6f; // 縁の光の強さ
+constexpr float kBulletRimPower = 2.2f;    // 縁の光の鋭さ
+
+constexpr float kRimStrength = kBulletShellStyle ? kShellRimStrength : kBulletRimStrength;
+constexpr float kRimPower = kBulletShellStyle ? kShellRimPower : kBulletRimPower;
+
+// 弾の本体の色（殻なら暗く落とし、球なら、光を受けても明るく見えるように持ち上げる）
+Vector4 BulletColor(const Vector4& color) {
+	const float k = kBulletShellStyle ? kShellCoreBrightness : kBulletBrightness;
+	return Vector4{ color.x * k, color.y * k, color.z * k, 1.0f };
+}
 constexpr float kRestPulseScale = 0.2f;  // 回収待ちの弾の、大きさの揺れ幅（割合）
+
+// 軌跡を出す位置: 弾の後ろの端（弾の中心に出すと、殻の中が光って見えるので、外へずらす）
+Vector3 TrailPoint(const BulletState& state, const RicochetParams& ricochet) {
+	return state.position - Normalize(state.velocity) * BulletRadiusAt(ricochet, state.bounces);
+}
 
 // 区間を飛んでいた向き（長さ1）。長さ0の区間（壁に張り付いて止まった場合など）は、今の速度の向き
 Vector3 LegDirection(const BulletLeg& leg, const Vector3& velocity) {
@@ -28,8 +57,10 @@ void BulletManager::Initialize(AssetFactory* assetFactory, size_t capacity, cons
 	pool_ = std::make_unique<ObjectPool<Bullet>>(capacity, [&](size_t) {
 		Bullet bullet;
 		bullet.model = assetFactory->CreateModelInstance(sphere);
-		// 光を受けず、常に明るく見えるようにする（大きさと色は、撃つときに、跳弾の段階に合わせる）
-		bullet.model->GetMaterial().SetEnableLighting(false);
+		// 殻: 光を受けず（陰影も艶も出さず）、縁の光だけで形を見せる。
+		// 球: 光を受けて、陰影と艶のハイライトで、立体感を出す（大きさと色は、撃つときに、跳弾の段階に合わせる）
+		bullet.model->GetMaterial().SetEnableLighting(!kBulletShellStyle);
+		bullet.model->GetMaterial().GetShininess() = kBulletShininess;
 		return bullet;
 	});
 }
@@ -51,6 +82,15 @@ RicochetParams BulletManager::GetRicochet() const {
 bool BulletManager::HasRestingBullets() const {
 	for (const Bullet& bullet : *pool_) {
 		if (bullet.resting) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool BulletManager::HasReturningBullets() const {
+	for (const Bullet& bullet : *pool_) {
+		if (bullet.returning) {
 			return true;
 		}
 	}
@@ -118,7 +158,9 @@ void BulletManager::SyncModel(Bullet& bullet, const RicochetParams& ricochet) {
 		bullet.model->GetScale() = Vector3{ restScale, restScale, restScale };
 		const Vector4 color = GetRicochetColor(bullet.state.bounces);
 		const float white = 0.5f * pulse;
-		bullet.model->SetColor(Vector4{ color.x + (1.0f - color.x) * white, color.y + (1.0f - color.y) * white, color.z + (1.0f - color.z) * white, 1.0f });
+		const Vector4 pulsed = Vector4{ color.x + (1.0f - color.x) * white, color.y + (1.0f - color.y) * white, color.z + (1.0f - color.z) * white, 1.0f };
+		bullet.model->SetColor(BulletColor(pulsed));
+		bullet.model->GetMaterial().SetRim(pulsed, kRimStrength * (0.6f + 0.4f * pulse), kRimPower); // 縁の光も、明滅に合わせる
 		bullet.shownBounces = -1; // 呼び戻したら、元の色に戻す
 		return;
 	}
@@ -127,7 +169,8 @@ void BulletManager::SyncModel(Bullet& bullet, const RicochetParams& ricochet) {
 		return; // 段階が変わっていなければ、色は、そのまま
 	}
 	bullet.shownBounces = bullet.state.bounces;
-	bullet.model->SetColor(GetRicochetColor(bullet.state.bounces));
+	bullet.model->SetColor(BulletColor(GetRicochetColor(bullet.state.bounces)));
+	bullet.model->GetMaterial().SetRim(GetRicochetColor(bullet.state.bounces), kRimStrength, kRimPower); // 縁は、跳弾の段階の色で光る
 }
 
 bool BulletManager::Fire(const Vector3& position, const Vector3& direction, FeedbackQueue& feedback) {
@@ -161,6 +204,12 @@ void BulletManager::Update(float deltaTime, const std::array<AABB, 4>& walls, En
 	const RicochetParams ricochet = GetRicochet();
 	// 走査しながら返却してよい
 	for (Bullet& bullet : *pool_) {
+		// 弾の周りの光（前のフレームの位置に出す。動いた先には、次のフレームで出るので、ずれは見えない）。
+		// 殻のときは出さない（中心ほど明るい光なので、暗くした殻の中を埋めてしまう。縁の光が、その代わり）
+		if (!kBulletShellStyle) {
+			feedback.Push(FeedbackType::kBulletGlow, bullet.state.position, Vector3{ 0.0f, 0.0f, 0.0f }, bullet.state.bounces, BulletRadiusAt(ricochet, bullet.state.bounces));
+		}
+
 		if (bullet.returning) {
 			// 呼び戻した弾: 壁を通り抜けて、自機へまっすぐ戻る。戻り道の敵には、いつも貫通して当たる
 			const float catchRadius = Config::kPlayerRadius + BulletRadiusAt(ricochet, bullet.state.bounces) + Config::kRecallCatchMargin;
@@ -175,7 +224,7 @@ void BulletManager::Update(float deltaTime, const std::array<AABB, 4>& walls, En
 			bullet.trailTimer += deltaTime;
 			if (bullet.trailTimer >= Config::kBulletTrailInterval) {
 				bullet.trailTimer = 0.0f;
-				feedback.Push(FeedbackType::kBulletTrail, bullet.state.position, Normalize(bullet.state.velocity), bullet.state.bounces);
+				feedback.Push(FeedbackType::kBulletTrail, TrailPoint(bullet.state, ricochet), Normalize(bullet.state.velocity), bullet.state.bounces);
 			}
 			continue;
 		}
@@ -230,7 +279,7 @@ void BulletManager::Update(float deltaTime, const std::array<AABB, 4>& walls, En
 		bullet.trailTimer += deltaTime;
 		if (bullet.trailTimer >= Config::kBulletTrailInterval) {
 			bullet.trailTimer = 0.0f;
-			feedback.Push(FeedbackType::kBulletTrail, bullet.state.position, Normalize(bullet.state.velocity), bullet.state.bounces);
+			feedback.Push(FeedbackType::kBulletTrail, TrailPoint(bullet.state, ricochet), Normalize(bullet.state.velocity), bullet.state.bounces);
 		}
 	}
 }

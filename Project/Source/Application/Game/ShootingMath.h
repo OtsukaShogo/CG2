@@ -47,6 +47,16 @@ enum class AimSource {
 [[nodiscard]] int ConsumeShots(float& cooldown, float deltaTime, bool wantsToFire, float interval, int maxShots = 4);
 
 /// <summary>
+/// 2点の間に、点線の点を等間隔に並べる（from から to へ。to の手前で止める）。
+/// phase だけ from からずらして始めるので、phase を時間で増やすと、点が to の方へ流れて見える
+/// </summary>
+/// <param name="spacing">点の間隔（0 以下なら、点を置かない）</param>
+/// <param name="phase">最初の点の、from からのずれ（spacing で割った余りを使う）</param>
+/// <param name="outPoints">点の位置を書き込む先（maxPoints 個まで）</param>
+/// <returns>置いた点の数</returns>
+int LayoutDottedLine(const Engine::Vector3& from, const Engine::Vector3& to, float spacing, float phase, Engine::Vector3* outPoints, int maxPoints);
+
+/// <summary>
 /// 弾の状態（位置・速度・残りの寿命）
 /// </summary>
 struct BulletState {

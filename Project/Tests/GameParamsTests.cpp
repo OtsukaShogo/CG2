@@ -43,10 +43,10 @@ TEST_CASE(GameParams_DefaultsHaveThreePhasesThatGetHarder) {
 }
 
 TEST_CASE(GameParams_DefaultBulletRules) {
-	// 弾は1発だけ（撃ったら呼び戻す）、跳ね返りは4回まで、跳ね返っていなくても敵を貫通する
+	// 弾は3発まで（撃ったら呼び戻す）、跳ね返りは4回まで、跳ね返っていなくても敵を貫通する
 	const GameParams params = MakeDefaultGameParams();
 	const ShotParams& shot = params.shot;
-	CHECK(shot.maxBullets == 1);
+	CHECK(shot.maxBullets == 3);
 	CHECK(shot.maxBounces == 4);
 	CHECK(shot.pierceAfterBounces == 0);
 	CHECK(shot.speedPerBounce > 0.0f); // 跳ね返るほど、速くなる

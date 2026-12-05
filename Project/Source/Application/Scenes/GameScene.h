@@ -12,9 +12,11 @@
 #include "../Game/EnemyManager.h"
 #include "../Game/FeedbackEvent.h"
 #include "../Game/GameParamsEditor.h"
+#include "../Game/HudAnimation.h"
 #include "../Game/MenuCursor.h"
 #include "../Game/PhaseDirector.h"
 #include "../Game/Player.h"
+#include "../Game/Reticle.h"
 #include "../Game/ShootingMath.h"
 
 /// <summary>
@@ -27,6 +29,14 @@ public:
 	void Update() override;
 	void Draw(ID3D12GraphicsCommandList* commandList) override;
 	void Finalize() override;
+
+	/// <summary>
+	/// 画像の中心を基準に、拡大・縮小して出すスプライト（フェーズの開始の文字・カウント）
+	/// </summary>
+	struct AnnounceSprite {
+		std::unique_ptr<Engine::Sprite> sprite;
+		Engine::Vector2 baseSize = { 0.0f, 0.0f }; // 画像そのままの大きさ（倍率 1 のとき）
+	};
 
 private:
 	/// <summary>
@@ -68,6 +78,16 @@ private:
 	/// フェーズのゲージの長さ・色を、フェーズの進み具合に合わせる
 	/// </summary>
 	void UpdatePhaseHud();
+
+	/// <summary>
+	/// フェーズの開始の文字（PHASE と番号）と、戦闘が終わる3秒前からのカウントの、動きを進める
+	/// </summary>
+	void UpdatePhaseAnnounce(float deltaTime);
+
+	/// <summary>
+	/// フェーズの開始の文字と、カウントを描く（出していなければ、何もしない）
+	/// </summary>
+	void DrawPhaseAnnounce();
 
 	/// <summary>
 	/// プレイを終える（結果を記録して、結果の画面へ）。倒れたとき・クリアしたとき
@@ -121,9 +141,10 @@ private:
 	[[nodiscard]] bool IsRecallPressed() const;
 
 	/// <summary>
-	/// 体力のバーの長さ・色と、残りの弾の四角を、今の状態に合わせる
+	/// 残機のハートと、残りの弾の四角を、今の状態に合わせる
 	/// </summary>
-	void UpdateHud();
+	/// <param name="deltaTime">ハートの演出を進める時間（0 なら、進めない）</param>
+	void UpdateHud(float deltaTime);
 
 private:
 	Shooter::Arena arena_;
@@ -133,11 +154,15 @@ private:
 	Shooter::EffectManager effects_;
 	Shooter::FeedbackQueue feedback_;
 	Engine::Light light_;
-	std::unique_ptr<Engine::Model> reticle_; // 照準（地面に出す円盤）
+	Shooter::Reticle reticle_; // 照準（スコープのような印と、自機から照準までの点線）
 
-	// HUD（体力のバー）と、倒れたときの画面の色（フォントがなくても、Releaseでも出せるよう、スプライトで作る）
-	std::unique_ptr<Engine::Sprite> hpBack_;
-	std::unique_ptr<Engine::Sprite> hpFill_;
+	// HUD（残機のハート）と、倒れたときの画面の色（フォントがなくても、Releaseでも出せるよう、スプライトで作る）
+	std::vector<std::unique_ptr<Engine::Sprite>> heartsFull_;  // 残っている残機（塗りつぶしたハート）
+	std::vector<std::unique_ptr<Engine::Sprite>> heartsEmpty_; // 失った残機（枠だけのハート）
+	std::unique_ptr<Engine::Sprite> heartPop_;                 // 失った瞬間に、ふくらんで消えるハート
+	int shownLives_ = -1;        // 前のフレームの残機（減ったことを見つけるため。-1 は、まだ見ていない）
+	int heartPopIndex_ = 0;      // ふくらんで消えるハートの位置
+	float heartPopTimer_ = 0.0f; // ふくらんで消える演出の、残り時間
 	std::unique_ptr<Engine::Sprite> deathOverlay_;
 	std::vector<std::unique_ptr<Engine::Sprite>> ammoPips_; // 残りの弾（撃てる弾は明るく、飛んでいる弾の分は暗く）
 
@@ -149,6 +174,16 @@ private:
 	Engine::Vector4 flashColor_ = { 1.0f, 1.0f, 1.0f, 0.0f };
 	float flashTimer_ = 0.0f;  // 光の残り時間
 	float hudTime_ = 0.0f;     // ゲージの点滅に使う時間
+
+	// フェーズの開始の文字（「PHASE」と番号の画像を並べる）と、戦闘が終わる3秒前からのカウント（3・2・1 の画像）。
+	// どちらも、画像の中心を基準に、拡大・縮小して動かす
+	AnnounceSprite phaseLabel_;               // 「PHASE」
+	std::vector<AnnounceSprite> phaseDigits_; // 番号の 1〜9
+	std::vector<AnnounceSprite> countDigits_; // カウントの 1・2・3
+	float bannerTimer_ = -1.0f;               // 開始の文字を出し始めてからの時間（負の間は、まだ出さない）
+	int bannerPhase_ = 0;                     // 開始の文字に出す、フェーズの番号（0から）
+	Shooter::BannerView bannerView_;
+	Shooter::CountdownView countView_;
 
 	// 調整の画面（Debug/Development のみ）
 	Shooter::GameParamsEditor paramsEditor_;
@@ -168,9 +203,8 @@ private:
 	// 照準
 	Shooter::AimSource aimSource_ = Shooter::AimSource::kMouse;
 	Engine::Vector3 aimDirection_ = { 0.0f, 0.0f, 1.0f }; // 直近の、狙っている向き
-	Engine::Vector3 aimPoint_ = { 0.0f, 0.0f, 0.0f };     // 照準を表示する地面上の位置
+	Engine::Vector3 aimPoint_ = { 0.0f, 0.0f, 0.0f };     // マウスのカーソルが指す、弾の高さの位置（狙う向きを決めるため）
 	bool aiming_ = false;                                 // 狙っているか（ゲームパッドで、スティックを離している間は false）
-	bool reticleVisible_ = false;
 
 	// 連射
 	float fireCooldown_ = 0.0f;

@@ -88,6 +88,24 @@ AimSource ChooseAimSource(AimSource current, bool mouseActive, bool stickActive)
 	return current;
 }
 
+int LayoutDottedLine(const Vector3& from, const Vector3& to, float spacing, float phase, Vector3* outPoints, int maxPoints) {
+	const Vector3 delta = to - from;
+	const float length = Length(delta);
+	if (spacing <= 0.0f || length <= 1e-6f || !outPoints || maxPoints <= 0) {
+		return 0;
+	}
+	const Vector3 direction = delta / length;
+	float offset = std::fmod(phase, spacing);
+	if (offset < 0.0f) {
+		offset += spacing; // 負の phase でも、0〜spacing に収める
+	}
+	int count = 0;
+	for (float distance = offset; distance < length && count < maxPoints; distance += spacing) {
+		outPoints[count++] = from + direction * distance;
+	}
+	return count;
+}
+
 int ConsumeShots(float& cooldown, float deltaTime, bool wantsToFire, float interval, int maxShots) {
 	cooldown -= deltaTime;
 	int shots = 0;

@@ -14,21 +14,56 @@ namespace Shooter {
 
 namespace {
 
-// 敵の体の、基準の大きさ（箱の基準サイズは一辺1）
-constexpr float kBodyWidth = Config::kEnemyRadius * 2.0f * 0.9f;
+// ソーサーの寸法（円柱の基準は、半径0.5・高さ1。箱の基準は、一辺1）
+constexpr float kHoverHeight = 0.9f;                         // 円盤が浮かぶ高さ（弾の高さと近く、弾が円盤に当たって見える）
+constexpr float kDiscDiameter = Config::kEnemyRadius * 2.0f; // 円盤の直径（当たり判定の太さと同じ）
+constexpr float kDiscThickness = 0.14f;
+constexpr float kRimDiameter = kDiscDiameter + 0.1f;         // 縁の輪は、円盤から少しはみ出す
+constexpr float kRimThickness = 0.05f;
+constexpr float kCoreSize = 0.3f;                            // 核（傾けた立方体）の一辺
+constexpr float kCoreTilt = 0.6155f;                         // 立方体を、角が上を向くように傾ける角度（atan(1/√2)）
+constexpr float kCoreSpin = 2.5f;                            // 核が回る速さ（ラジアン/秒）
+constexpr float kBladeRadius = 0.5f;                         // 刃の中心の、円盤の中心からの距離
+constexpr float kBladeSpin = 4.0f;                           // 刃が回る速さ（ラジアン/秒。核と逆向き）
+constexpr float kTwoPi = 6.2831853f;
+
+// ネオンの色
+const Vector4 kBodyColor = { 1.0f, 0.18f, 0.42f, 1.0f };  // 円盤・刃: 赤みの強いマゼンタ
+const Vector4 kRimColor = { 1.0f, 0.5f, 0.68f, 1.0f };    // 縁の輪: 明るいピンク
+const Vector4 kCoreColor = { 1.0f, 0.62f, 0.8f, 1.0f };   // 核: 白っぽいピンク
+const Vector4 kEyeColor = { 1.0f, 0.95f, 0.5f, 1.0f };    // 目: 黄
+const Vector4 kGlowColor = { 0.3f, 0.03f, 0.12f, 1.0f };  // 足元: 暗い赤
+const Vector4 kFlashColor = { 1.0f, 1.0f, 1.0f, 1.0f };   // 弾を受けた瞬間: 白
+const Vector4 kFillColor = { 0.12f, 0.02f, 0.06f, 1.0f };  // 円盤・刃・核の面の内側: 暗い赤（辺と縁の光だけで、形を見せる）
+constexpr float kEdgeWidth = 1.6f;                          // 刃と核の、辺の光の太さ（画面のピクセル）
+constexpr float kDiscRimStrength = 1.8f;                    // 円盤の側面の光の強さ（円柱は、辺の光でなく、リムライトで縁取る）
+constexpr float kDiscRimPower = 2.0f;
+
+// 光を受けない（色のまま明るく見える）モデル
+std::unique_ptr<Model> CreateGlowModel(AssetFactory* assetFactory, const std::shared_ptr<ModelData>& data, const Vector4& color) {
+	std::unique_ptr<Model> model = assetFactory->CreateModelInstance(data);
+	model->SetColor(color);
+	model->GetMaterial().SetEnableLighting(false);
+	return model;
+}
 
 } // namespace
 
 void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
 	params_ = params;
 	auto box = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
+	auto cylinder = assetFactory->CreatePrimitiveModelData(PrimitiveType::kCylinder);
 	pool_ = std::make_unique<ObjectPool<Enemy>>(capacity, [&](size_t) {
+		// ネオンの見た目: どれも光を受けず、色のまま明るく見せる
 		Enemy enemy;
-		enemy.body = assetFactory->CreateModelInstance(box);
-		enemy.body->SetColor(Vector4{ 0.9f, 0.25f, 0.25f, 1.0f });
-		enemy.eye = assetFactory->CreateModelInstance(box);
-		enemy.eye->SetColor(Vector4{ 1.0f, 0.95f, 0.5f, 1.0f });
-		enemy.eye->GetMaterial().SetEnableLighting(false);
+		enemy.body = CreateGlowModel(assetFactory, cylinder, kBodyColor);
+		enemy.rim = CreateGlowModel(assetFactory, cylinder, kRimColor);
+		enemy.core = CreateGlowModel(assetFactory, box, kCoreColor);
+		for (auto& blade : enemy.blades) {
+			blade = CreateGlowModel(assetFactory, box, kBodyColor);
+		}
+		enemy.eye = CreateGlowModel(assetFactory, box, kEyeColor);
+		enemy.glow = CreateGlowModel(assetFactory, cylinder, kGlowColor);
 		return enemy;
 	});
 	scratch_.reserve(capacity);
@@ -55,21 +90,49 @@ bool EnemyManager::SpawnAt(const Vector3& position, int hp) {
 }
 
 void EnemyManager::SyncModels(Enemy& enemy) {
-	// 出現演出: 小さい状態から、滑らかに大きくなる
+	// 出現演出: 小さい状態から、滑らかに大きくなる（すべての部品を、同じ割合で）
 	const float scale = SpawnInScale(enemy.age, Config::kEnemySpawnInTime);
-	const float height = Config::kEnemyHeight * scale;
-
-	enemy.body->GetScale() = Vector3{ kBodyWidth * scale, height, kBodyWidth * scale };
-	enemy.body->GetTranslate() = Vector3{ enemy.position.x, height * 0.5f, enemy.position.z };
-	enemy.body->GetRotate() = Vector3{ 0.0f, enemy.yaw, 0.0f };
-	// 弾を受けた直後は、白く光る（光を受けない設定にして、確実に白く見えるようにする）
+	const Vector3 center = Vector3{ enemy.position.x, kHoverHeight * scale, enemy.position.z };
+	// 弾を受けた直後は、目以外が白く光る
 	const bool flashing = enemy.hitFlash > 0.0f;
-	enemy.body->SetColor(flashing ? Vector4{ 1.0f, 1.0f, 1.0f, 1.0f } : Vector4{ 0.9f, 0.25f, 0.25f, 1.0f });
-	enemy.body->GetMaterial().SetEnableLighting(!flashing);
 
+	// 円盤と、縁の光る輪
+	enemy.body->GetScale() = Vector3{ kDiscDiameter * scale, kDiscThickness * scale, kDiscDiameter * scale };
+	enemy.body->GetTranslate() = center;
+	enemy.body->SetColor(flashing ? kFlashColor : kFillColor);
+	enemy.body->GetMaterial().SetRim(kBodyColor, flashing ? 0.0f : kDiscRimStrength, kDiscRimPower);
+	enemy.rim->GetScale() = Vector3{ kRimDiameter * scale, kRimThickness * scale, kRimDiameter * scale };
+	enemy.rim->GetTranslate() = center;
+	enemy.rim->SetColor(flashing ? kFlashColor : kRimColor);
+
+	// 核: 立方体を傾けて、角が上下を向くようにし、円盤の上で回す
+	const float core = kCoreSize * scale;
+	enemy.core->GetScale() = Vector3{ core, core, core };
+	enemy.core->GetTranslate() = center + Vector3{ 0.0f, (kDiscThickness * 0.5f + kCoreSize * 0.45f) * scale, 0.0f };
+	enemy.core->GetRotate() = Vector3{ kCoreTilt, enemy.age * kCoreSpin, 0.7854f };
+	enemy.core->SetColor(flashing ? kFlashColor : kFillColor);
+	enemy.core->GetMaterial().SetEdge(kCoreColor, flashing ? 0.0f : kEdgeWidth);
+
+	// 刃: 円盤の周りに等間隔で並べ、核と逆向きに回す。刃の長い辺は、外へ向ける
+	for (int i = 0; i < kBladeCount; ++i) {
+		const float angle = -enemy.age * kBladeSpin + kTwoPi * static_cast<float>(i) / static_cast<float>(kBladeCount);
+		const Vector3 outward = Vector3{ std::sin(angle), 0.0f, std::cos(angle) };
+		Model& blade = *enemy.blades[static_cast<size_t>(i)];
+		blade.GetScale() = Vector3{ 0.1f * scale, 0.06f * scale, 0.34f * scale };
+		blade.GetTranslate() = center + outward * (kBladeRadius * scale);
+		blade.GetRotate() = Vector3{ 0.0f, angle, 0.0f };
+		blade.SetColor(flashing ? kFlashColor : kFillColor);
+		blade.GetMaterial().SetEdge(kBodyColor, flashing ? 0.0f : kEdgeWidth);
+	}
+
+	// 足元: 薄い円盤（床の上で、敵の位置と、浮いている高さが分かりやすいように）
+	enemy.glow->GetScale() = Vector3{ Config::kEnemyRadius * 2.6f * scale, 0.02f, Config::kEnemyRadius * 2.6f * scale };
+	enemy.glow->GetTranslate() = Vector3{ enemy.position.x, 0.012f, enemy.position.z };
+
+	// 目: 円盤の前の縁（自機の方を向く）に付ける
 	const Vector3 forward = Vector3{ std::sin(enemy.yaw), 0.0f, std::cos(enemy.yaw) };
-	enemy.eye->GetScale() = Vector3{ 0.5f * scale, 0.2f * scale, 0.15f * scale };
-	enemy.eye->GetTranslate() = enemy.position + forward * (kBodyWidth * 0.5f * scale) + Vector3{ 0.0f, height * 0.75f, 0.0f };
+	enemy.eye->GetScale() = Vector3{ 0.22f * scale, 0.08f * scale, 0.1f * scale };
+	enemy.eye->GetTranslate() = center + forward * (kRimDiameter * 0.5f * scale) + Vector3{ 0.0f, 0.03f * scale, 0.0f };
 	enemy.eye->GetRotate() = Vector3{ 0.0f, enemy.yaw, 0.0f };
 }
 
@@ -137,7 +200,13 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 
 void EnemyManager::Draw(const Matrix4x4& viewProjection) {
 	for (Enemy& enemy : *pool_) {
+		enemy.glow->Draw(viewProjection);
+		enemy.rim->Draw(viewProjection);
 		enemy.body->Draw(viewProjection);
+		enemy.core->Draw(viewProjection);
+		for (auto& blade : enemy.blades) {
+			blade->Draw(viewProjection);
+		}
 		enemy.eye->Draw(viewProjection);
 	}
 }

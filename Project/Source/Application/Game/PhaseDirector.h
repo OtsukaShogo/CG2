@@ -68,6 +68,11 @@ public:
 	[[nodiscard]] float GetPhaseProgress(const PhaseFlowParams& flow) const;
 
 	/// <summary>
+	/// 今のフェーズの戦闘が終わるまでの、残り時間（秒）。戦闘中でなければ 0
+	/// </summary>
+	[[nodiscard]] float GetBattleTimeLeft(const PhaseFlowParams& flow) const;
+
+	/// <summary>
 	/// 今のフェーズの設定（番号が、設定のフェーズの数を超えていれば、最後のフェーズ）。flow.phases は空でないこと
 	/// </summary>
 	[[nodiscard]] const PhaseParams& GetCurrentPhase(const PhaseFlowParams& flow) const;

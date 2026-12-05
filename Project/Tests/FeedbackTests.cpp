@@ -17,13 +17,13 @@ namespace {
 Vector3 V3(float x, float y, float z) { return Vector3{ x, y, z }; }
 
 const FeedbackType kAllTypes[] = {
-	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletHitWall, FeedbackType::kBulletBounced,
+	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletGlow, FeedbackType::kBulletHitWall, FeedbackType::kBulletBounced,
 	FeedbackType::kEnemyHit, FeedbackType::kEnemyKilled, FeedbackType::kPlayerHit, FeedbackType::kPlayerDied,
 	FeedbackType::kPhaseCleared, FeedbackType::kBulletRecalled, FeedbackType::kBulletCaught, FeedbackType::kBulletStopped,
 };
 
 const EffectId kAllEffects[] = {
-	EffectId::kMuzzleFlash, EffectId::kBulletTrail, EffectId::kBulletImpact, EffectId::kBounceSpark, EffectId::kEnemyHit,
+	EffectId::kMuzzleFlash, EffectId::kBulletTrail, EffectId::kBulletGlow, EffectId::kBulletImpact, EffectId::kBounceSpark, EffectId::kEnemyHit,
 	EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath, EffectId::kPhaseClear,
 	EffectId::kRecallSpark, EffectId::kCatchFlash, EffectId::kStopPuff,
 };
@@ -45,6 +45,9 @@ TEST_CASE(FeedbackQueue_PushAndClear) {
 	CHECK(queue.GetEvents()[0].level == 0);                          // 段階を指定しなければ、0
 	CHECK(queue.Push(FeedbackType::kBulletBounced, V3(0, 1, 0), V3(-1, 0, 0), 2));
 	CHECK(queue.GetEvents()[2].level == 2);
+	CHECK(queue.GetEvents()[2].scale == 1.0f);                       // 大きさの倍率を指定しなければ、1
+	CHECK(queue.Push(FeedbackType::kBulletGlow, V3(0, 1, 0), V3(0, 0, 0), 1, 0.25f));
+	CHECK(queue.GetEvents()[3].scale == 0.25f);
 	queue.Clear();
 	CHECK(queue.GetEvents().empty());
 }
@@ -88,6 +91,7 @@ TEST_CASE(FeedbackSpec_EveryEventDoesSomething) {
 	}
 	// 毎フレーム出る軌跡と、壁の着弾は、鳴らさない（うるさくならないように）
 	CHECK(GetFeedbackSpec(FeedbackType::kBulletTrail).se == SeId::kNone);
+	CHECK(GetFeedbackSpec(FeedbackType::kBulletGlow).se == SeId::kNone);
 	CHECK(GetFeedbackSpec(FeedbackType::kBulletHitWall).se == SeId::kNone);
 }
 
@@ -143,6 +147,16 @@ TEST_CASE(FeedbackSpec_BounceHasSoundAndSpark) {
 	const EffectBurst spark = MakeBurst(EffectId::kBounceSpark, V3(-1, 0, 0), 1);
 	CHECK(NearlyEqual(spark.direction, V3(-1, 0, 0)));
 	CHECK(spark.spreadAngle < kPi * 0.5f);
+}
+
+TEST_CASE(FeedbackSpec_BulletGlowStaysCloseToTheBullet) {
+	// 弾の周りの光は、半径1の弾に対する大きさ。弾の直径（2）の 1.7 倍以内に収め、球の輪郭を隠さない
+	for (int level = 0; level <= 4; ++level) {
+		const EffectBurst glow = MakeBurst(EffectId::kBulletGlow, V3(0, 0, 0), level);
+		CHECK(glow.sizeMax <= 2.0f * 1.7f);
+		CHECK(glow.sizeMin >= 2.0f);          // 弾より小さいと、光が見えない
+		CHECK(glow.startColor.w <= 0.3f);     // 薄く重ねる
+	}
 }
 
 TEST_CASE(FeedbackSpec_RicochetLevelMakesEffectsBigger) {

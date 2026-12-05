@@ -75,6 +75,13 @@ float PhaseDirector::GetPhaseProgress(const PhaseFlowParams& flow) const {
 	return duration > 0.0f ? (std::clamp)(elapsed_ / duration, 0.0f, 1.0f) : 1.0f;
 }
 
+float PhaseDirector::GetBattleTimeLeft(const PhaseFlowParams& flow) const {
+	if (stage_ != PhaseStage::kBattle || flow.phases.empty()) {
+		return 0.0f;
+	}
+	return (std::max)(0.0f, GetCurrentPhase(flow).duration - elapsed_);
+}
+
 const PhaseParams& PhaseDirector::GetCurrentPhase(const PhaseFlowParams& flow) const {
 	const int last = static_cast<int>(flow.phases.size()) - 1;
 	return flow.phases[static_cast<size_t>((std::clamp)(phaseIndex_, 0, (std::max)(last, 0)))];

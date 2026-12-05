@@ -74,6 +74,21 @@ TEST_CASE(PhaseDirector_BattleThenBreakThenNextPhase) {
 	CHECK(director.GetCurrentPhase(flow).duration == 20.0f);
 }
 
+TEST_CASE(PhaseDirector_BattleTimeLeftCountsDownOnlyInBattle) {
+	const PhaseFlowParams flow = Flow();
+	PhaseDirector director;
+	director.Start();
+	CHECK_NEAR(director.GetBattleTimeLeft(flow), 10.0, 1e-5);
+	director.Update(7.5f, flow);
+	CHECK_NEAR(director.GetBattleTimeLeft(flow), 2.5, 1e-5);
+	director.Update(3.0f, flow); // フェーズ1を越えて、合間へ
+	CHECK(director.GetStage() == PhaseStage::kBreak);
+	CHECK(director.GetBattleTimeLeft(flow) == 0.0f);
+	director.Update(2.0f, flow); // フェーズ2の戦闘（20秒）が、0.5秒進んだところ
+	CHECK(director.IsBattle());
+	CHECK_NEAR(director.GetBattleTimeLeft(flow), 19.5, 1e-4);
+}
+
 TEST_CASE(PhaseDirector_ClearsAfterLastPhase) {
 	const PhaseFlowParams flow = Flow();
 	PhaseDirector director;
