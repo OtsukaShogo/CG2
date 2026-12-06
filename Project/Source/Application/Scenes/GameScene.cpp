@@ -112,6 +112,18 @@ void GameScene::Initialize() {
 	flashOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
 	UpdateHud(0.0f);
 
+	// HUD: 操作のキー・ボタン（画像）。ハートの下に、移動・射撃・回収の順に、1行ずつ並べる
+	{
+		const char* controlPaths[] = { "Resource/UI/control_move.png", "Resource/UI/control_fire.png", "Resource/UI/control_recall.png" };
+		float top = Shooter::Config::kHudMargin + Shooter::Config::kHeartSize + Shooter::Config::kControlsTopGap;
+		for (const char* path : controlPaths) {
+			controlRows_.push_back(CreateLabel(assetFactory, path));
+			controlRows_.back()->SetPosition(Vector2{ Shooter::Config::kHudMargin, top });
+			controlRows_.back()->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 0.85f });
+			top += controlRows_.back()->GetSize().y + Shooter::Config::kControlsRowGap;
+		}
+	}
+
 	// ポーズのメニュー: 暗くする板・背景・文字（文字は、画像）。項目の位置は、上から順に並べる
 	{
 		const float w = static_cast<float>(WinApp::kClientWidth);
@@ -551,30 +563,6 @@ void GameScene::UpdateHud(float deltaTime) {
 		heartsFull_[static_cast<size_t>(i)]->SetSize(Vector2{ size, size });
 		heartsFull_[static_cast<size_t>(i)]->SetPosition(Vector2{ base.x - offset, base.y - offset });
 	}
-
-	// 残りの弾: 同時に飛べる数だけ四角を並べ（調整の画面で数を変えたら、並べ直す）、撃てる数だけ明るくする
-	const int pipCount = (std::min)(Params().shot.maxBullets, Shooter::Config::kAmmoPipMaxShown);
-	if (static_cast<int>(ammoPips_.size()) != pipCount) {
-		ammoPips_.clear();
-		const float top = Shooter::Config::kHudMargin + Shooter::Config::kHeartSize + Shooter::Config::kAmmoPipTopGap;
-		for (int i = 0; i < pipCount; ++i) {
-			const float x = Shooter::Config::kHudMargin + static_cast<float>(i) * (Shooter::Config::kAmmoPipSize + Shooter::Config::kAmmoPipGap);
-			ammoPips_.push_back(Shooter::CreateColorBox(assetFactory, x, top, Shooter::Config::kAmmoPipSize, Shooter::Config::kAmmoPipSize, Vector4{ 1.0f, 1.0f, 1.0f, 1.0f }));
-		}
-	}
-	// 弾が止まって回収待ちの間は、撃てない四角が、橙に点滅する（呼び戻しを促す）
-	const int available = bullets_.GetAvailableShots();
-	const bool resting = bullets_.HasRestingBullets();
-	const float blink = 0.5f + 0.5f * std::sin(hudTime_ * 8.0f);
-	for (int i = 0; i < pipCount; ++i) {
-		Vector4 color = { 0.0f, 0.0f, 0.0f, 0.5f };
-		if (i < available) {
-			color = { 1.0f, 0.9f, 0.3f, 1.0f };
-		} else if (resting) {
-			color = { 1.0f, 0.5f, 0.15f, 0.35f + 0.65f * blink };
-		}
-		ammoPips_[static_cast<size_t>(i)]->SetColor(color);
-	}
 }
 
 bool GameScene::IsFirePressed() const {
@@ -862,8 +850,8 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	if (heartPopTimer_ > 0.0f) {
 		heartPop_->Draw();
 	}
-	for (auto& pip : ammoPips_) {
-		pip->Draw();
+	for (auto& row : controlRows_) {
+		row->Draw();
 	}
 	if (IsTutorial()) {
 		tutorialOverlay_.Draw(); // フェーズのゲージの代わりに、チュートリアルの説明

@@ -48,10 +48,8 @@ inline constexpr float kHeartSize = 36.0f;       //!< ハート1つの大きさ
 inline constexpr float kHeartGap = 6.0f;         //!< ハートの間隔
 inline constexpr int kHeartMaxShown = 12;        //!< 並べるハートの最大数（残機を大きくしても、画面からはみ出さないように）
 inline constexpr float kHeartPopTime = 0.45f;    //!< 残機を失ったとき、ハートがふくらんで消える時間（秒）
-inline constexpr float kAmmoPipSize = 14.0f;     //!< 残りの弾の四角（ハートの下に、同時に飛べる数だけ並べる）
-inline constexpr float kAmmoPipGap = 6.0f;
-inline constexpr float kAmmoPipTopGap = 10.0f;   //!< ハートから、四角までの間隔
-inline constexpr int kAmmoPipMaxShown = 20;      //!< 並べる四角の最大数（同時に飛べる数を大きくしても、画面からはみ出さないように）
+inline constexpr float kControlsTopGap = 12.0f;  //!< ハートから、操作のキー・ボタンの1行目までの間隔
+inline constexpr float kControlsRowGap = 6.0f;   //!< 操作のキー・ボタンの、行の間隔
 
 // ---- 調整値のファイル ----
 inline constexpr const char* kGameParamsPath = "Resource/Data/GameParams.json"; //!< 起動時に読み、調整の画面から保存する（作業フォルダからの相対パス）

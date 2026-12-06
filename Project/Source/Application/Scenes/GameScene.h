@@ -177,7 +177,7 @@ private:
 	[[nodiscard]] bool IsRecallPressed() const;
 
 	/// <summary>
-	/// 残機のハートと、残りの弾の四角を、今の状態に合わせる
+	/// 残機のハートを、今の状態に合わせる
 	/// </summary>
 	/// <param name="deltaTime">ハートの演出を進める時間（0 なら、進めない）</param>
 	void UpdateHud(float deltaTime);
@@ -200,7 +200,7 @@ private:
 	int heartPopIndex_ = 0;      // ふくらんで消えるハートの位置
 	float heartPopTimer_ = 0.0f; // ふくらんで消える演出の、残り時間
 	std::unique_ptr<Engine::Sprite> deathOverlay_;
-	std::vector<std::unique_ptr<Engine::Sprite>> ammoPips_; // 残りの弾（撃てる弾は明るく、飛んでいる弾の分は暗く）
+	std::vector<std::unique_ptr<Engine::Sprite>> controlRows_; // 操作のキー・ボタン（ハートの下に、移動・射撃・回収の順に並べる）
 
 	// フェーズ: 進行と、画面の上のゲージ（フェーズごとに、枠と中身）と、区切りで画面を光らせる板
 	Shooter::PhaseDirector phases_;
