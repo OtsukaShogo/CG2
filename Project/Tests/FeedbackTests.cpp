@@ -20,12 +20,14 @@ const FeedbackType kAllTypes[] = {
 	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletGlow, FeedbackType::kBulletHitWall, FeedbackType::kBulletBounced,
 	FeedbackType::kEnemyHit, FeedbackType::kEnemyKilled, FeedbackType::kPlayerHit, FeedbackType::kPlayerDied,
 	FeedbackType::kPhaseCleared, FeedbackType::kBulletRecalled, FeedbackType::kBulletCaught, FeedbackType::kBulletStopped,
+	FeedbackType::kEnemyFired, FeedbackType::kEnemyShotBounced, FeedbackType::kEnemyShotVanished,
 };
 
 const EffectId kAllEffects[] = {
 	EffectId::kMuzzleFlash, EffectId::kBulletTrail, EffectId::kBulletGlow, EffectId::kBulletImpact, EffectId::kBounceSpark, EffectId::kEnemyHit,
 	EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath, EffectId::kPhaseClear,
 	EffectId::kRecallSpark, EffectId::kCatchFlash, EffectId::kStopPuff,
+	EffectId::kEnemyMuzzle, EffectId::kEnemyShotSpark, EffectId::kEnemyShotPuff,
 };
 
 } // namespace

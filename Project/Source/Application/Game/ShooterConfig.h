@@ -34,6 +34,7 @@ inline constexpr float kRecallCatchMargin = 0.3f;   //!< 呼び戻した弾を�
 inline constexpr float kEnemyRadius = 0.45f;          //!< 敵の体の半径（敵どうし・自機・壁との押し合いに使う）
 inline constexpr float kEnemyHeight = 1.5f;           //!< 敵の体の高さ
 inline constexpr int kEnemyPoolCapacity = 128;        //!< 同時に存在できる敵の最大数（プールの容量）
+inline constexpr int kEnemyShotPoolCapacity = 128;    //!< 同時に飛べる、砲台の弾の最大数
 inline constexpr float kEnemySpawnMargin = 1.5f;      //!< 出現位置の、壁からの内側への余裕
 inline constexpr float kEnemySpawnInTime = 0.4f;      //!< 出現演出の時間（この間は、動かず、押し合いもしない）
 

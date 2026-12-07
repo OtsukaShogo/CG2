@@ -10,6 +10,7 @@
 #include "../Game/BulletManager.h"
 #include "../Game/EffectManager.h"
 #include "../Game/EnemyManager.h"
+#include "../Game/EnemyShotManager.h"
 #include "../Game/FeedbackEvent.h"
 #include "../Game/GameParamsEditor.h"
 #include "../Game/HudAnimation.h"
@@ -187,6 +188,7 @@ private:
 	Shooter::Player player_;
 	Shooter::BulletManager bullets_;
 	Shooter::EnemyManager enemies_;
+	Shooter::EnemyShotManager enemyShots_; // 砲台が撃った弾
 	Shooter::EffectManager effects_;
 	Shooter::FeedbackQueue feedback_;
 	Engine::Light light_;

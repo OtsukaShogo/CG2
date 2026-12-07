@@ -101,6 +101,7 @@ void GameScene::Initialize() {
 	bullets_.Initialize(assetFactory, Shooter::Config::kBulletPoolCapacity, params);
 	effects_.Initialize(framework);
 	enemies_.Initialize(assetFactory, Shooter::Config::kEnemyPoolCapacity, params);
+	enemyShots_.Initialize(assetFactory, Shooter::Config::kEnemyShotPoolCapacity, params);
 
 	// 照準: 地面に置く、薄い円盤（光を受けず、常に見えるようにする）
 	reticle_.Initialize(assetFactory);
@@ -236,8 +237,9 @@ void GameScene::UpdatePhases(float deltaTime) {
 
 void GameScene::HandlePhaseResult(const Shooter::PhaseUpdateResult& result) {
 	if (result.phaseEnded) {
-		// フェーズを生き残った: 残っている敵を、まとめて爆発させて、一息つける。最後のフェーズなら、クリア
+		// フェーズを生き残った: 残っている敵と、砲台の弾を、まとめて消して、一息つける。最後のフェーズなら、クリア
 		enemies_.DestroyAll(feedback_);
+		enemyShots_.DestroyAll(feedback_);
 		const Vector3 chest = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kPlayerChestHeight, 0.0f };
 		feedback_.Push(Shooter::FeedbackType::kPhaseCleared, chest, Vector3{ 0.0f, 0.0f, 0.0f }, phases_.GetClearedCount());
 		StartFlash(result.cleared ? Vector4{ 1.0f, 0.85f, 0.3f, 0.75f } : Vector4{ 1.0f, 0.9f, 0.5f, 0.45f });
@@ -376,7 +378,7 @@ void GameScene::SpawnTutorialTargets() {
 		Vector3{ 0.0f, 0.0f, -arena.halfDepth * 0.55f },
 	};
 	for (const Vector3& position : positions) {
-		enemies_.SpawnAt(position, Params().enemy.hp, true);
+		enemies_.SpawnAt(Shooter::EnemyKind::kChaser, position, Params().enemy.hp, true);
 	}
 }
 
@@ -643,6 +645,23 @@ void GameScene::Update() {
 	}
 	if (ImGui::Button("Clear Enemies")) {
 		enemies_.DestroyAll(feedback_);
+		enemyShots_.DestroyAll(feedback_);
+	}
+	ImGui::Text("Enemy shots: %d", static_cast<int>(enemyShots_.GetActiveCount()));
+	{
+		// 敵の種類ごとに、自機の前に1体出す（見た目・強さの確認用）
+		const Vector3 front = player_.GetPosition() + Vector3{ std::sin(player_.GetYaw()), 0.0f, std::cos(player_.GetYaw()) } * 4.0f;
+		if (ImGui::Button("Spawn Chaser")) {
+			enemies_.SpawnAt(Shooter::EnemyKind::kChaser, front, params.enemy.hp);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Spawn Turret")) {
+			enemies_.SpawnAt(Shooter::EnemyKind::kTurret, front, params.enemy.turretHp);
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Spawn Brute")) {
+			enemies_.SpawnAt(Shooter::EnemyKind::kBrute, front, params.enemy.bruteHp);
+		}
 	}
 	ImGui::Checkbox("Show Colliders", &showColliders_);
 	if (ImGui::Button("Open Demo Scene")) {
@@ -672,7 +691,8 @@ void GameScene::Update() {
 
 	// 演出と効果音: このフレームに起きた出来事を、まとめて処理する。そのあと、パーティクルを進める（カメラが動いたあとに）
 	for (const Shooter::FeedbackEvent& event : feedback_.GetEvents()) {
-		if (event.type == Shooter::FeedbackType::kBulletBounced || event.type == Shooter::FeedbackType::kBulletHitWall) {
+		if (event.type == Shooter::FeedbackType::kBulletBounced || event.type == Shooter::FeedbackType::kBulletHitWall ||
+			event.type == Shooter::FeedbackType::kEnemyShotBounced) {
 			arena_.FlashNear(event.position); // 弾が当たった壁の線が、白く光る
 		}
 		const Shooter::SeId se = Shooter::GetFeedbackSpec(event.type).se;
@@ -692,6 +712,7 @@ void GameScene::Update() {
 		player_.DrawDebug(*debugDraw);
 		bullets_.DrawDebug(*debugDraw);
 		enemies_.DrawDebug(*debugDraw);
+		enemyShots_.DrawDebug(*debugDraw);
 		if (reticle_.IsVisible() && aimSource_ == Shooter::AimSource::kMouse) {
 			// 自機から、マウスのカーソルが指す位置までの線（照準は、この線の上の、一定の距離に出る）
 			const Vector3 from = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
@@ -747,6 +768,18 @@ void GameScene::UpdateGameplay(float deltaTime) {
 	// 戦闘: 敵が動いてから、弾の命中を調べる（最新の敵の位置に対して）。そのあと、敵が自機に触れていたらダメージ
 	enemies_.Update(deltaTime, player_.GetPosition(), Shooter::Config::kPlayerRadius, arena_, phases_.GetCurrentPhase(params.flow), !IsTutorial() && phases_.IsBattle());
 	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_, recallTarget);
+
+	// 砲台の弾: このフレームに撃った弾を出し、飛ばす。自機に当たったら、ダメージ（倒れている・無敵の間・クリアのあとは、すり抜ける）
+	for (const Shooter::EnemyShotRequest& request : enemies_.GetShotRequests()) {
+		enemyShots_.Fire(request, feedback_);
+	}
+	const bool playerHittable = !player_.IsDead() && !player_.IsInvulnerable() && !phases_.IsCleared();
+	if (enemyShots_.Update(deltaTime, arena_.GetWalls(), player_.GetCapsule(), playerHittable, feedback_)) {
+		if (player_.TakeDamage(params.enemy.turretShotDamage)) {
+			const Vector3 chest = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kPlayerChestHeight, 0.0f };
+			feedback_.Push(player_.IsDead() ? Shooter::FeedbackType::kPlayerDied : Shooter::FeedbackType::kPlayerHit, chest);
+		}
+	}
 
 	// チュートリアル: このフレームの行動（移動・射撃・回収・撃破）で、進める
 	if (IsTutorial()) {
@@ -833,6 +866,7 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	player_.Draw(viewProjection);
 	bullets_.Draw(viewProjection);
 	enemies_.Draw(viewProjection);
+	enemyShots_.Draw(viewProjection);
 	effects_.Draw(framework, commandList, constantBuffers, light_.GetDirectionalLightAddress(constantBuffers)); // 火花・爆発（加算ブレンド）
 
 	// HUD: 半透明に重ねるので、通常のブレンドで描く
@@ -893,4 +927,5 @@ void GameScene::Finalize() {
 	bullets_.Clear();
 	effects_.Clear();
 	enemies_.Clear();
+	enemyShots_.Clear();
 }

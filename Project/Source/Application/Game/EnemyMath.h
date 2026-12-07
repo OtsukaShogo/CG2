@@ -52,4 +52,43 @@ namespace Shooter {
 /// <param name="duration">出現演出にかかる時間（0以下なら、すぐ1）</param>
 [[nodiscard]] float SpawnInScale(float age, float duration);
 
+/// <summary>
+/// 敵の種類
+/// </summary>
+enum class EnemyKind {
+	kChaser, //!< 通常: 自機を追いかける
+	kTurret, //!< 砲台: その場から動かず、自機を狙って弾を撃つ
+	kBrute,  //!< 大型: 大きく・硬く・遅く、自機を追いかける
+};
+
+/// <summary>
+/// 出てくる敵の種類を決める。roll（0〜1の乱数）が turretChance 未満なら砲台（turretAllowed が false なら通常）、
+/// その上の bruteChance の幅なら大型、それ以外は通常
+/// </summary>
+/// <param name="turretAllowed">砲台を出してよいか（砲台の上限に達していれば false）</param>
+[[nodiscard]] EnemyKind ChooseEnemyKind(float roll, float turretChance, float bruteChance, bool turretAllowed);
+
+/// <summary>
+/// アリーナの内側（壁から margin 以上離れた範囲）から、avoid から minDistance 以上離れた点を、ランダムに選ぶ（y は 0）。
+/// 何度か試して見つからなければ、範囲の4つの角のうち、avoid から最も遠いもの
+/// </summary>
+[[nodiscard]] Engine::Vector3 ChooseInteriorPoint(std::mt19937& random, float halfWidth, float halfDepth, float margin,
+	const Engine::Vector3& avoid, float minDistance);
+
+/// <summary>
+/// 砲台の、撃つまでの溜めを1フレーム進めた結果
+/// </summary>
+struct TurretChargeResult {
+	bool fire = false;   //!< このフレームで撃つ
+	float charge = 0.0f; //!< 撃つ前の光り具合（0〜1。撃つ windup 秒前から上がり、撃つ瞬間に 1）
+};
+
+/// <summary>
+/// 砲台の溜めを進める。timer が interval に達したら撃ち、timer を interval だけ戻す（1フレームに撃つのは、1発まで）
+/// </summary>
+/// <param name="timer">前に撃ってからの時間（出現時は 0）</param>
+/// <param name="interval">撃つ間隔</param>
+/// <param name="windup">撃つ前に光る時間</param>
+TurretChargeResult AdvanceTurretCharge(float& timer, float deltaTime, float interval, float windup);
+
 } // namespace Shooter

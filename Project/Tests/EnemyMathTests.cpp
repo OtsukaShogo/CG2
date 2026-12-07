@@ -183,3 +183,59 @@ TEST_CASE(EnemyMath_SpawnInScale) {
 	}
 	CHECK(monotonic);
 }
+
+TEST_CASE(EnemyMath_ChooseEnemyKindByRoll) {
+	// 砲台 20%・大型 15%: 0〜0.2 は砲台、0.2〜0.35 は大型、それ以外は通常
+	CHECK(ChooseEnemyKind(0.1f, 0.2f, 0.15f, true) == EnemyKind::kTurret);
+	CHECK(ChooseEnemyKind(0.25f, 0.2f, 0.15f, true) == EnemyKind::kBrute);
+	CHECK(ChooseEnemyKind(0.5f, 0.2f, 0.15f, true) == EnemyKind::kChaser);
+	// 砲台の上限に達していれば、砲台の分は通常の敵になる
+	CHECK(ChooseEnemyKind(0.1f, 0.2f, 0.15f, false) == EnemyKind::kChaser);
+	// 割合が 0 なら、出ない
+	CHECK(ChooseEnemyKind(0.0f, 0.0f, 0.0f, true) == EnemyKind::kChaser);
+	CHECK(ChooseEnemyKind(0.99f, 0.0f, 1.0f, true) == EnemyKind::kBrute);
+}
+
+TEST_CASE(EnemyMath_InteriorPointStaysInsideAndAwayFromAvoid) {
+	std::mt19937 random(7);
+	for (int i = 0; i < 200; ++i) {
+		const Vector3 p = ChooseInteriorPoint(random, 10.0f, 8.0f, 2.0f, V3(0, 0, 0), 5.0f);
+		CHECK(std::abs(p.x) <= 8.0f + 1e-4f);
+		CHECK(std::abs(p.z) <= 6.0f + 1e-4f);
+		CHECK(p.y == 0.0f);
+		CHECK(Dist(p, V3(0, 0, 0)) >= 5.0f - 1e-4f);
+	}
+}
+
+TEST_CASE(EnemyMath_InteriorPointFallsBackToFarthestCorner) {
+	std::mt19937 random(1);
+	// 範囲が狭く、離れた点が見つからない: 避ける点から最も遠い角
+	const Vector3 p = ChooseInteriorPoint(random, 3.0f, 3.0f, 1.0f, V3(1.5f, 0, 1.5f), 100.0f);
+	CHECK_NEAR(p.x, -2.0, 1e-5);
+	CHECK_NEAR(p.z, -2.0, 1e-5);
+}
+
+TEST_CASE(EnemyMath_TurretChargesThenFires) {
+	float timer = 0.0f;
+	// 間隔 2 秒、溜め 0.5 秒: 1.5 秒までは光らない
+	TurretChargeResult r = AdvanceTurretCharge(timer, 1.0f, 2.0f, 0.5f);
+	CHECK(!r.fire);
+	CHECK(r.charge == 0.0f);
+	r = AdvanceTurretCharge(timer, 0.75f, 2.0f, 0.5f); // 1.75 秒: 溜めの半分
+	CHECK(!r.fire);
+	CHECK_NEAR(r.charge, 0.5, 1e-5);
+	r = AdvanceTurretCharge(timer, 0.3f, 2.0f, 0.5f); // 2.05 秒: 撃つ
+	CHECK(r.fire);
+	CHECK_NEAR(timer, 0.05, 1e-5); // 越えた分は、次に持ち越す
+	r = AdvanceTurretCharge(timer, 0.1f, 2.0f, 0.5f);
+	CHECK(!r.fire);
+	CHECK(r.charge == 0.0f);
+}
+
+TEST_CASE(EnemyMath_TurretFiresAtMostOncePerFrame) {
+	float timer = 0.0f;
+	const TurretChargeResult r = AdvanceTurretCharge(timer, 10.0f, 2.0f, 0.5f);
+	CHECK(r.fire);
+	CHECK(timer <= 2.0f);
+	CHECK(AdvanceTurretCharge(timer, 0.0f, 2.0f, 0.5f).fire); // 持ち越しが間隔に達していれば、次のフレームで撃つ
+}

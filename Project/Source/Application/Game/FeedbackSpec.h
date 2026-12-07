@@ -23,6 +23,9 @@ enum class EffectId {
 	kPlayerHit,    //!< 自機の被弾
 	kPlayerDeath,  //!< 自機が倒れた爆発
 	kPhaseClear,   //!< フェーズを生き残った（自機の周りに、金色の光が大きく広がる）
+	kEnemyMuzzle,  //!< 砲台が撃った閃光（橙）
+	kEnemyShotSpark, //!< 砲台の弾が、壁で跳ね返った火花（赤みの橙）
+	kEnemyShotPuff,  //!< 砲台の弾が消えた（その場で、橙の光が小さく広がる）
 };
 
 /// <summary>

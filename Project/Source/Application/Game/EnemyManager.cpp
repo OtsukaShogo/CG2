@@ -27,17 +27,50 @@ constexpr float kBladeRadius = 0.5f;                         // 刃の中心の�
 constexpr float kBladeSpin = 4.0f;                           // 刃が回る速さ（ラジアン/秒。核と逆向き）
 constexpr float kTwoPi = 6.2831853f;
 
-// ネオンの色
-const Vector4 kBodyColor = { 1.0f, 0.18f, 0.42f, 1.0f };  // 円盤・刃: 赤みの強いマゼンタ
-const Vector4 kRimColor = { 1.0f, 0.5f, 0.68f, 1.0f };    // 縁の輪: 明るいピンク
-const Vector4 kCoreColor = { 1.0f, 0.62f, 0.8f, 1.0f };   // 核: 白っぽいピンク
+// ネオンの色（種類ごと）。面の内側は暗くし、辺と縁の光だけで、形を見せる
+struct EnemyLook {
+	Vector4 body; // 円盤の縁の光・刃の辺
+	Vector4 rim;  // 縁の輪
+	Vector4 core; // 核の辺
+	Vector4 glow; // 足元
+	Vector4 fill; // 面の内側
+};
+// 通常: 赤みの強いマゼンタ
+const EnemyLook kChaserLook = {
+	{ 1.0f, 0.18f, 0.42f, 1.0f }, { 1.0f, 0.5f, 0.68f, 1.0f }, { 1.0f, 0.62f, 0.8f, 1.0f },
+	{ 0.3f, 0.03f, 0.12f, 1.0f }, { 0.12f, 0.02f, 0.06f, 1.0f } };
+// 砲台: 橙（撃ってくる敵だと、色で分かるように）
+const EnemyLook kTurretLook = {
+	{ 1.0f, 0.5f, 0.08f, 1.0f }, { 1.0f, 0.75f, 0.35f, 1.0f }, { 1.0f, 0.85f, 0.5f, 1.0f },
+	{ 0.3f, 0.12f, 0.02f, 1.0f }, { 0.12f, 0.05f, 0.01f, 1.0f } };
+// 大型: 紫
+const EnemyLook kBruteLook = {
+	{ 0.62f, 0.28f, 1.0f, 1.0f }, { 0.8f, 0.6f, 1.0f, 1.0f }, { 0.88f, 0.78f, 1.0f, 1.0f },
+	{ 0.14f, 0.05f, 0.3f, 1.0f }, { 0.05f, 0.02f, 0.12f, 1.0f } };
+
+const EnemyLook& LookOf(EnemyKind kind) {
+	switch (kind) {
+	case EnemyKind::kTurret: return kTurretLook;
+	case EnemyKind::kBrute:  return kBruteLook;
+	default:                 return kChaserLook;
+	}
+}
+
 const Vector4 kEyeColor = { 1.0f, 0.95f, 0.5f, 1.0f };    // 目: 黄
-const Vector4 kGlowColor = { 0.3f, 0.03f, 0.12f, 1.0f };  // 足元: 暗い赤
 const Vector4 kFlashColor = { 1.0f, 1.0f, 1.0f, 1.0f };   // 弾を受けた瞬間: 白
-const Vector4 kFillColor = { 0.12f, 0.02f, 0.06f, 1.0f };  // 円盤・刃・核の面の内側: 暗い赤（辺と縁の光だけで、形を見せる）
 constexpr float kEdgeWidth = 1.6f;                          // 刃と核の、辺の光の太さ（画面のピクセル）
 constexpr float kDiscRimStrength = 1.8f;                    // 円盤の側面の光の強さ（円柱は、辺の光でなく、リムライトで縁取る）
 constexpr float kDiscRimPower = 2.0f;
+
+// 砲台
+constexpr float kBarrelLength = 0.55f;   // 砲身の長さ（大きさの倍率1のとき）
+constexpr float kBarrelThickness = 0.14f;
+constexpr float kMuzzleDistance = 0.75f; // 砲台の中心から、弾が出る位置までの距離
+constexpr float kLegTilt = 0.5f;         // 砲台の脚（刃）の、下向きの傾き（ラジアン）
+
+Vector4 MixColor(const Vector4& a, const Vector4& b, float t) {
+	return Vector4{ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t };
+}
 
 // 光を受けない（色のまま明るく見える）モデル
 std::unique_ptr<Model> CreateGlowModel(AssetFactory* assetFactory, const std::shared_ptr<ModelData>& data, const Vector4& color) {
@@ -56,20 +89,29 @@ void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity, const
 	pool_ = std::make_unique<ObjectPool<Enemy>>(capacity, [&](size_t) {
 		// ネオンの見た目: どれも光を受けず、色のまま明るく見せる
 		Enemy enemy;
-		enemy.body = CreateGlowModel(assetFactory, cylinder, kBodyColor);
-		enemy.rim = CreateGlowModel(assetFactory, cylinder, kRimColor);
-		enemy.core = CreateGlowModel(assetFactory, box, kCoreColor);
+		enemy.body = CreateGlowModel(assetFactory, cylinder, kChaserLook.fill);
+		enemy.rim = CreateGlowModel(assetFactory, cylinder, kChaserLook.rim);
+		enemy.core = CreateGlowModel(assetFactory, box, kChaserLook.fill);
 		for (auto& blade : enemy.blades) {
-			blade = CreateGlowModel(assetFactory, box, kBodyColor);
+			blade = CreateGlowModel(assetFactory, box, kChaserLook.fill);
 		}
 		enemy.eye = CreateGlowModel(assetFactory, box, kEyeColor);
-		enemy.glow = CreateGlowModel(assetFactory, cylinder, kGlowColor);
+		enemy.glow = CreateGlowModel(assetFactory, cylinder, kChaserLook.glow);
+		enemy.barrel = CreateGlowModel(assetFactory, box, kTurretLook.fill);
 		return enemy;
 	});
 	scratch_.reserve(capacity);
 }
 
-bool EnemyManager::SpawnAt(const Vector3& position, int hp, bool stationary) {
+float EnemyManager::RadiusOf(const Enemy& enemy) {
+	return Config::kEnemyRadius * enemy.size;
+}
+
+Capsule EnemyManager::CapsuleOf(const Enemy& enemy) {
+	return MakeUprightCapsule(enemy.position, Config::kEnemyHeight * enemy.size, RadiusOf(enemy));
+}
+
+bool EnemyManager::SpawnAt(EnemyKind kind, const Vector3& position, int hp, bool stationary) {
 	Enemy* enemy = pool_->Acquire();
 	if (!enemy) {
 		return false;
@@ -81,7 +123,11 @@ bool EnemyManager::SpawnAt(const Vector3& position, int hp, bool stationary) {
 	enemy->age = 0.0f;
 	enemy->health = MakeHealth((std::max)(hp, 1));
 	enemy->hitFlash = 0.0f;
-	enemy->stationary = stationary;
+	enemy->kind = kind;
+	enemy->stationary = stationary || kind == EnemyKind::kTurret; // 砲台は、常にその場にとどまる
+	enemy->size = kind == EnemyKind::kBrute ? params_->enemy.bruteSize : 1.0f;
+	enemy->fireTimer = 0.0f;
+	enemy->charge = 0.0f;
 	enemy->id = nextId_++;
 	if (nextId_ == 0) {
 		nextId_ = 1; // 一周しても、0 は使わない
@@ -91,63 +137,109 @@ bool EnemyManager::SpawnAt(const Vector3& position, int hp, bool stationary) {
 }
 
 void EnemyManager::SyncModels(Enemy& enemy) {
-	// 出現演出: 小さい状態から、滑らかに大きくなる（すべての部品を、同じ割合で）
-	const float scale = SpawnInScale(enemy.age, Config::kEnemySpawnInTime);
-	const Vector3 center = Vector3{ enemy.position.x, kHoverHeight * scale, enemy.position.z };
+	// 出現演出: 小さい状態から、滑らかに大きくなる（すべての部品を、同じ割合で）。大型は、すべての部品を大きくする
+	const float spawnScale = SpawnInScale(enemy.age, Config::kEnemySpawnInTime);
+	const float scale = spawnScale * enemy.size;
+	const Vector3 center = Vector3{ enemy.position.x, kHoverHeight * spawnScale, enemy.position.z };
+	const EnemyLook& look = LookOf(enemy.kind);
+	const bool turret = enemy.kind == EnemyKind::kTurret;
 	// 弾を受けた直後は、目以外が白く光る
 	const bool flashing = enemy.hitFlash > 0.0f;
+	// 砲台が撃つ前: 核と砲身の光が、白くなっていく（撃つ合図）
+	const float charge = turret ? enemy.charge : 0.0f;
+	const Vector4 coreEdge = MixColor(look.core, kFlashColor, charge);
 
 	// 円盤と、縁の光る輪
 	enemy.body->GetScale() = Vector3{ kDiscDiameter * scale, kDiscThickness * scale, kDiscDiameter * scale };
 	enemy.body->GetTranslate() = center;
-	enemy.body->SetColor(flashing ? kFlashColor : kFillColor);
-	enemy.body->GetMaterial().SetRim(kBodyColor, flashing ? 0.0f : kDiscRimStrength, kDiscRimPower);
+	enemy.body->SetColor(flashing ? kFlashColor : look.fill);
+	enemy.body->GetMaterial().SetRim(look.body, flashing ? 0.0f : kDiscRimStrength, kDiscRimPower);
 	enemy.rim->GetScale() = Vector3{ kRimDiameter * scale, kRimThickness * scale, kRimDiameter * scale };
 	enemy.rim->GetTranslate() = center;
-	enemy.rim->SetColor(flashing ? kFlashColor : kRimColor);
+	enemy.rim->SetColor(flashing ? kFlashColor : look.rim);
 
-	// 核: 立方体を傾けて、角が上下を向くようにし、円盤の上で回す
-	const float core = kCoreSize * scale;
+	// 核: 立方体を傾けて、角が上下を向くようにし、円盤の上で回す（砲台は、撃つ前に、ふくらむ）
+	const float core = kCoreSize * scale * (1.0f + 0.3f * charge);
 	enemy.core->GetScale() = Vector3{ core, core, core };
 	enemy.core->GetTranslate() = center + Vector3{ 0.0f, (kDiscThickness * 0.5f + kCoreSize * 0.45f) * scale, 0.0f };
-	enemy.core->GetRotate() = Vector3{ kCoreTilt, enemy.age * kCoreSpin, 0.7854f };
-	enemy.core->SetColor(flashing ? kFlashColor : kFillColor);
-	enemy.core->GetMaterial().SetEdge(kCoreColor, flashing ? 0.0f : kEdgeWidth);
+	enemy.core->GetRotate() = Vector3{ kCoreTilt, enemy.age * kCoreSpin * (1.0f + 3.0f * charge), 0.7854f };
+	enemy.core->SetColor(flashing ? kFlashColor : look.fill);
+	enemy.core->GetMaterial().SetEdge(coreEdge, flashing ? 0.0f : kEdgeWidth);
 
-	// 刃: 円盤の周りに等間隔で並べ、核と逆向きに回す。刃の長い辺は、外へ向ける
+	// 刃: 円盤の周りに等間隔で並べ、核と逆向きに回す。刃の長い辺は、外へ向ける。
+	// 砲台は、回らずに、下へ傾けて、地面に立つ脚にする
 	for (int i = 0; i < kBladeCount; ++i) {
-		const float angle = -enemy.age * kBladeSpin + kTwoPi * static_cast<float>(i) / static_cast<float>(kBladeCount);
+		const float spin = turret ? 0.0f : -enemy.age * kBladeSpin;
+		const float angle = spin + kTwoPi * static_cast<float>(i) / static_cast<float>(kBladeCount) + (turret ? kTwoPi / 6.0f : 0.0f);
 		const Vector3 outward = Vector3{ std::sin(angle), 0.0f, std::cos(angle) };
 		Model& blade = *enemy.blades[static_cast<size_t>(i)];
 		blade.GetScale() = Vector3{ 0.1f * scale, 0.06f * scale, 0.34f * scale };
-		blade.GetTranslate() = center + outward * (kBladeRadius * scale);
-		blade.GetRotate() = Vector3{ 0.0f, angle, 0.0f };
-		blade.SetColor(flashing ? kFlashColor : kFillColor);
-		blade.GetMaterial().SetEdge(kBodyColor, flashing ? 0.0f : kEdgeWidth);
+		if (turret) {
+			blade.GetTranslate() = center + outward * (kBladeRadius * scale) - Vector3{ 0.0f, 0.15f * scale, 0.0f };
+			blade.GetRotate() = Vector3{ kLegTilt, angle, 0.0f };
+		} else {
+			blade.GetTranslate() = center + outward * (kBladeRadius * scale);
+			blade.GetRotate() = Vector3{ 0.0f, angle, 0.0f };
+		}
+		blade.SetColor(flashing ? kFlashColor : look.fill);
+		blade.GetMaterial().SetEdge(look.body, flashing ? 0.0f : kEdgeWidth);
 	}
 
 	// 足元: 薄い円盤（床の上で、敵の位置と、浮いている高さが分かりやすいように）
 	enemy.glow->GetScale() = Vector3{ Config::kEnemyRadius * 2.6f * scale, 0.02f, Config::kEnemyRadius * 2.6f * scale };
 	enemy.glow->GetTranslate() = Vector3{ enemy.position.x, 0.012f, enemy.position.z };
+	enemy.glow->SetColor(look.glow);
 
 	// 目: 円盤の前の縁（自機の方を向く）に付ける
 	const Vector3 forward = Vector3{ std::sin(enemy.yaw), 0.0f, std::cos(enemy.yaw) };
 	enemy.eye->GetScale() = Vector3{ 0.22f * scale, 0.08f * scale, 0.1f * scale };
 	enemy.eye->GetTranslate() = center + forward * (kRimDiameter * 0.5f * scale) + Vector3{ 0.0f, 0.03f * scale, 0.0f };
 	enemy.eye->GetRotate() = Vector3{ 0.0f, enemy.yaw, 0.0f };
+
+	// 砲身（砲台だけ）: 核の高さから、自機の方へ突き出す。撃つ前に、辺が白く光る
+	if (turret) {
+		enemy.barrel->GetScale() = Vector3{ kBarrelThickness * scale, kBarrelThickness * scale, kBarrelLength * scale };
+		enemy.barrel->GetTranslate() = center + forward * (kBarrelLength * 0.5f * scale + 0.15f * scale) + Vector3{ 0.0f, 0.12f * scale, 0.0f };
+		enemy.barrel->GetRotate() = Vector3{ 0.0f, enemy.yaw, 0.0f };
+		enemy.barrel->SetColor(flashing ? kFlashColor : MixColor(look.fill, look.body, charge));
+		enemy.barrel->GetMaterial().SetEdge(coreEdge, flashing ? 0.0f : kEdgeWidth);
+	}
 }
 
 void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float playerRadius, const Arena& arena, const PhaseParams& phase, bool spawnAllowed) {
 	const Vector2 halfExtent = arena.GetHalfExtent();
 	const EnemyParams& tuning = params_->enemy;
 
-	// 1) 出現: アリーナの外周の、自機から離れた位置に。間隔・上限・体力は、フェーズで決まる
+	shotRequests_.clear();
+
+	// 1) 出現: 間隔・上限・種類の割合は、フェーズで決まる。
+	// 通常・大型は、アリーナの外周の、自機から離れた位置に。砲台は、アリーナの内側の、自機から離れた位置に
 	if (spawningEnabled_ && spawnAllowed) {
 		const int spawns = ConsumeSpawns(spawnTimer_, deltaTime, phase.spawnInterval,
 			static_cast<int>(pool_->GetActiveCount()), phase.maxAlive);
+		int turrets = 0;
+		for (const Enemy& enemy : *pool_) {
+			turrets += enemy.kind == EnemyKind::kTurret ? 1 : 0;
+		}
+		std::uniform_real_distribution<float> roll(0.0f, 1.0f);
 		for (int i = 0; i < spawns; ++i) {
-			SpawnAt(ChooseSpawnPoint(random_, halfExtent.x, halfExtent.y, Config::kEnemySpawnMargin, playerPosition, tuning.spawnMinDistance),
-				tuning.hp + phase.hpBonus);
+			const EnemyKind kind = ChooseEnemyKind(roll(random_), phase.turretChance, phase.bruteChance, turrets < tuning.turretMaxAlive);
+			switch (kind) {
+			case EnemyKind::kTurret:
+				if (SpawnAt(kind, ChooseInteriorPoint(random_, halfExtent.x, halfExtent.y, Config::kEnemySpawnMargin + 1.0f, playerPosition, tuning.turretSpawnMinDistance),
+					tuning.turretHp)) {
+					++turrets;
+				}
+				break;
+			case EnemyKind::kBrute:
+				SpawnAt(kind, ChooseSpawnPoint(random_, halfExtent.x, halfExtent.y, Config::kEnemySpawnMargin + Config::kEnemyRadius * (tuning.bruteSize - 1.0f),
+					playerPosition, tuning.spawnMinDistance), tuning.bruteHp);
+				break;
+			default:
+				SpawnAt(kind, ChooseSpawnPoint(random_, halfExtent.x, halfExtent.y, Config::kEnemySpawnMargin, playerPosition, tuning.spawnMinDistance),
+					tuning.hp + phase.hpBonus);
+				break;
+			}
 		}
 	} else {
 		spawnTimer_ = 0.0f; // 出現を再開したとき、すぐに1体目が出る（間隔の途中から始めない）
@@ -164,13 +256,25 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 		}
 		const Vector3 toPlayer = DirectionToTarget(enemy.position, playerPosition);
 		if (enemy.stationary) {
-			// その場にとどまり、自機の方を向くだけ（押されて動いても、追いかけない）
+			// その場にとどまり、自機の方を向くだけ（押されても、動かない）
 			enemy.velocity = Vector3{ 0.0f, 0.0f, 0.0f };
 			enemy.yaw = RotateTowardsAngle(enemy.yaw, YawFromDirection(toPlayer, enemy.yaw), tuning.turnSpeed * deltaTime);
+			if (enemy.kind == EnemyKind::kTurret) {
+				// 砲台: 溜めてから、自機の方へ撃つ（撃つ向きは、撃つ瞬間の自機の方。向きの回転が遅れていても、外さない）
+				const TurretChargeResult fire = AdvanceTurretCharge(enemy.fireTimer, deltaTime, tuning.turretFireInterval, tuning.turretWindup);
+				enemy.charge = fire.charge;
+				if (fire.fire && (toPlayer.x != 0.0f || toPlayer.z != 0.0f)) {
+					EnemyShotRequest request;
+					request.direction = toPlayer;
+					request.origin = Vector3{ enemy.position.x, Config::kBulletHeight, enemy.position.z } + toPlayer * (kMuzzleDistance * enemy.size);
+					shotRequests_.push_back(request);
+				}
+			}
 			scratch_.push_back(&enemy);
 			continue;
 		}
-		enemy.velocity = ApproachVelocity(enemy.velocity, toPlayer * speed, tuning.acceleration * deltaTime);
+		const float kindSpeed = enemy.kind == EnemyKind::kBrute ? speed * tuning.bruteSpeedScale : speed;
+		enemy.velocity = ApproachVelocity(enemy.velocity, toPlayer * kindSpeed, tuning.acceleration * deltaTime);
 		enemy.position += enemy.velocity * deltaTime;
 
 		if (Length(enemy.velocity) > 0.3f) {
@@ -179,24 +283,32 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 		scratch_.push_back(&enemy);
 	}
 
-	// 3) 押し合い: 敵どうしは、お互いに半分ずつ。自機とは、敵だけが押し戻される。群がったときも重なりが残らないよう、4回繰り返す
-	const float pairDistance = Config::kEnemyRadius * 2.0f;
+	// 3) 押し合い: 敵どうしは、お互いに半分ずつ（その場にとどまる敵は動かず、相手だけが押される）。
+	// 自機とは、敵だけが押し戻される（とどまる敵は、押されない）。群がったときも重なりが残らないよう、4回繰り返す
 	for (int iteration = 0; iteration < 4; ++iteration) {
 		for (size_t i = 0; i < scratch_.size(); ++i) {
+			Enemy& a = *scratch_[i];
 			for (size_t j = i + 1; j < scratch_.size(); ++j) {
-				const Vector3 push = SeparationPush(scratch_[i]->position, scratch_[j]->position, pairDistance);
+				Enemy& b = *scratch_[j];
+				if (a.stationary && b.stationary) {
+					continue;
+				}
+				const Vector3 push = SeparationPush(a.position, b.position, RadiusOf(a) + RadiusOf(b));
 				if (push.x != 0.0f || push.z != 0.0f) {
-					scratch_[i]->position += push * 0.5f;
-					scratch_[j]->position -= push * 0.5f;
+					const float shareA = a.stationary ? 0.0f : (b.stationary ? 1.0f : 0.5f);
+					a.position += push * shareA;
+					b.position -= push * (1.0f - shareA);
 				}
 			}
-			scratch_[i]->position += SeparationPush(scratch_[i]->position, playerPosition, Config::kEnemyRadius + playerRadius);
+			if (!a.stationary) {
+				a.position += SeparationPush(a.position, playerPosition, RadiusOf(a) + playerRadius);
+			}
 		}
 	}
 
 	// 4) 壁との押し戻し（押し合いで、壁にめり込んでいないように、最後に行う）
 	for (Enemy* enemy : scratch_) {
-		Capsule capsule = MakeUprightCapsule(enemy->position, Config::kEnemyHeight, Config::kEnemyRadius);
+		Capsule capsule = CapsuleOf(*enemy);
 		enemy->position += arena.ResolveCapsule(capsule);
 		enemy->position.y = 0.0f;
 	}
@@ -216,6 +328,9 @@ void EnemyManager::Draw(const Matrix4x4& viewProjection) {
 			blade->Draw(viewProjection);
 		}
 		enemy.eye->Draw(viewProjection);
+		if (enemy.kind == EnemyKind::kTurret) {
+			enemy.barrel->Draw(viewProjection);
+		}
 	}
 }
 
@@ -223,8 +338,7 @@ void EnemyManager::DrawDebug(DebugDraw& debugDraw) const {
 	for (const Enemy& enemy : *pool_) {
 		// 出現演出の間は、判定がないので、薄い色で示す
 		const bool spawning = enemy.age < Config::kEnemySpawnInTime;
-		debugDraw.Draw(MakeUprightCapsule(enemy.position, Config::kEnemyHeight, Config::kEnemyRadius),
-			spawning ? DebugColor::kGray : DebugColor::kRed, 12);
+		debugDraw.Draw(CapsuleOf(enemy), spawning ? DebugColor::kGray : DebugColor::kRed, 12);
 	}
 }
 
@@ -237,7 +351,7 @@ bool EnemyManager::TryHitByBullet(const Segment3D& path, float bulletRadius, int
 			continue;
 		}
 		float t = 0.0f;
-		if (BulletHitsCapsule(path, bulletRadius, MakeUprightCapsule(enemy.position, Config::kEnemyHeight, Config::kEnemyRadius), &t) && t < nearestT) {
+		if (BulletHitsCapsule(path, bulletRadius, CapsuleOf(enemy), &t) && t < nearestT) {
 			nearestT = t;
 			nearest = &enemy;
 		}
@@ -250,6 +364,7 @@ bool EnemyManager::TryHitByBullet(const Segment3D& path, float bulletRadius, int
 	hit.hitPoint = path.start + (path.end - path.start) * nearestT;
 	hit.enemyPosition = nearest->position;
 	hit.enemyId = nearest->id;
+	hit.enemySize = nearest->size;
 	TakeDamage(nearest->health, damage);
 	nearest->hitFlash = Config::kEnemyHitFlashTime;
 
@@ -268,7 +383,7 @@ bool EnemyManager::TryHitByBullet(const Segment3D& path, float bulletRadius, int
 bool EnemyManager::IsTouchingPlayer(const Vector3& playerPosition, float playerRadius) const {
 	for (const Enemy& enemy : *pool_) {
 		if (enemy.age >= Config::kEnemySpawnInTime &&
-			IsInContact(enemy.position, playerPosition, Config::kEnemyRadius + playerRadius, Config::kContactMargin)) {
+			IsInContact(enemy.position, playerPosition, RadiusOf(enemy) + playerRadius, Config::kContactMargin)) {
 			return true;
 		}
 	}
@@ -278,10 +393,11 @@ bool EnemyManager::IsTouchingPlayer(const Vector3& playerPosition, float playerR
 int EnemyManager::DestroyAll(FeedbackQueue& feedback) {
 	int count = 0;
 	for (Enemy& enemy : *pool_) {
-		feedback.Push(FeedbackType::kEnemyKilled, enemy.position + Vector3{ 0.0f, Config::kEnemyHeight * 0.5f, 0.0f });
+		feedback.Push(FeedbackType::kEnemyKilled, enemy.position + Vector3{ 0.0f, Config::kEnemyHeight * 0.5f, 0.0f }, Vector3{ 0.0f, 0.0f, 0.0f }, 0, enemy.size);
 		++count;
 	}
 	pool_->ReleaseAll(); // 撃破数は、そのまま
+	shotRequests_.clear();
 	return count;
 }
 
@@ -290,6 +406,7 @@ void EnemyManager::Clear() {
 	if (pool_) {
 		pool_->ReleaseAll();
 	}
+	shotRequests_.clear();
 	spawnTimer_ = 0.0f;
 }
 

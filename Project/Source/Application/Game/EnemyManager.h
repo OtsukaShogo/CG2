@@ -5,6 +5,7 @@
 #include <random>
 #include <vector>
 #include "CombatMath.h"
+#include "EnemyMath.h"
 #include "FeedbackEvent.h"
 #include "GameParams.h"
 #include "ShootingMath.h"
@@ -20,8 +21,18 @@ namespace Shooter {
 class Arena;
 
 /// <summary>
+/// 砲台が、このフレームに撃った弾（EnemyShotManager に渡して、飛ばす）
+/// </summary>
+struct EnemyShotRequest {
+	Engine::Vector3 origin = { 0.0f, 0.0f, 0.0f };    //!< 撃つ位置（砲口。弾の高さ）
+	Engine::Vector3 direction = { 0.0f, 0.0f, 1.0f }; //!< 撃つ向き（水平、長さ1）
+};
+
+/// <summary>
 /// 敵をまとめて管理する。敵はプールで使い回すので、出現のたびにモデルを作り直さない。
-/// 出現（アリーナの外周から、自機から離れた位置に）、自機への追跡、敵どうし・自機・壁との押し合いを受け持つ
+/// 出現（アリーナの外周から、自機から離れた位置に。砲台は、アリーナの内側に）、自機への追跡、
+/// 敵どうし・自機・壁との押し合い、砲台の射撃（撃つ弾は、GetShotRequests で受け取る）を受け持つ。
+/// 敵の種類は、通常（追いかける）・砲台（動かずに撃つ）・大型（大きく硬く、遅く追いかける）
 /// </summary>
 class EnemyManager {
 public:
@@ -44,10 +55,16 @@ public:
 	/// <summary>
 	/// 指定の位置に、敵を1体出す（出現演出から始まる）。プールが満杯なら、何もしない
 	/// </summary>
+	/// <param name="kind">敵の種類（大きさ・速さ・撃つかが決まる）</param>
 	/// <param name="hp">体力</param>
-	/// <param name="stationary">true なら、自機を追わずに、その場にとどまる（自機の方を向くだけ。チュートリアルの的）</param>
+	/// <param name="stationary">true なら、自機を追わずに、その場にとどまる（自機の方を向くだけ。チュートリアルの的）。砲台は、常にとどまる</param>
 	/// <returns>出せた場合は true</returns>
-	bool SpawnAt(const Engine::Vector3& position, int hp, bool stationary = false);
+	bool SpawnAt(EnemyKind kind, const Engine::Vector3& position, int hp, bool stationary = false);
+
+	/// <summary>
+	/// このフレームの Update で、砲台が撃った弾（次の Update で、空に戻る）
+	/// </summary>
+	[[nodiscard]] const std::vector<EnemyShotRequest>& GetShotRequests() const { return shotRequests_; }
 
 	/// <summary>
 	/// すべての敵を、爆発させて消す（フェーズを生き残ったとき）。撃破数には数えない。
@@ -63,6 +80,7 @@ public:
 		Engine::Vector3 hitPoint = { 0.0f, 0.0f, 0.0f };      //!< 当たった位置（弾の中心）
 		Engine::Vector3 enemyPosition = { 0.0f, 0.0f, 0.0f }; //!< 当たった敵の足元の位置（倒した敵の位置を、演出に使うため）
 		uint32_t enemyId = 0;                                 //!< 当たった敵の番号（貫通する弾が、同じ敵に当て続けないように覚える）
+		float enemySize = 1.0f;                               //!< 当たった敵の大きさの倍率（倒したときの爆発の大きさに使う）
 		bool killed = false;                                  //!< 倒したか
 	};
 
@@ -131,8 +149,23 @@ private:
 		Health health;
 		float hitFlash = 0.0f; // 弾を受けて、白く光る残り時間
 		uint32_t id = 0;       // 出現するたびに振る番号（プールで使い回しても、別の敵として見分ける）
-		bool stationary = false; // 自機を追わずに、その場にとどまる
+		bool stationary = false; // 自機を追わずに、その場にとどまる（押されても、動かない）
+		EnemyKind kind = EnemyKind::kChaser;
+		float size = 1.0f;       // 大きさの倍率（見た目と当たり判定。大型は大きい）
+		float fireTimer = 0.0f;  // 砲台: 前に撃ってからの時間
+		float charge = 0.0f;     // 砲台: 撃つ前の光り具合（0〜1）
+		std::unique_ptr<Engine::Model> barrel; // 砲台: 自機の方を向く砲身（砲台だけ描く）
 	};
+
+	/// <summary>
+	/// 敵の半径（大きさの倍率を掛けたもの）
+	/// </summary>
+	static float RadiusOf(const Enemy& enemy);
+
+	/// <summary>
+	/// 敵の当たり判定のカプセル
+	/// </summary>
+	static Engine::Capsule CapsuleOf(const Enemy& enemy);
 
 	/// <summary>
 	/// モデルの位置・向き・大きさを、現在の状態に合わせる
@@ -143,6 +176,7 @@ private:
 	const GameParams* params_ = nullptr;
 	std::unique_ptr<Engine::ObjectPool<Enemy>> pool_;
 	std::vector<Enemy*> scratch_; // 押し合いの計算に使う、出現演出の終わった敵の一覧（毎フレーム使い回す）
+	std::vector<EnemyShotRequest> shotRequests_; // このフレームに、砲台が撃った弾
 	std::mt19937 random_{ std::random_device{}() };
 	float spawnTimer_ = 0.0f;
 	uint32_t nextId_ = 1; // 次に出現する敵の番号（0 は使わない）

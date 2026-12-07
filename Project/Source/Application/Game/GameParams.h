@@ -58,6 +58,23 @@ struct EnemyParams {
 	int hp = 3;                     //!< 体力
 	int contactDamage = 1;          //!< 触れたときに、自機が失う残機の数
 	float spawnMinDistance = 14.0f; //!< 出現位置を、自機からこれ以上離す
+
+	// 砲台: その場から動かず、自機を狙って弾を撃つ（弾は、壁で跳ね返る）
+	int turretHp = 3;                   //!< 砲台の体力（フェーズの上乗せは、足さない）
+	int turretMaxAlive = 3;             //!< 同時に出ている砲台の上限
+	float turretSpawnMinDistance = 6.0f; //!< 砲台の出現位置を、自機からこれ以上離す（アリーナの内側に出る）
+	float turretFireInterval = 2.5f;    //!< 弾を撃つ間隔
+	float turretWindup = 0.6f;          //!< 撃つ前に光って知らせる時間（撃つ間隔より短く）
+	float turretShotSpeed = 6.0f;       //!< 弾の速さ
+	float turretShotRadius = 0.22f;     //!< 弾の半径
+	int turretShotBounces = 1;          //!< 弾が壁で跳ね返る回数（使い切った弾は、次に壁へ当たったときに消える）
+	float turretShotLifetime = 6.0f;    //!< 弾の寿命（跳ね返ると、数え直す）
+	int turretShotDamage = 1;           //!< 弾に当たったときに、自機が失う残機の数
+
+	// 大型: 大きく・硬く・遅く、自機を追いかける
+	int bruteHp = 5;                    //!< 大型の体力（フェーズの上乗せは、足さない）
+	float bruteSize = 2.0f;             //!< 大きさの倍率（見た目と当たり判定）
+	float bruteSpeedScale = 0.6f;       //!< 速さの倍率（通常の敵の速さに掛ける）
 };
 
 /// <summary>
@@ -68,7 +85,9 @@ struct PhaseParams {
 	float spawnInterval = 1.0f; //!< 敵が出てくる間隔
 	int maxAlive = 15;          //!< 同時に出ている敵の上限
 	float speedScale = 1.0f;    //!< 敵の速さの倍率
-	int hpBonus = 0;            //!< 敵の体力に足す量
+	int hpBonus = 0;            //!< 敵の体力に足す量（通常の敵だけ）
+	float turretChance = 0.0f;  //!< 出てくる敵が、砲台になる割合（0〜1。砲台の上限に達していれば、通常の敵）
+	float bruteChance = 0.0f;   //!< 出てくる敵が、大型になる割合（0〜1）
 };
 
 /// <summary>

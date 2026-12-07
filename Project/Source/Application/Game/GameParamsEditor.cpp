@@ -28,6 +28,8 @@ bool EditPhase(PhaseParams& phase) {
 	changed |= EditInt("Max Alive", phase.maxAlive);
 	changed |= EditFloat("Speed Scale", phase.speedScale, 0.01f);
 	changed |= EditInt("HP Bonus", phase.hpBonus);
+	changed |= EditFloat("Turret Chance", phase.turretChance, 0.01f);
+	changed |= EditFloat("Brute Chance", phase.bruteChance, 0.01f);
 	return changed;
 }
 #endif
@@ -111,6 +113,21 @@ GameParamsEditResult GameParamsEditor::Draw(GameParamsStore& store, const std::s
 		changed |= EditInt("HP", p.enemy.hp);
 		changed |= EditInt("Lives Lost / Hit", p.enemy.contactDamage);
 		changed |= EditFloat("Spawn Min Distance", p.enemy.spawnMinDistance, 0.1f, "%.1f");
+		ImGui::SeparatorText("Turret");
+		changed |= EditInt("Turret HP", p.enemy.turretHp);
+		changed |= EditInt("Turret Max Alive", p.enemy.turretMaxAlive);
+		changed |= EditFloat("Turret Spawn Min Distance", p.enemy.turretSpawnMinDistance, 0.1f, "%.1f");
+		changed |= EditFloat("Fire Interval (s)", p.enemy.turretFireInterval, 0.05f);
+		changed |= EditFloat("Windup (s)", p.enemy.turretWindup, 0.05f);
+		changed |= EditFloat("Shot Speed", p.enemy.turretShotSpeed, 0.1f);
+		changed |= EditFloat("Shot Radius", p.enemy.turretShotRadius, 0.01f);
+		changed |= EditInt("Shot Bounces", p.enemy.turretShotBounces);
+		changed |= EditFloat("Shot Lifetime (s)", p.enemy.turretShotLifetime, 0.1f);
+		changed |= EditInt("Shot Damage", p.enemy.turretShotDamage);
+		ImGui::SeparatorText("Brute");
+		changed |= EditInt("Brute HP", p.enemy.bruteHp);
+		changed |= EditFloat("Brute Size", p.enemy.bruteSize, 0.05f);
+		changed |= EditFloat("Brute Speed Scale", p.enemy.bruteSpeedScale, 0.01f);
 		ImGui::PopID();
 	}
 	if (ImGui::CollapsingHeader("Phases", ImGuiTreeNodeFlags_DefaultOpen)) {

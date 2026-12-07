@@ -68,6 +68,8 @@ JsonValue PhaseToJson(const PhaseParams& phase) {
 	json.Set("maxAlive", phase.maxAlive);
 	json.Set("speedScale", CleanFloat(phase.speedScale));
 	json.Set("hpBonus", phase.hpBonus);
+	json.Set("turretChance", CleanFloat(phase.turretChance));
+	json.Set("bruteChance", CleanFloat(phase.bruteChance));
 	return json;
 }
 
@@ -77,16 +79,18 @@ void PhaseFromJson(const JsonValue& json, PhaseParams& phase) {
 	ReadInt(json, "maxAlive", phase.maxAlive);
 	ReadFloat(json, "speedScale", phase.speedScale);
 	ReadInt(json, "hpBonus", phase.hpBonus);
+	ReadFloat(json, "turretChance", phase.turretChance);
+	ReadFloat(json, "bruteChance", phase.bruteChance);
 }
 
 } // namespace
 
 PhaseParams MakeDefaultPhase(int index) {
-	// 1: 敵が出るだけ。2: 数と速さが増える。3: さらに多く・速く・硬い
+	// 1: 敵が出るだけ。2: 数と速さが増え、砲台が混ざる。3: さらに多く・速く・硬く、大型も混ざる
 	static const PhaseParams kPhases[] = {
-		{ 40.0f, 1.0f, 15, 1.0f, 0 },
-		{ 50.0f, 0.75f, 25, 1.1f, 0 },
-		{ 60.0f, 0.6f, 35, 1.2f, 1 },
+		{ 40.0f, 1.0f, 15, 1.0f, 0, 0.0f, 0.0f },
+		{ 50.0f, 0.75f, 25, 1.1f, 0, 0.2f, 0.0f },
+		{ 60.0f, 0.6f, 35, 1.2f, 1, 0.15f, 0.15f },
 	};
 	constexpr int kCount = static_cast<int>(std::size(kPhases));
 	return kPhases[(std::clamp)(index, 0, kCount - 1)];
@@ -135,6 +139,20 @@ void SanitizeGameParams(GameParams& params) {
 	ClampInt(e.hp, 1, 999);
 	ClampInt(e.contactDamage, 0, 99);
 	ClampFloat(e.spawnMinDistance, 0.0f, 100.0f, d.enemy.spawnMinDistance);
+	ClampInt(e.turretHp, 1, 999);
+	ClampInt(e.turretMaxAlive, 0, Config::kEnemyPoolCapacity);
+	ClampFloat(e.turretSpawnMinDistance, 0.0f, 100.0f, d.enemy.turretSpawnMinDistance);
+	ClampFloat(e.turretFireInterval, 0.2f, 30.0f, d.enemy.turretFireInterval);
+	ClampFloat(e.turretWindup, 0.0f, 10.0f, d.enemy.turretWindup);
+	e.turretWindup = (std::min)(e.turretWindup, e.turretFireInterval); // 撃つ間隔より長く光らない
+	ClampFloat(e.turretShotSpeed, 0.5f, 60.0f, d.enemy.turretShotSpeed);
+	ClampFloat(e.turretShotRadius, 0.05f, 2.0f, d.enemy.turretShotRadius);
+	ClampInt(e.turretShotBounces, 0, 10);
+	ClampFloat(e.turretShotLifetime, 0.1f, 60.0f, d.enemy.turretShotLifetime);
+	ClampInt(e.turretShotDamage, 0, 99);
+	ClampInt(e.bruteHp, 1, 999);
+	ClampFloat(e.bruteSize, 0.5f, 4.0f, d.enemy.bruteSize);
+	ClampFloat(e.bruteSpeedScale, 0.0f, 5.0f, d.enemy.bruteSpeedScale);
 
 	PhaseFlowParams& f = params.flow;
 	ClampFloat(f.breakTime, 0.0f, 30.0f, d.flow.breakTime);
@@ -151,6 +169,8 @@ void SanitizeGameParams(GameParams& params) {
 		ClampInt(phase.maxAlive, 1, Config::kEnemyPoolCapacity); // プールの容量より多くは、出せない
 		ClampFloat(phase.speedScale, 0.1f, 5.0f, pd.speedScale);
 		ClampInt(phase.hpBonus, 0, 99);
+		ClampFloat(phase.turretChance, 0.0f, 1.0f, pd.turretChance);
+		ClampFloat(phase.bruteChance, 0.0f, 1.0f, pd.bruteChance);
 	}
 }
 
@@ -191,6 +211,19 @@ JsonValue GameParamsToJson(const GameParams& params) {
 	enemy.Set("hp", e.hp);
 	enemy.Set("contactDamage", e.contactDamage);
 	enemy.Set("spawnMinDistance", CleanFloat(e.spawnMinDistance));
+	enemy.Set("turretHp", e.turretHp);
+	enemy.Set("turretMaxAlive", e.turretMaxAlive);
+	enemy.Set("turretSpawnMinDistance", CleanFloat(e.turretSpawnMinDistance));
+	enemy.Set("turretFireInterval", CleanFloat(e.turretFireInterval));
+	enemy.Set("turretWindup", CleanFloat(e.turretWindup));
+	enemy.Set("turretShotSpeed", CleanFloat(e.turretShotSpeed));
+	enemy.Set("turretShotRadius", CleanFloat(e.turretShotRadius));
+	enemy.Set("turretShotBounces", e.turretShotBounces);
+	enemy.Set("turretShotLifetime", CleanFloat(e.turretShotLifetime));
+	enemy.Set("turretShotDamage", e.turretShotDamage);
+	enemy.Set("bruteHp", e.bruteHp);
+	enemy.Set("bruteSize", CleanFloat(e.bruteSize));
+	enemy.Set("bruteSpeedScale", CleanFloat(e.bruteSpeedScale));
 
 	JsonValue phases = JsonValue::MakeArray();
 	for (const PhaseParams& phase : params.flow.phases) {
@@ -247,6 +280,19 @@ void GameParamsFromJson(const JsonValue& json, GameParams& params) {
 		ReadInt(*enemy, "hp", e.hp);
 		ReadInt(*enemy, "contactDamage", e.contactDamage);
 		ReadFloat(*enemy, "spawnMinDistance", e.spawnMinDistance);
+		ReadInt(*enemy, "turretHp", e.turretHp);
+		ReadInt(*enemy, "turretMaxAlive", e.turretMaxAlive);
+		ReadFloat(*enemy, "turretSpawnMinDistance", e.turretSpawnMinDistance);
+		ReadFloat(*enemy, "turretFireInterval", e.turretFireInterval);
+		ReadFloat(*enemy, "turretWindup", e.turretWindup);
+		ReadFloat(*enemy, "turretShotSpeed", e.turretShotSpeed);
+		ReadFloat(*enemy, "turretShotRadius", e.turretShotRadius);
+		ReadInt(*enemy, "turretShotBounces", e.turretShotBounces);
+		ReadFloat(*enemy, "turretShotLifetime", e.turretShotLifetime);
+		ReadInt(*enemy, "turretShotDamage", e.turretShotDamage);
+		ReadInt(*enemy, "bruteHp", e.bruteHp);
+		ReadFloat(*enemy, "bruteSize", e.bruteSize);
+		ReadFloat(*enemy, "bruteSpeedScale", e.bruteSpeedScale);
 	}
 	if (const JsonValue* flow = FindObject(json, "flow")) {
 		ReadFloat(*flow, "breakTime", params.flow.breakTime);

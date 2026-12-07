@@ -178,6 +178,9 @@
     <ClCompile Include="Source\Application\Game\HudAnimation.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Application\Game\EnemyShotManager.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Application\Game\TutorialDirector.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
@@ -442,6 +445,9 @@
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\HudAnimation.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\EnemyShotManager.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\TutorialDirector.h">

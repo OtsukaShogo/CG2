@@ -132,7 +132,7 @@ bool BulletManager::HitEnemiesAlong(Bullet& bullet, const Segment3D& path, int b
 		}
 		feedback.Push(FeedbackType::kEnemyHit, hit.hitPoint, direction, bounces);
 		if (hit.killed) {
-			feedback.Push(FeedbackType::kEnemyKilled, hit.enemyPosition + Vector3{ 0.0f, Config::kEnemyHeight * 0.5f, 0.0f });
+			feedback.Push(FeedbackType::kEnemyKilled, hit.enemyPosition + Vector3{ 0.0f, Config::kEnemyHeight * 0.5f, 0.0f }, Vector3{ 0.0f, 0.0f, 0.0f }, 0, hit.enemySize);
 		}
 		if (!pierces) {
 			return true; // 貫通しない弾は、最初に当たった敵で消える

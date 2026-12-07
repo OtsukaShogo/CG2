@@ -58,6 +58,11 @@ public:
 	/// </summary>
 	[[nodiscard]] bool IsDead() const { return Shooter::IsDead(health_); }
 
+	/// <summary>
+	/// 被弾のあとの無敵中か（この間は、ダメージを受けない）
+	/// </summary>
+	[[nodiscard]] bool IsInvulnerable() const { return health_.invulnerableTime > 0.0f; }
+
 	[[nodiscard]] const Health& GetHealth() const { return health_; }
 
 	/// <summary>

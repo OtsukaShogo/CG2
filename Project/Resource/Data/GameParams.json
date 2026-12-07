@@ -32,7 +32,20 @@
     "turnSpeed": 10,
     "hp": 2,
     "contactDamage": 1,
-    "spawnMinDistance": 8
+    "spawnMinDistance": 8,
+    "turretHp": 3,
+    "turretMaxAlive": 3,
+    "turretSpawnMinDistance": 6,
+    "turretFireInterval": 2.5,
+    "turretWindup": 0.6,
+    "turretShotSpeed": 6,
+    "turretShotRadius": 0.22,
+    "turretShotBounces": 1,
+    "turretShotLifetime": 6,
+    "turretShotDamage": 1,
+    "bruteHp": 5,
+    "bruteSize": 2,
+    "bruteSpeedScale": 0.6
   },
   "flow": {
     "breakTime": 3,
@@ -42,21 +55,27 @@
         "spawnInterval": 1,
         "maxAlive": 15,
         "speedScale": 1,
-        "hpBonus": 0
+        "hpBonus": 0,
+        "turretChance": 0,
+        "bruteChance": 0
       },
       {
         "duration": 50,
         "spawnInterval": 0.75,
         "maxAlive": 25,
         "speedScale": 1.1,
-        "hpBonus": 0
+        "hpBonus": 0,
+        "turretChance": 0.2,
+        "bruteChance": 0
       },
       {
         "duration": 60,
         "spawnInterval": 0.6,
         "maxAlive": 35,
         "speedScale": 1.2,
-        "hpBonus": 1
+        "hpBonus": 1,
+        "turretChance": 0.15,
+        "bruteChance": 0.15
       }
     ]
   }

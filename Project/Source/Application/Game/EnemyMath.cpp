@@ -106,4 +106,65 @@ float SpawnInScale(float age, float duration) {
 	return t * t * (3.0f - 2.0f * t); // 滑らかに（始まりと終わりがゆっくり）
 }
 
+EnemyKind ChooseEnemyKind(float roll, float turretChance, float bruteChance, bool turretAllowed) {
+	turretChance = (std::clamp)(turretChance, 0.0f, 1.0f);
+	bruteChance = (std::clamp)(bruteChance, 0.0f, 1.0f);
+	if (roll < turretChance) {
+		return turretAllowed ? EnemyKind::kTurret : EnemyKind::kChaser;
+	}
+	if (roll < turretChance + bruteChance) {
+		return EnemyKind::kBrute;
+	}
+	return EnemyKind::kChaser;
+}
+
+Vector3 ChooseInteriorPoint(std::mt19937& random, float halfWidth, float halfDepth, float margin, const Vector3& avoid, float minDistance) {
+	const float rangeX = (std::max)(0.0f, halfWidth - margin);
+	const float rangeZ = (std::max)(0.0f, halfDepth - margin);
+	std::uniform_real_distribution<float> uniform(-1.0f, 1.0f);
+
+	constexpr int kMaxAttempts = 24;
+	for (int i = 0; i < kMaxAttempts; ++i) {
+		const Vector3 point = Vector3{ uniform(random) * rangeX, 0.0f, uniform(random) * rangeZ };
+		const float dx = point.x - avoid.x;
+		const float dz = point.z - avoid.z;
+		if (dx * dx + dz * dz >= minDistance * minDistance) {
+			return point;
+		}
+	}
+
+	// 見つからなかった: 4つの角のうち、avoid から最も遠いもの
+	Vector3 farthest = Vector3{ rangeX, 0.0f, rangeZ };
+	float farthestDistance = -1.0f;
+	for (float sx : { -1.0f, 1.0f }) {
+		for (float sz : { -1.0f, 1.0f }) {
+			const Vector3 corner = Vector3{ sx * rangeX, 0.0f, sz * rangeZ };
+			const float dx = corner.x - avoid.x;
+			const float dz = corner.z - avoid.z;
+			const float d = dx * dx + dz * dz;
+			if (d > farthestDistance) {
+				farthestDistance = d;
+				farthest = corner;
+			}
+		}
+	}
+	return farthest;
+}
+
+TurretChargeResult AdvanceTurretCharge(float& timer, float deltaTime, float interval, float windup) {
+	TurretChargeResult result;
+	interval = (std::max)(interval, 0.01f);
+	windup = (std::clamp)(windup, 0.0f, interval);
+	timer += (std::max)(deltaTime, 0.0f);
+	if (timer >= interval) {
+		result.fire = true;
+		result.charge = 1.0f;
+		timer = (std::min)(timer - interval, interval); // 大きく進んでも、続けて撃たない
+		return result;
+	}
+	const float chargeStart = interval - windup;
+	result.charge = windup > 0.0f ? (std::clamp)((timer - chargeStart) / windup, 0.0f, 1.0f) : 0.0f;
+	return result;
+}
+
 } // namespace Shooter

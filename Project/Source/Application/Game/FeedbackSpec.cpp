@@ -50,6 +50,9 @@ FeedbackSpec GetFeedbackSpec(FeedbackType type) {
 	case FeedbackType::kPlayerHit:     return { SeId::kPlayerHit, EffectId::kPlayerHit };
 	case FeedbackType::kPlayerDied:    return { SeId::kPlayerHit, EffectId::kPlayerDeath };
 	case FeedbackType::kPhaseCleared:  return { SeId::kPhaseClear, EffectId::kPhaseClear };
+	case FeedbackType::kEnemyFired:    return { SeId::kEnemyShot, EffectId::kEnemyMuzzle };
+	case FeedbackType::kEnemyShotBounced: return { SeId::kNone, EffectId::kEnemyShotSpark };
+	case FeedbackType::kEnemyShotVanished: return { SeId::kNone, EffectId::kEnemyShotPuff };
 	}
 	return {};
 }
@@ -235,6 +238,41 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.endColor = { 1.0f, 0.65f, 0.1f, 0.0f };
 		b.positionJitter = { 0.3f, 0.5f, 0.3f };
 		b.drag = 2.2f;
+		break;
+
+	case EffectId::kEnemyMuzzle: // 前へ、短く飛ぶ、橙の閃光（撃たれたことが分かるように）
+		b.count = 16;
+		b.speedMin = 2.0f; b.speedMax = 7.0f;
+		b.lifetimeMin = 0.1f; b.lifetimeMax = 0.22f;
+		b.sizeMin = 0.3f; b.sizeMax = 0.5f;
+		b.endSizeRatio = 0.2f;
+		b.startColor = { 1.0f, 0.75f, 0.35f, 1.0f };
+		b.endColor = { 1.0f, 0.3f, 0.05f, 0.0f };
+		b.direction = direction;
+		b.spreadAngle = ToRadians(40.0f);
+		break;
+
+	case EffectId::kEnemyShotSpark: // 壁の面から、跳ね返るように散る、赤みの橙の火花
+		b.count = 14;
+		b.speedMin = 2.0f; b.speedMax = 6.0f;
+		b.lifetimeMin = 0.12f; b.lifetimeMax = 0.25f;
+		b.sizeMin = 0.18f; b.sizeMax = 0.32f;
+		b.endSizeRatio = 0.0f;
+		b.startColor = { 1.0f, 0.6f, 0.25f, 1.0f };
+		b.endColor = { 1.0f, 0.15f, 0.05f, 0.0f };
+		b.direction = direction;
+		b.spreadAngle = ToRadians(70.0f);
+		break;
+
+	case EffectId::kEnemyShotPuff: // その場で、橙の光が、小さく広がって消える
+		b.count = 12;
+		b.speedMin = 0.5f; b.speedMax = 2.0f;
+		b.lifetimeMin = 0.2f; b.lifetimeMax = 0.4f;
+		b.sizeMin = 0.25f; b.sizeMax = 0.45f;
+		b.endSizeRatio = 0.2f;
+		b.startColor = { 1.0f, 0.55f, 0.15f, 0.9f };
+		b.endColor = { 1.0f, 0.2f, 0.05f, 0.0f };
+		b.drag = 2.5f;
 		break;
 	}
 	return b;

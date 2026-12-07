@@ -20,6 +20,7 @@ enum class SeId {
 	kRecall,     //!< 弾を呼び戻す
 	kCatch,      //!< 呼び戻した弾を受け止める
 	kBulletStop, //!< 弾が止まって、回収待ちになる
+	kEnemyShot,  //!< 砲台が弾を撃つ
 	kCount,
 };
 
