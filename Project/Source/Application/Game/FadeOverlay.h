@@ -2,7 +2,7 @@
 #include <memory>
 #include "ScreenFade.h"
 #include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 
 namespace Shooter {
 

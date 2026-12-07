@@ -4,6 +4,7 @@
 #include "FeedbackSpec.h"
 #include "ShooterConfig.h"
 #include "../../Engine/DebugTools/DebugDraw.h"
+#include "../../Engine/Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -53,10 +54,10 @@ Vector3 LegDirection(const BulletLeg& leg, const Vector3& velocity) {
 
 void BulletManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
 	params_ = params;
-	auto sphere = assetFactory->CreatePrimitiveModelData(PrimitiveType::kSphere);
+	auto sphere = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
 	pool_ = std::make_unique<ObjectPool<Bullet>>(capacity, [&](size_t) {
 		Bullet bullet;
-		bullet.model = assetFactory->CreateModelInstance(sphere);
+		bullet.model = assetFactory->CreateObject3d(sphere);
 		// 殻: 光を受けず（陰影も艶も出さず）、縁の光だけで形を見せる。
 		// 球: 光を受けて、陰影と艶のハイライトで、立体感を出す（大きさと色は、撃つときに、跳弾の段階に合わせる）
 		bullet.model->GetMaterial().SetEnableLighting(!kBulletShellStyle);
@@ -284,9 +285,9 @@ void BulletManager::Update(float deltaTime, const std::array<AABB, 4>& walls, En
 	}
 }
 
-void BulletManager::Draw(const Matrix4x4& viewProjection) {
+void BulletManager::Draw() {
 	for (Bullet& bullet : *pool_) {
-		bullet.model->Draw(viewProjection);
+		bullet.model->Draw();
 	}
 }
 

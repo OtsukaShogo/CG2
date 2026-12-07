@@ -1,5 +1,5 @@
 #include "ParticleEffectSystem.h"
-#include "ModelData.h"
+#include "Model.h"
 #include "ParticleSystem.h" // ParticleForGPU（炎のパーティクルと、同じシェーダーを使うので、同じ構造）
 #include "../Core/D3D12Util.h"
 #include "../Core/PipelineStateManager.h"
@@ -100,12 +100,12 @@ void ParticleEffectSystem::Update(const Matrix4x4& viewProjection, const Matrix4
 
 void ParticleEffectSystem::Draw(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers) {
 	// 粒が0個のDrawは、デバッグレイヤーで警告になるので、描かない
-	if (drawCount_ == 0 || !modelData_) {
+	if (drawCount_ == 0 || !model_) {
 		return;
 	}
 	commandList->SetGraphicsRootDescriptorTable(static_cast<UINT>(PipelineStateManager::RootParameter::kInstancing), srvHandleGPU_[currentFrame_]);
 	material_.Bind(commandList, constantBuffers);
-	modelData_->GetMesh().Draw(commandList, drawCount_);
+	model_->GetMesh().Draw(commandList, drawCount_);
 }
 
 } // namespace Engine

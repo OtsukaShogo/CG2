@@ -1,5 +1,5 @@
 #include "TestFramework.h"
-#include "Source/Engine/Utility/Json.h"
+#include "Source/Engine/Serialization/Json.h"
 
 #include <cmath>
 #include <string>

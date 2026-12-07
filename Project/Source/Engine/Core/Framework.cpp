@@ -81,8 +81,12 @@ void Framework::Initialize() {
 	cameraMgr_ = CameraManager::GetInstance();
 	cameraMgr_->Initialize();
 
+	// === Object3d ===
+	object3dCommon_.Initialize(dx_->GetFrameContext(), psoMgr_.get(), cameraMgr_);
+	assetFactory_.SetObject3dCommon(&object3dCommon_);
+
 	// === Asset ===
-	assetManager_.Initialize(&assetFactory_);
+	ModelManager::GetInstance()->Initialize(&assetFactory_);
 
 	sceneMgr_.Initialize(this);
 
@@ -127,6 +131,7 @@ void Framework::Update() {
 	if (sceneMgr_.HasPendingChange()) {
 		dx_->WaitIdle(); // 旧シーンのリソースをGPUが使用中でないことを保証する
 		dx_->BeginUpload();
+		object3dCommon_.ResetLight(); // 前のシーンのライト設定を引き継がない
 		sceneMgr_.ApplyPendingChange();
 		dx_->FlushCommands();
 		TextureManager::GetInstance()->ReleaseUploadBuffers();
@@ -191,7 +196,8 @@ void Framework::Finalize() {
 	OnFinalize();
 
 	spriteCommon_.Finalize(); // スプライト共有の四角形メッシュ
-	assetManager_.Clear(); // ModelData（メッシュ・テクスチャ）を解放
+	object3dCommon_.Finalize();
+	ModelManager::GetInstance()->Finalize(); // Model（メッシュ・テクスチャ）を解放（TextureManagerより先）
 	TextureManager::GetInstance()->Finalize(); // デフォルトテクスチャ・キャッシュを解放
 	audio_->Finalize();
 	input_->Finalize();

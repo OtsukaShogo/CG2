@@ -4,7 +4,7 @@
 #include "CombatMath.h"
 #include "GameParams.h"
 #include "../../Engine/Collision/Collision3D.h"
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 #include "../../Engine/Math/Matrix4x4.h"
 #include "../../Engine/Math/Vector3.h"
 
@@ -68,7 +68,7 @@ public:
 	/// <summary>
 	/// 描画する。無敵の間は、点滅する
 	/// </summary>
-	void Draw(const Engine::Matrix4x4& viewProjection);
+	void Draw();
 
 	/// <summary>
 	/// 当たり判定のカプセル
@@ -121,7 +121,7 @@ private:
 	/// 宇宙船の部品1つ。位置・向きは、自機の位置と向きからの、ずれで持つ
 	/// </summary>
 	struct ShipPart {
-		std::unique_ptr<Engine::Model> model;
+		std::unique_ptr<Engine::Object3d> model;
 		Engine::Vector3 offset = { 0.0f, 0.0f, 0.0f }; // 自機から見た位置（x: 右、y: 上、z: 前）
 		Engine::Vector3 scale = { 1.0f, 1.0f, 1.0f };
 		float yaw = 0.0f;                              // 自機の向きに足す、向き（翼の後退角）
@@ -137,7 +137,7 @@ private:
 	std::vector<ShipPart> slots_;  // 玉の受け口（最大の数だけ作り、同時に飛べる数だけ使う）
 	ShipPart canopy_;              // 風防
 	ShipPart tray_;                // 受け口の下の受け皿
-	std::unique_ptr<Engine::Model> ring_; // 足元の光る輪
+	std::unique_ptr<Engine::Object3d> ring_; // 足元の光る輪
 
 	// 武器の状態（SetWeaponState で受け取る）
 	int loadedShots_ = 0;

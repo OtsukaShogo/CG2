@@ -61,7 +61,7 @@ bool OnSurface(const OBB& obb, const Vector3& p, float eps = 1e-3f) {
 // ---- 形の作成 ----
 
 TEST_CASE(Collision3D_MakeOBBMatchesModelTransform) {
-	// 見た目の Model（MakeAffineMatrix）と、同じ位置・向きの判定になる
+	// 見た目の Object3d（MakeAffineMatrix）と、同じ位置・向きの判定になる
 	Vector3 scale = V(2, 4, 6), euler = V(0.4f, -0.9f, 1.3f), translate = V(5, -6, 7);
 	Matrix4x4 world = MakeAffineMatrix(scale, euler, translate);
 	OBB obb = MakeOBB(translate, V(1, 2, 3), euler); // 大きさ1の立方体を scale 倍 → 半分の長さは scale/2

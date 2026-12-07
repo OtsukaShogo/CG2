@@ -14,7 +14,7 @@ constexpr uint32_t kFrameCount = 2;
 
 /// <summary>
 /// 「今フレームで使うべきコマンドリスト」などを保持するだけの共有オブジェクト。
-/// DirectXCommonがフレームの開始時に中身を更新し、Model/Spriteなど描画側はこれを
+/// DirectXCommonがフレームの開始時に中身を更新し、Object3d/Spriteなど描画側はこれを
 /// 生成時に1度だけ受け取って保持しておくことで、Draw()の引数からcommandListを省略できる。
 /// </summary>
 struct FrameContext {

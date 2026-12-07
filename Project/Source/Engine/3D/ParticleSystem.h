@@ -12,7 +12,7 @@
 
 namespace Engine {
 
-class ModelData;
+class Model;
 
 struct Particle {
 	WorldTransform transform;
@@ -82,8 +82,8 @@ public:
 	/// <summary>
 	/// 描画に使うメッシュデータ（共有描画データ）を設定する
 	/// </summary>
-	/// <param name="modelData">参照するModelData</param>
-	void SetModelData(std::shared_ptr<const ModelData> modelData) { modelData_ = std::move(modelData); }
+	/// <param name="model">参照するModel</param>
+	void SetModel(std::shared_ptr<const Model> model) { model_ = std::move(model); }
 
 	/// <summary>
 	/// テクスチャのGPUディスクリプタハンドルを設定する
@@ -139,7 +139,7 @@ private:
 	Emitter emitter_{};
 
 	Material material_;
-	std::shared_ptr<const ModelData> modelData_;
+	std::shared_ptr<const Model> model_;
 };
 
 } // namespace Engine

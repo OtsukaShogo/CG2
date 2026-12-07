@@ -4,7 +4,6 @@
 #include "../../Engine/Scene/Scene.h"
 #include "../../Engine/3D/Camera.h"
 #include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Graphics/Light.h"
 #include "../Game/Arena.h"
 #include "../Game/FadeOverlay.h"
 #include "../Game/BulletManager.h"
@@ -191,7 +190,6 @@ private:
 	Shooter::EnemyShotManager enemyShots_; // 砲台が撃った弾
 	Shooter::EffectManager effects_;
 	Shooter::FeedbackQueue feedback_;
-	Engine::Light light_;
 	Shooter::Reticle reticle_; // 照準（スコープのような印と、自機から照準までの点線）
 
 	// HUD（残機のハート）と、倒れたときの画面の色（フォントがなくても、Releaseでも出せるよう、スプライトで作る）

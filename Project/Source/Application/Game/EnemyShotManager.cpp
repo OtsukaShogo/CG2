@@ -2,6 +2,7 @@
 #include <cmath>
 #include "CombatMath.h"
 #include "../../Engine/DebugTools/DebugDraw.h"
+#include "../../Engine/Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -21,10 +22,10 @@ constexpr float kPulseAmount = 0.12f; // 明滅で、大きさが変わる割合
 
 void EnemyShotManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
 	params_ = params;
-	auto sphere = assetFactory->CreatePrimitiveModelData(PrimitiveType::kSphere);
+	auto sphere = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
 	pool_ = std::make_unique<ObjectPool<Shot>>(capacity, [&](size_t) {
 		Shot shot;
-		shot.model = assetFactory->CreateModelInstance(sphere);
+		shot.model = assetFactory->CreateObject3d(sphere);
 		// 光を受けず、色のまま明るく見せ、縁を白く光らせる
 		shot.model->GetMaterial().SetEnableLighting(false);
 		shot.model->GetMaterial().SetRim(kShotRimColor, kShotRimStrength, kShotRimPower);
@@ -99,9 +100,9 @@ void EnemyShotManager::SyncModel(Shot& shot) const {
 	shot.model->SetColor(shot.state.bounces > 0 ? kBouncedColor : kShotColor);
 }
 
-void EnemyShotManager::Draw(const Matrix4x4& viewProjection) {
+void EnemyShotManager::Draw() {
 	for (Shot& shot : *pool_) {
-		shot.model->Draw(viewProjection);
+		shot.model->Draw();
 	}
 }
 

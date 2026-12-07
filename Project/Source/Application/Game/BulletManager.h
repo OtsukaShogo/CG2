@@ -6,7 +6,7 @@
 #include "GameParams.h"
 #include "ShootingMath.h"
 #include "../../Engine/Containers/ObjectPool.h"
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 #include "../../Engine/Math/Matrix4x4.h"
 
 namespace Engine { class DebugDraw; }
@@ -80,7 +80,7 @@ public:
 	/// <summary>
 	/// 飛んでいる弾を描画する
 	/// </summary>
-	void Draw(const Engine::Matrix4x4& viewProjection);
+	void Draw();
 
 	/// <summary>
 	/// 弾の判定（球）を、デバッグ表示に追加する
@@ -99,7 +99,7 @@ public:
 
 private:
 	struct Bullet {
-		std::unique_ptr<Engine::Model> model;
+		std::unique_ptr<Engine::Object3d> model;
 		BulletState state;
 		float trailTimer = 0.0f;    // 軌跡を出してからの時間
 		int shownBounces = -1;      // 見た目（大きさ・色）を合わせた、跳ね返りの回数（-1 は、まだ合わせていない）

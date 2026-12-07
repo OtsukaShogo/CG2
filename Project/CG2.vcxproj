@@ -157,8 +157,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Audio\AudioManager.cpp" />
-    <ClCompile Include="Source\Engine\Graphics\AssetFactory.cpp" />
-    <ClCompile Include="Source\Engine\Graphics\AssetManager.cpp" />
+    <ClCompile Include="Source\Engine\Asset\AssetFactory.cpp" />
+    <ClCompile Include="Source\Engine\Asset\ModelManager.cpp" />
+    <ClCompile Include="Source\Engine\Graphics\AssetPath.cpp" />
     <ClCompile Include="Source\Engine\3D\Camera.cpp" />
     <ClCompile Include="Source\Engine\3D\CameraManager.cpp" />
     <ClCompile Include="Source\Engine\Core\ConvertString.cpp" />
@@ -211,7 +212,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\3D\ParticleEffectSystem.cpp" />
     <ClCompile Include="Source\Engine\Collision\Collision2D.cpp" />
     <ClCompile Include="Source\Engine\Collision\Collision3D.cpp" />
-    <ClCompile Include="Source\Engine\Utility\Json.cpp" />
+    <ClCompile Include="Source\Engine\Serialization\Json.cpp" />
     <ClCompile Include="Source\Engine\DebugTools\DebugDraw.cpp" />
     <ClCompile Include="Source\Engine\DebugTools\DebugShapes.cpp" />
     <ClCompile Include="Source\Application\main.cpp">
@@ -263,8 +264,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\Graphics\Material.cpp" />
     <ClCompile Include="Source\Engine\Math\Matrix4x4.cpp" />
     <ClCompile Include="Source\Engine\Graphics\Mesh.cpp" />
+    <ClCompile Include="Source\Engine\3D\Object3d.cpp" />
+    <ClCompile Include="Source\Engine\3D\Object3dCommon.cpp" />
     <ClCompile Include="Source\Engine\3D\Model.cpp" />
-    <ClCompile Include="Source\Engine\3D\ModelData.cpp" />
     <ClCompile Include="Source\Engine\3D\ParticleSystem.cpp" />
     <ClCompile Include="Source\Engine\Core\PipelineStateManager.cpp" />
     <ClCompile Include="Source\Engine\Math\Quaternion.cpp" />
@@ -279,8 +281,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Engine\Audio\AudioManager.h" />
-    <ClInclude Include="Source\Engine\Graphics\AssetFactory.h" />
-    <ClInclude Include="Source\Engine\Graphics\AssetManager.h" />
+    <ClInclude Include="Source\Engine\Asset\AssetFactory.h" />
+    <ClInclude Include="Source\Engine\Asset\ModelManager.h" />
+    <ClInclude Include="Source\Engine\Graphics\AssetPath.h" />
     <ClInclude Include="Source\Engine\3D\Camera.h" />
     <ClInclude Include="Source\Engine\3D\CameraManager.h" />
     <ClInclude Include="Source\Engine\Core\ConvertString.h" />
@@ -351,7 +354,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\3D\ParticleEffectSystem.h" />
     <ClInclude Include="Source\Engine\Collision\Collision2D.h" />
     <ClInclude Include="Source\Engine\Collision\Collision3D.h" />
-    <ClInclude Include="Source\Engine\Utility\Json.h" />
+    <ClInclude Include="Source\Engine\Serialization\Json.h" />
     <ClInclude Include="Source\Engine\DebugTools\DebugDraw.h" />
     <ClInclude Include="Source\Engine\Containers\ObjectPool.h" />
     <ClInclude Include="Source\Engine\DebugTools\DebugShapes.h" />
@@ -359,8 +362,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Math\Matrix3x3.h" />
     <ClInclude Include="Source\Engine\Math\Matrix4x4.h" />
     <ClInclude Include="Source\Engine\Graphics\Mesh.h" />
+    <ClInclude Include="Source\Engine\3D\Object3d.h" />
+    <ClInclude Include="Source\Engine\3D\Object3dCommon.h" />
     <ClInclude Include="Source\Engine\3D\Model.h" />
-    <ClInclude Include="Source\Engine\3D\ModelData.h" />
     <ClInclude Include="Source\Engine\3D\ParticleSystem.h" />
     <ClInclude Include="Source\Engine\Core\PipelineStateManager.h" />
     <ClInclude Include="Source\Engine\Math\Random.h" />

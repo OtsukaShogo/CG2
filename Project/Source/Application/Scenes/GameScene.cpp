@@ -174,7 +174,7 @@ void GameScene::Initialize() {
 	}
 
 	// 斜めから見るので、光は、手前上から奥へ向かう向きにして、箱の側面にも陰影が出るようにする
-	light_.GetDirectionalLight()->direction = Normalize(Vector3{ -0.4f, -1.0f, 0.6f });
+	framework->GetObject3dCommon()->GetLight().GetDirectionalLight()->direction = Normalize(Vector3{ -0.4f, -1.0f, 0.6f });
 
 	SetupCamera();
 
@@ -849,25 +849,17 @@ void GameScene::UpdateGameplay(float deltaTime) {
 
 void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	Framework* framework = GetFramework();
-	const Matrix4x4& viewProjection = framework->GetCameraManager()->GetViewProjection();
-
-	// 不透明なモデルを、ブレンドなしで描く
-	framework->GetPipelineStateManager()->SetPipeline(commandList, PipelineStateManager::kObject3D, BlendMode::kNone);
 	ConstantBufferAllocator& constantBuffers = *framework->GetDirectX()->GetFrameContext()->constantBuffers;
-	commandList->SetGraphicsRootConstantBufferView(
-		static_cast<UINT>(PipelineStateManager::RootParameter::kDirectionalLight), light_.GetDirectionalLightAddress(constantBuffers));
 
-	commandList->SetGraphicsRootConstantBufferView(
-		static_cast<UINT>(PipelineStateManager::RootParameter::kCamera),
-		framework->GetCameraManager()->GetActiveCamera()->GetCameraAddress(constantBuffers));
-
-	arena_.Draw(viewProjection);
-	reticle_.Draw(viewProjection);
-	player_.Draw(viewProjection);
-	bullets_.Draw(viewProjection);
-	enemies_.Draw(viewProjection);
-	enemyShots_.Draw(viewProjection);
-	effects_.Draw(framework, commandList, constantBuffers, light_.GetDirectionalLightAddress(constantBuffers)); // 火花・爆発（加算ブレンド）
+	// 不透明なモデルを、ブレンドなしで描く（パイプライン・ライト・カメラは Object3dCommon がセットする）
+	framework->GetObject3dCommon()->PreDraw(BlendMode::kNone);
+	arena_.Draw();
+	reticle_.Draw();
+	player_.Draw();
+	bullets_.Draw();
+	enemies_.Draw();
+	enemyShots_.Draw();
+	effects_.Draw(framework, commandList, constantBuffers); // 火花・爆発（加算ブレンド）
 
 	// HUD: 半透明に重ねるので、通常のブレンドで描く
 	framework->GetSpriteCommon()->PreDraw(BlendMode::kNormal);

@@ -1,48 +1,50 @@
 #include "Model.h"
-#include "ModelData.h"
-#include "../Math/TransformMatrix.h"
-#include "../Core/PipelineStateManager.h"
-#include "../Graphics/ConstantBufferAllocator.h"
+
+#include "../Core/DebugUtil.h"
 
 namespace Engine {
 
-Model::Model() {}
+std::shared_ptr<Model> Model::CreateFromObj(
+    const std::string& directoryPath,
+    const std::string& filename,
+    ID3D12Device* device,
+    ID3D12GraphicsCommandList* commandList,
+    ID3D12DescriptorHeap* srvHeap,
+    uint32_t descriptorSizeSRV) {
+    auto model = std::make_shared<Model>();
 
-Model::~Model() {}
+    // Mesh生成（OBJファイル読み込み）。読み込めなかった場合は、見た目で気付けるよう球で代用する
+    if (!model->mesh_.LoadObjFile(directoryPath, filename)) {
+        DebugUtil::Log("[Model] モデルを読み込めなかったため、球で代用します: " + directoryPath + "/" + filename + "\n");
+        model->mesh_.CreateSphere();
+    }
+    model->mesh_.Upload(device);
 
-std::unique_ptr<Model> Model::CreateInstance(
-    std::shared_ptr<const ModelData> modelData,
-    std::shared_ptr<const FrameContext> frameContext) {
-    auto model = std::make_unique<Model>();
-
-    // マテリアル（インスタンス固有。色やUV変換を個別に持たせる。GPUリソースは持たないので生成コストは小さい）
-    model->material_.SetTexture(modelData->GetTexture());
-
-    model->modelData_ = std::move(modelData);
-    model->frameContext_ = std::move(frameContext);
+    // OBJのmtlで指定されたテクスチャを読み込む。指定がない場合は白テクスチャを使う
+    // （GPUへのアップロードが完了するまでtextureを生かしておく必要があるため、Model側で保持する）
+    const std::string& texturePath = model->mesh_.GetTextureFilePath();
+    if (texturePath.empty()) {
+        model->texture_ = TextureManager::GetInstance()->GetWhiteTexture();
+    } else {
+        model->texture_ = TextureManager::GetInstance()->LoadTexture(
+            texturePath, device, commandList, srvHeap, descriptorSizeSRV);
+    }
 
     return model;
 }
 
-void Model::Draw(const Matrix4x4& viewProjection) {
-    ID3D12GraphicsCommandList* commandList = frameContext_->commandList;
-    ConstantBufferAllocator& constantBuffers = *frameContext_->constantBuffers;
+std::shared_ptr<Model> Model::CreateSphere(ID3D12Device* device) {
+    return CreatePrimitive(PrimitiveType::kSphere, device);
+}
 
-    // ワールド行列を作り直し、ビュープロジェクションと合成してWVP定数バッファへ書き込む
-    // （定数バッファは描画ごとにアロケータから切り出すので、同じフレーム内で何度描いても上書きされない）
-    Matrix4x4 worldMatrix = MakeAffineMatrix(
-        worldTransform_.scale,
-        worldTransform_.rotate,
-        worldTransform_.translate
-    );
-    TransformationMatrix wvp;
-    wvp.WVP = Multiply(worldMatrix, viewProjection);
-    wvp.World = worldMatrix;
+std::shared_ptr<Model> Model::CreatePrimitive(PrimitiveType type, ID3D12Device* device) {
+    auto model = std::make_shared<Model>();
 
-    commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kWVP), constantBuffers.Upload(wvp));
+    model->mesh_.SetMeshData(MakePrimitiveMeshData(type));
+    model->mesh_.Upload(device);
+    model->texture_ = TextureManager::GetInstance()->GetWhiteTexture(); // 色だけで描画できるように白を使う
 
-    material_.Bind(commandList, constantBuffers);
-    modelData_->GetMesh().Draw(commandList);
+    return model;
 }
 
 } // namespace Engine

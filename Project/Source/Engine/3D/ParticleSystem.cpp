@@ -2,7 +2,7 @@
 #include "../Core/D3D12Util.h"
 #include "../Math/Matrix4x4.h"
 #include "../Graphics/TextureManager.h"
-#include "ModelData.h"
+#include "Model.h"
 #include "../Core/PipelineStateManager.h"
 #include "../Math/Random.h"
 #include <algorithm>
@@ -204,7 +204,7 @@ void ParticleSystem::Draw(ID3D12GraphicsCommandList* commandList, ConstantBuffer
 	}
 	commandList->SetGraphicsRootDescriptorTable(static_cast<UINT>(PipelineStateManager::RootParameter::kInstancing), instancingSrvHandleGPU_[currentFrame_]);
 	material_.Bind(commandList, constantBuffers);
-	modelData_->GetMesh().Draw(commandList, numInstance);
+	model_->GetMesh().Draw(commandList, numInstance);
 }
 
 // エミッタの設定に従って、パーティクルを emitter.count 個生成する

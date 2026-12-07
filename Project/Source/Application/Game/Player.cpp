@@ -6,6 +6,7 @@
 #include "../../Engine/DebugTools/DebugDraw.h"
 #include <algorithm>
 #include <cmath>
+#include "../../Engine/Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -42,8 +43,8 @@ const Vector4 kSlotEmptyColor = { 0.02f, 0.05f, 0.1f, 1.0f };// 空の受け口:
 const Vector4 kTrayColor = { 0.13f, 0.22f, 0.34f, 1.0f };    // 受け皿: 暗い青（玉と、空の穴の、背景になる）
 
 // 光を受けない（色のまま明るく見える）モデル
-std::unique_ptr<Model> CreateGlowModel(AssetFactory* assetFactory, const std::shared_ptr<ModelData>& data, const Vector4& color) {
-	std::unique_ptr<Model> model = assetFactory->CreateModelInstance(data);
+std::unique_ptr<Object3d> CreateGlowModel(AssetFactory* assetFactory, const std::shared_ptr<Model>& data, const Vector4& color) {
+	std::unique_ptr<Object3d> model = assetFactory->CreateObject3d(data);
 	model->SetColor(color);
 	model->GetMaterial().SetEnableLighting(false);
 	return model;
@@ -59,13 +60,13 @@ void Player::Initialize(AssetFactory* assetFactory, const Vector3& startPosition
 	health_ = MakeHealth(params_->player.maxHp);
 
 	// フォーク型の宇宙船: 箱と球を組み合わせ、弾の高さに浮かべる（弾は、2本の胴の間から撃ち出す）
-	auto box = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
-	auto sphere = assetFactory->CreatePrimitiveModelData(PrimitiveType::kSphere);
-	auto cylinder = assetFactory->CreatePrimitiveModelData(PrimitiveType::kCylinder);
+	auto box = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
+	auto sphere = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
+	auto cylinder = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kCylinder);
 	const float y = Config::kBulletHeight;
 	const float boomLength = kBoomFront - kBoomBack;
 	const float boomCenter = (kBoomFront + kBoomBack) * 0.5f;
-	auto addPart = [&](std::vector<ShipPart>& list, const std::shared_ptr<ModelData>& data, const Vector4& color, const Vector3& offset, const Vector3& scale, float yaw) {
+	auto addPart = [&](std::vector<ShipPart>& list, const std::shared_ptr<Model>& data, const Vector4& color, const Vector3& offset, const Vector3& scale, float yaw) {
 		ShipPart part;
 		part.model = CreateGlowModel(assetFactory, data, color);
 		part.offset = offset;
@@ -103,7 +104,7 @@ void Player::Initialize(AssetFactory* assetFactory, const Vector3& startPosition
 	canopy_.scale = Vector3{ 0.11f, 0.07f, 0.2f };
 
 	// 足元の輪: 床に置く、薄く広い円盤（暗い水色。床の上で、自機の位置が分かりやすいように）
-	ring_ = assetFactory->CreateModelInstance(cylinder); // 床に落ちる影の代わり（浮いている高さが分かる）
+	ring_ = assetFactory->CreateObject3d(cylinder); // 床に落ちる影の代わり（浮いている高さが分かる）
 	ring_->GetScale() = Vector3{ Config::kPlayerRadius * 3.2f, 0.02f, Config::kPlayerRadius * 3.2f };
 	ring_->SetColor(Vector4{ 0.08f, 0.4f, 0.55f, 1.0f });
 	ring_->GetMaterial().SetEnableLighting(false);
@@ -234,23 +235,23 @@ void Player::Teleport(const Vector3& position) {
 	SyncModels();
 }
 
-void Player::Draw(const Matrix4x4& viewProjection) {
+void Player::Draw() {
 	// 無敵の間は、点滅して、被弾が分かるようにする
-	ring_->Draw(viewProjection); // 足元の輪は、点滅させない（位置を見失わないように）
+	ring_->Draw(); // 足元の輪は、点滅させない（位置を見失わないように）
 	if (!IsBlinkVisible(health_.invulnerableTime, Config::kBlinkPeriod)) {
 		return;
 	}
 	for (ShipPart& part : hull_) {
-		part.model->Draw(viewProjection);
+		part.model->Draw();
 	}
 	for (ShipPart& part : lights_) {
-		part.model->Draw(viewProjection);
+		part.model->Draw();
 	}
-	tray_.model->Draw(viewProjection);
+	tray_.model->Draw();
 	for (int i = 0; i < slotCount_; ++i) {
-		slots_[static_cast<size_t>(i)].model->Draw(viewProjection);
+		slots_[static_cast<size_t>(i)].model->Draw();
 	}
-	canopy_.model->Draw(viewProjection);
+	canopy_.model->Draw();
 }
 
 Capsule Player::GetCapsule() const {

@@ -59,10 +59,13 @@
     <Filter Include="Source\Engine\3D">
       <UniqueIdentifier>{fd785216-70af-44df-baf6-0a4f3c041d64}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Engine\Asset">
+      <UniqueIdentifier>{7c3e9a52-4d1b-4f86-a0e2-5b9d7f1c3e64}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source\Engine\Containers">
       <UniqueIdentifier>{e2f6a9c4-3b71-4d58-9a0e-6c1d8f4b7a23}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Source\Engine\Utility">
+    <Filter Include="Source\Engine\Serialization">
       <UniqueIdentifier>{1dda702e-7432-4ae1-901b-6a7b3a9b5ba1}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
@@ -124,10 +127,13 @@
     <ClCompile Include="Source\Engine\Graphics\TextureManager.cpp">
       <Filter>Source\Engine\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\Graphics\AssetFactory.cpp">
-      <Filter>Source\Engine\Graphics</Filter>
+    <ClCompile Include="Source\Engine\Asset\AssetFactory.cpp">
+      <Filter>Source\Engine\Asset</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\Graphics\AssetManager.cpp">
+    <ClCompile Include="Source\Engine\Asset\ModelManager.cpp">
+      <Filter>Source\Engine\Asset</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Graphics\AssetPath.cpp">
       <Filter>Source\Engine\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\Core\ShaderManager.cpp">
@@ -187,8 +193,8 @@
     <ClCompile Include="Source\Application\Game\TutorialOverlay.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\Utility\Json.cpp">
-      <Filter>Source\Engine\Utility</Filter>
+    <ClCompile Include="Source\Engine\Serialization\Json.cpp">
+      <Filter>Source\Engine\Serialization</Filter>
     </ClCompile>
     <ClCompile Include="Source\Application\Game\ScreenFade.cpp">
       <Filter>Source\Application\Game</Filter>
@@ -313,10 +319,13 @@
     <ClCompile Include="Source\Engine\3D\DebugCamera.cpp">
       <Filter>Source\Engine\3D</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\3D\Model.cpp">
+    <ClCompile Include="Source\Engine\3D\Object3d.cpp">
       <Filter>Source\Engine\3D</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\3D\ModelData.cpp">
+    <ClCompile Include="Source\Engine\3D\Object3dCommon.cpp">
+      <Filter>Source\Engine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\3D\Model.cpp">
       <Filter>Source\Engine\3D</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\3D\ParticleSystem.cpp">
@@ -411,10 +420,13 @@
     <ClInclude Include="Source\Engine\Graphics\TextureManager.h">
       <Filter>Source\Engine\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\Graphics\AssetFactory.h">
-      <Filter>Source\Engine\Graphics</Filter>
+    <ClInclude Include="Source\Engine\Asset\AssetFactory.h">
+      <Filter>Source\Engine\Asset</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\Graphics\AssetManager.h">
+    <ClInclude Include="Source\Engine\Asset\ModelManager.h">
+      <Filter>Source\Engine\Asset</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Graphics\AssetPath.h">
       <Filter>Source\Engine\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\ShooterConfig.h">
@@ -456,8 +468,8 @@
     <ClInclude Include="Source\Application\Game\TutorialOverlay.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\Utility\Json.h">
-      <Filter>Source\Engine\Utility</Filter>
+    <ClInclude Include="Source\Engine\Serialization\Json.h">
+      <Filter>Source\Engine\Serialization</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\ScreenFade.h">
       <Filter>Source\Application\Game</Filter>
@@ -621,10 +633,13 @@
     <ClInclude Include="Source\Engine\3D\DebugCamera.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\3D\Model.h">
+    <ClInclude Include="Source\Engine\3D\Object3d.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\3D\ModelData.h">
+    <ClInclude Include="Source\Engine\3D\Object3dCommon.h">
+      <Filter>Source\Engine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\3D\Model.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\3D\ParticleSystem.h">

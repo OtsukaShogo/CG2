@@ -91,7 +91,7 @@ struct RayHit3D {
 
 /// <summary>
 /// 中心・各軸方向の半分の長さ・向き（オイラー角。MakeAffineMatrix と同じ X→Y→Z の順）から、OBBを作る。
-/// Modelの座標・スケール・回転から、見た目と同じ向きの判定を作るのに使う
+/// Object3dの座標・スケール・回転から、見た目と同じ向きの判定を作るのに使う
 /// </summary>
 [[nodiscard]] OBB MakeOBB(const Vector3& center, const Vector3& halfExtents, const Vector3& eulerRadians);
 

@@ -7,7 +7,7 @@
 #include "GameParams.h"
 #include "ShootingMath.h"
 #include "../../Engine/Containers/ObjectPool.h"
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 #include "../../Engine/Math/AABB.h"
 #include "../../Engine/Math/Matrix4x4.h"
 
@@ -41,7 +41,7 @@ public:
 	/// <returns>自機に当たった弾があったか（当たった弾は、消える）</returns>
 	bool Update(float deltaTime, const std::array<Engine::AABB, 4>& walls, const Engine::Capsule& playerCapsule, bool playerHittable, FeedbackQueue& feedback);
 
-	void Draw(const Engine::Matrix4x4& viewProjection);
+	void Draw();
 
 	/// <summary>
 	/// 弾の判定（球）を、デバッグ表示に追加する
@@ -62,7 +62,7 @@ public:
 
 private:
 	struct Shot {
-		std::unique_ptr<Engine::Model> model;
+		std::unique_ptr<Engine::Object3d> model;
 		BulletState state;
 	};
 

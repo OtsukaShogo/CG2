@@ -7,6 +7,7 @@
 #include "../../Engine/DebugTools/DebugDraw.h"
 #include <algorithm>
 #include <cmath>
+#include "../../Engine/Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -73,8 +74,8 @@ Vector4 MixColor(const Vector4& a, const Vector4& b, float t) {
 }
 
 // 光を受けない（色のまま明るく見える）モデル
-std::unique_ptr<Model> CreateGlowModel(AssetFactory* assetFactory, const std::shared_ptr<ModelData>& data, const Vector4& color) {
-	std::unique_ptr<Model> model = assetFactory->CreateModelInstance(data);
+std::unique_ptr<Object3d> CreateGlowModel(AssetFactory* assetFactory, const std::shared_ptr<Model>& data, const Vector4& color) {
+	std::unique_ptr<Object3d> model = assetFactory->CreateObject3d(data);
 	model->SetColor(color);
 	model->GetMaterial().SetEnableLighting(false);
 	return model;
@@ -84,8 +85,8 @@ std::unique_ptr<Model> CreateGlowModel(AssetFactory* assetFactory, const std::sh
 
 void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
 	params_ = params;
-	auto box = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
-	auto cylinder = assetFactory->CreatePrimitiveModelData(PrimitiveType::kCylinder);
+	auto box = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
+	auto cylinder = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kCylinder);
 	pool_ = std::make_unique<ObjectPool<Enemy>>(capacity, [&](size_t) {
 		// ネオンの見た目: どれも光を受けず、色のまま明るく見せる
 		Enemy enemy;
@@ -172,7 +173,7 @@ void EnemyManager::SyncModels(Enemy& enemy) {
 		const float spin = turret ? 0.0f : -enemy.age * kBladeSpin;
 		const float angle = spin + kTwoPi * static_cast<float>(i) / static_cast<float>(kBladeCount) + (turret ? kTwoPi / 6.0f : 0.0f);
 		const Vector3 outward = Vector3{ std::sin(angle), 0.0f, std::cos(angle) };
-		Model& blade = *enemy.blades[static_cast<size_t>(i)];
+		Object3d& blade = *enemy.blades[static_cast<size_t>(i)];
 		blade.GetScale() = Vector3{ 0.1f * scale, 0.06f * scale, 0.34f * scale };
 		if (turret) {
 			blade.GetTranslate() = center + outward * (kBladeRadius * scale) - Vector3{ 0.0f, 0.15f * scale, 0.0f };
@@ -318,18 +319,18 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 	}
 }
 
-void EnemyManager::Draw(const Matrix4x4& viewProjection) {
+void EnemyManager::Draw() {
 	for (Enemy& enemy : *pool_) {
-		enemy.glow->Draw(viewProjection);
-		enemy.rim->Draw(viewProjection);
-		enemy.body->Draw(viewProjection);
-		enemy.core->Draw(viewProjection);
+		enemy.glow->Draw();
+		enemy.rim->Draw();
+		enemy.body->Draw();
+		enemy.core->Draw();
 		for (auto& blade : enemy.blades) {
-			blade->Draw(viewProjection);
+			blade->Draw();
 		}
-		enemy.eye->Draw(viewProjection);
+		enemy.eye->Draw();
 		if (enemy.kind == EnemyKind::kTurret) {
-			enemy.barrel->Draw(viewProjection);
+			enemy.barrel->Draw();
 		}
 	}
 }

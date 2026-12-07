@@ -1,97 +1,75 @@
 #pragma once
 #include <d3d12.h>
-#include <wrl/client.h>
 #include <memory>
-#include "../Math/TransformMatrix.h"
-#include "../Math/WorldTransform.h"
-#include "../Graphics/Material.h"
-#include "../Core/FrameContext.h"
+#include <string>
+
+#include "../Graphics/Mesh.h"
+#include "../Graphics/TextureManager.h"
 
 namespace Engine {
 
-class ModelData;
-
 /// <summary>
-/// ModelDataが持つ描画データを参照し、マテリアル・ワールドトランスフォームなど
-/// インスタンス固有のデータを保持する3Dモデルのインスタンス
+/// 複数のObject3d（3Dオブジェクト）で共有される、モデル1種類分の描画データ（メッシュ・テクスチャ）。
+/// ModelManagerがパス・図形の種類ごとに1つだけ作り、Object3dはshared_ptrでこれを参照する。
 /// </summary>
 class Model {
 public:
-	/// <summary>
-	/// コンストラクタ
-	/// </summary>
-	Model();
+    Model() = default;
+    ~Model() = default;
 
-	/// <summary>
-	/// デストラクタ
-	/// </summary>
-	~Model();
+    Model(const Model&) = delete;
+    Model& operator=(const Model&) = delete;
 
-	/// <summary>
-	/// ModelDataを参照するモデルインスタンスを生成する
-	/// </summary>
-	/// <param name="modelData">参照する共有描画データ（shared_ptrで保持するため、AssetManagerより先に破棄されても問題ない）</param>
-	/// <param name="frameContext">「今フレームで使うべきコマンドリスト」を保持する共有オブジェクト</param>
-	/// <returns>生成したモデル</returns>
-	[[nodiscard]] static std::unique_ptr<Model> CreateInstance(
-		std::shared_ptr<const ModelData> modelData,
-		std::shared_ptr<const FrameContext> frameContext);
+    /// <summary>
+    /// objファイルを読み込んでモデルデータを生成する。
+    /// 読み込めなかった場合はログを出し、球のモデルで代用する（nullptrは返さない）。
+    /// mtllib やテクスチャの指定がないobjは、白テクスチャで描画する
+    /// </summary>
+    /// <param name="directoryPath">objファイルが存在するディレクトリパス</param>
+    /// <param name="filename">読み込むobjファイル名</param>
+    /// <param name="device">D3D12デバイス</param>
+    /// <param name="commandList">テクスチャアップロードに使うコマンドリスト</param>
+    /// <param name="srvHeap">SRV用ディスクリプタヒープ</param>
+    /// <param name="descriptorSizeSRV">SRVディスクリプタ1個分のサイズ</param>
+    /// <returns>生成したモデルデータ</returns>
+    [[nodiscard]] static std::shared_ptr<Model> CreateFromObj(
+        const std::string& directoryPath,
+        const std::string& filename,
+        ID3D12Device* device,
+        ID3D12GraphicsCommandList* commandList,
+        ID3D12DescriptorHeap* srvHeap,
+        uint32_t descriptorSizeSRV);
 
-	/// <summary>
-	/// モデルを描画する
-	/// </summary>
-	/// <param name="viewProjection">適用するビュープロジェクション行列</param>
-	void Draw(const Matrix4x4& viewProjection);
+    /// <summary>
+    /// 球メッシュのモデルデータを生成する（白テクスチャ）
+    /// </summary>
+    /// <param name="device">D3D12デバイス</param>
+    /// <returns>生成したモデルデータ</returns>
+    [[nodiscard]] static std::shared_ptr<Model> CreateSphere(ID3D12Device* device);
 
-public:
+    /// <summary>
+    /// 基本図形（立方体・板・円柱など）のモデルデータを生成する（基準サイズ。白テクスチャ）。
+    /// 大きさはObject3dのスケールで変える
+    /// </summary>
+    /// <param name="type">図形の種類</param>
+    /// <param name="device">D3D12デバイス</param>
+    [[nodiscard]] static std::shared_ptr<Model> CreatePrimitive(PrimitiveType type, ID3D12Device* device);
 
-	/// <summary>
-	/// マテリアルの色を取得する（変更可能）
-	/// </summary>
-	/// <returns>マテリアルの色</returns>
-	Vector4& GetColor() { return material_.GetColor(); }
+    /// <summary>
+    /// メッシュを取得する
+    /// </summary>
+    /// <returns>メッシュ</returns>
+    const Mesh& GetMesh() const { return mesh_; }
 
-	/// <summary>
-	/// 座標を取得する（変更可能）
-	/// </summary>
-	/// <returns>座標</returns>
-	Vector3& GetTranslate() { return worldTransform_.translate; }
-
-	/// <summary>
-	/// 拡大縮小率を取得する（変更可能）
-	/// </summary>
-	/// <returns>拡大縮小率</returns>
-	Vector3& GetScale() { return worldTransform_.scale; }
-
-	/// <summary>
-	/// 回転角を取得する（変更可能）
-	/// </summary>
-	/// <returns>回転角</returns>
-	Vector3& GetRotate() { return worldTransform_.rotate; }
-
-	/// <summary>
-	/// マテリアルの色を設定する
-	/// </summary>
-	/// <param name="color">設定する色</param>
-	void SetColor(const Vector4& color) { material_.SetColor(color); }
-
-	/// <summary>
-	/// テクスチャのGPUディスクリプタハンドルを設定する
-	/// </summary>
-	/// <param name="handle">設定するGPUディスクリプタハンドル</param>
-	void SetTextureHandle(D3D12_GPU_DESCRIPTOR_HANDLE handle) { material_.SetTextureHandle(handle); }
-
-	/// <summary>
-	/// マテリアルを取得する（変更可能）。UV変換（テクスチャの繰り返しなど）や、ライティングの有無の設定に使う
-	/// </summary>
-	/// <returns>マテリアル</returns>
-	Material& GetMaterial() { return material_; }
+    /// <summary>
+    /// テクスチャハンドルを取得する
+    /// </summary>
+    /// <returns>テクスチャハンドル</returns>
+    const TextureHandle& GetTexture() const { return texture_; }
 
 private:
-	std::shared_ptr<const ModelData> modelData_; // 参照カウント方式。AssetManagerが破棄されてもModelが生きている限りデータは解放されない
-	std::shared_ptr<const FrameContext> frameContext_; // Draw()時に「今フレームのcommandList」を都度参照するための共有オブジェクト
-	Material material_;
-	WorldTransform worldTransform_ = { {1.0f,1.0f,1.0f},{0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f} };
+    Mesh mesh_;
+    TextureHandle texture_;
 };
 
 } // namespace Engine

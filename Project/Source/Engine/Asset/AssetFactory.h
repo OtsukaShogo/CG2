@@ -5,11 +5,12 @@
 #include <string>
 
 #include "../Core/FrameContext.h"
+#include "../3D/Object3d.h"
 #include "../3D/Model.h"
-#include "../3D/ModelData.h"
+#include "../3D/Object3dCommon.h"
 #include "../2D/Sprite.h"
 #include "../2D/SpriteCommon.h"
-#include "TextureManager.h"
+#include "../Graphics/TextureManager.h"
 
 namespace Engine {
 
@@ -17,7 +18,7 @@ class DirectXCommon;
 
 /// <summary>
 /// DirectXCommonからdevice/commandList等を1度だけ受け取って保持し、
-/// Model・Sprite・テクスチャの生成時に毎回引数で渡す手間を無くすクラス
+/// Object3d・Sprite・テクスチャの生成時に毎回引数で渡す手間を無くすクラス
 /// </summary>
 class AssetFactory {
 public:
@@ -31,31 +32,33 @@ public:
     void Initialize(DirectXCommon* dx);
 
     /// <summary>
-    /// objファイルを読み込んで、複数インスタンスで共有するモデルデータを生成する
+    /// objファイルを読み込んで、複数の3Dオブジェクトで共有するモデルを生成する。
+    /// 呼ぶたびに新しく作るので、通常は ModelManager::LoadModel を使う（同じファイルを1つにまとめられる）
     /// </summary>
     /// <param name="directoryPath">objファイルが存在するディレクトリパス</param>
     /// <param name="filename">読み込むobjファイル名</param>
     /// <returns>生成したモデルデータ</returns>
-    [[nodiscard]] std::shared_ptr<ModelData> CreateModelData(const std::string& directoryPath, const std::string& filename);
+    [[nodiscard]] std::shared_ptr<Model> CreateModel(const std::string& directoryPath, const std::string& filename);
 
     /// <summary>
-    /// 球メッシュの、複数インスタンスで共有するモデルデータを生成する
-    /// </summary>
-    /// <returns>生成したモデルデータ</returns>
-    [[nodiscard]] std::shared_ptr<ModelData> CreateSphereModelData();
-
-    /// <summary>
-    /// 基本図形のモデルデータを生成する（PrimitiveTypeごとの基準サイズ。白テクスチャ）
+    /// 基本図形のモデルを生成する（PrimitiveTypeごとの基準サイズ。白テクスチャ）。
+    /// 呼ぶたびに新しく作るので、通常は ModelManager::GetPrimitive を使う（種類ごとに1つにまとめられる）
     /// </summary>
     /// <param name="type">図形の種類</param>
-    [[nodiscard]] std::shared_ptr<ModelData> CreatePrimitiveModelData(PrimitiveType type);
+    [[nodiscard]] std::shared_ptr<Model> CreatePrimitiveModel(PrimitiveType type);
 
     /// <summary>
-    /// モデルデータを参照するモデルインスタンスを生成する
+    /// モデル（共有の描画データ）を参照する3Dオブジェクトを生成する
     /// </summary>
-    /// <param name="modelData">参照する共有モデルデータ</param>
-    /// <returns>生成したモデルインスタンス</returns>
-    [[nodiscard]] std::unique_ptr<Model> CreateModelInstance(std::shared_ptr<const ModelData> modelData);
+    /// <param name="model">参照する共有モデルデータ</param>
+    /// <returns>生成した3Dオブジェクト</returns>
+    [[nodiscard]] std::unique_ptr<Object3d> CreateObject3d(std::shared_ptr<const Model> model);
+
+    /// <summary>
+    /// 3Dオブジェクトの生成に使うObject3dCommonを設定する（Frameworkが、Object3dCommonの初期化後に1度だけ呼ぶ）
+    /// </summary>
+    /// <param name="object3dCommon">全3Dオブジェクトで共有するデータ・処理</param>
+    void SetObject3dCommon(Object3dCommon* object3dCommon) { object3dCommon_ = object3dCommon; }
 
     /// <summary>
     /// スプライトの生成に使うSpriteCommonを設定する（Frameworkが、SpriteCommonの初期化後に1度だけ呼ぶ）
@@ -96,6 +99,7 @@ private:
     uint32_t descriptorSizeSRV_ = 0;
     std::shared_ptr<const FrameContext> frameContext_;
     SpriteCommon* spriteCommon_ = nullptr;
+    Object3dCommon* object3dCommon_ = nullptr;
 };
 
 } // namespace Engine

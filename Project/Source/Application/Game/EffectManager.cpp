@@ -2,6 +2,7 @@
 #include "FeedbackSpec.h"
 #include "../../Engine/3D/CameraManager.h"
 #include "../../Engine/Core/Framework.h"
+#include "../../Engine/Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -18,11 +19,11 @@ void EffectManager::Initialize(Framework* framework) {
 	AssetFactory* assetFactory = framework->GetAssetFactory();
 	DirectXCommon* dx = framework->GetDirectX();
 
-	quad_ = assetFactory->CreateModelData("Resource", "plane.obj");
+	quad_ = ModelManager::GetInstance()->LoadModel("Resource/plane.obj");
 	texture_ = assetFactory->LoadTexture("Resource/circle.png");
 
 	particles_.Initialize(dx->GetDevice(), dx->GetSrvDescriptorHeap(), dx->GetDescriptorSizeSRV(), kParticleCapacity);
-	particles_.SetModelData(quad_);
+	particles_.SetModel(quad_);
 	particles_.SetTextureHandle(texture_.gpuHandle);
 }
 
@@ -42,10 +43,11 @@ void EffectManager::Update(Framework* framework, float deltaTime) {
 	particles_.Update(cameraMgr->GetViewProjection(), cameraMgr->GetRotateMatrix(), deltaTime, framework->GetDirectX()->GetFrameContext()->frameIndex);
 }
 
-void EffectManager::Draw(Framework* framework, ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers, D3D12_GPU_VIRTUAL_ADDRESS lightAddress) {
+void EffectManager::Draw(Framework* framework, ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers) {
 	// 火花や爆発は、重なるほど明るくなる加算ブレンドで描く
 	framework->GetPipelineStateManager()->SetPipeline(commandList, PipelineStateManager::kParticle, BlendMode::kAdd);
-	commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kDirectionalLight), lightAddress);
+	// 平行光源はパイプラインの切り替えで失われるので、3Dオブジェクトと同じライトをセットし直す
+	commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kDirectionalLight), framework->GetObject3dCommon()->GetLightAddress());
 	particles_.Draw(commandList, constantBuffers);
 }
 

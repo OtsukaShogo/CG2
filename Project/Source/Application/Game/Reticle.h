@@ -1,7 +1,7 @@
 #pragma once
 #include <array>
 #include <memory>
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 #include "../../Engine/Math/Matrix4x4.h"
 #include "../../Engine/Math/Vector3.h"
 
@@ -27,7 +27,7 @@ public:
 	/// <param name="visible">出すか（狙っていない・倒れたときは false）</param>
 	void Update(float deltaTime, const Engine::Vector3& origin, const Engine::Vector3& direction, bool visible);
 
-	void Draw(const Engine::Matrix4x4& viewProjection);
+	void Draw();
 
 	/// <summary>
 	/// 照準の中心（弾の高さ）
@@ -40,10 +40,10 @@ private:
 	static constexpr int kTicks = 4;         // 十字の目盛り
 	static constexpr int kMaxDots = 24;      // 点線の点の最大数
 
-	std::array<std::unique_ptr<Engine::Model>, kRingSegments> ring_;
-	std::array<std::unique_ptr<Engine::Model>, kTicks> ticks_;
-	std::unique_ptr<Engine::Model> centerDot_;
-	std::array<std::unique_ptr<Engine::Model>, kMaxDots> dots_;
+	std::array<std::unique_ptr<Engine::Object3d>, kRingSegments> ring_;
+	std::array<std::unique_ptr<Engine::Object3d>, kTicks> ticks_;
+	std::unique_ptr<Engine::Object3d> centerDot_;
+	std::array<std::unique_ptr<Engine::Object3d>, kMaxDots> dots_;
 	int dotCount_ = 0;
 
 	Engine::Vector3 center_ = { 0.0f, 0.0f, 0.0f };

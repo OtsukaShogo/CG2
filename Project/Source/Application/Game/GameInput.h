@@ -2,7 +2,7 @@
 #include <memory>
 #include "MenuCursor.h"
 #include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 #include "../../Engine/Input/Input.h"
 #include "../../Engine/Math/Vector4.h"
 

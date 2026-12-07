@@ -10,7 +10,7 @@
 #include "GameParams.h"
 #include "ShootingMath.h"
 #include "../../Engine/Containers/ObjectPool.h"
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 #include "../../Engine/Math/Matrix4x4.h"
 #include "../../Engine/Math/Vector3.h"
 
@@ -108,7 +108,7 @@ public:
 	/// <summary>
 	/// 敵を描画する
 	/// </summary>
-	void Draw(const Engine::Matrix4x4& viewProjection);
+	void Draw();
 
 	/// <summary>
 	/// 敵の判定（カプセル）を、デバッグ表示に追加する
@@ -136,12 +136,12 @@ private:
 
 	// 見た目はソーサー（円盤の無人機）: 刃が回る円盤の上に、回る結晶の核を載せ、前に目を付ける
 	struct Enemy {
-		std::unique_ptr<Engine::Model> body; // 円盤（薄い円柱）
-		std::unique_ptr<Engine::Model> rim;  // 円盤の縁の、光る輪（円盤より少し大きく薄い円柱）
-		std::unique_ptr<Engine::Model> core; // 円盤の上で回る、結晶の核（傾けた立方体）
-		std::array<std::unique_ptr<Engine::Model>, kBladeCount> blades; // 円盤の周りを回る刃（触ると危ないことを示す）
-		std::unique_ptr<Engine::Model> eye;  // 向きが分かるように、前の縁に付ける小さな箱
-		std::unique_ptr<Engine::Model> glow; // 足元の、暗く光る円盤
+		std::unique_ptr<Engine::Object3d> body; // 円盤（薄い円柱）
+		std::unique_ptr<Engine::Object3d> rim;  // 円盤の縁の、光る輪（円盤より少し大きく薄い円柱）
+		std::unique_ptr<Engine::Object3d> core; // 円盤の上で回る、結晶の核（傾けた立方体）
+		std::array<std::unique_ptr<Engine::Object3d>, kBladeCount> blades; // 円盤の周りを回る刃（触ると危ないことを示す）
+		std::unique_ptr<Engine::Object3d> eye;  // 向きが分かるように、前の縁に付ける小さな箱
+		std::unique_ptr<Engine::Object3d> glow; // 足元の、暗く光る円盤
 		Engine::Vector3 position = { 0.0f, 0.0f, 0.0f };
 		Engine::Vector3 velocity = { 0.0f, 0.0f, 0.0f };
 		float yaw = 0.0f;
@@ -154,7 +154,7 @@ private:
 		float size = 1.0f;       // 大きさの倍率（見た目と当たり判定。大型は大きい）
 		float fireTimer = 0.0f;  // 砲台: 前に撃ってからの時間
 		float charge = 0.0f;     // 砲台: 撃つ前の光り具合（0〜1）
-		std::unique_ptr<Engine::Model> barrel; // 砲台: 自機の方を向く砲身（砲台だけ描く）
+		std::unique_ptr<Engine::Object3d> barrel; // 砲台: 自機の方を向く砲身（砲台だけ描く）
 	};
 
 	/// <summary>

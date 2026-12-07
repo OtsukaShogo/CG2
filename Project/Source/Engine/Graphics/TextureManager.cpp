@@ -1,12 +1,11 @@
 #include "TextureManager.h"
+#include "AssetPath.h"
 #include "../Core/D3D12Util.h"
 #include "../Core/ConvertString.h"
 #include "../Core/DebugUtil.h"
 #include "External/DirectXTex/DirectXTex.h"
 #include <cassert>
 #include <cstring>
-#include <cwctype>
-#include <filesystem>
 
 namespace Engine {
 
@@ -96,12 +95,9 @@ TextureHandle TextureManager::LoadTexture(
     ID3D12GraphicsCommandList* commandList,
     ID3D12DescriptorHeap* srvHeap,
     uint32_t descriptorSizeSRV) {
-    // UTF-8 のパスをワイド文字へ変換（日本語パス対応）。キャッシュのキーは表記ゆれ・大文字小文字をそろえる
+    // UTF-8 のパスをワイド文字へ変換（日本語パス対応）。キャッシュのキーは表記ゆれ・大文字小文字をそろえる（ModelManagerと共通）
     std::wstring pathW = ConvertString(filePath);
-    std::wstring key = std::filesystem::path(pathW).lexically_normal().generic_wstring();
-    for (wchar_t& c : key) {
-        c = static_cast<wchar_t>(std::towlower(c));
-    }
+    std::wstring key = MakeAssetKey(filePath);
 
     // 読み込み済みで、まだどこかで使われているテクスチャなら共有する
     if (auto it = cache_.find(key); it != cache_.end()) {

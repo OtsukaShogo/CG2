@@ -4,6 +4,7 @@
 #include "ShooterConfig.h"
 #include "../../Engine/DebugTools/DebugDraw.h"
 #include "../../Engine/Math/TransformMatrix.h"
+#include "../../Engine/Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -20,8 +21,8 @@ const Vector4 kRimColor = { 0.2f, 0.85f, 1.0f, 1.0f };     // 光る線（水色
 const Vector4 kRimFlashColor = { 1.0f, 1.0f, 1.0f, 1.0f }; // 弾が当たった瞬間の線（白）
 
 // 光らせるモデル（光を受けず、色のまま明るく見える）を作る
-std::unique_ptr<Model> CreateGlowBox(AssetFactory* assetFactory, const std::shared_ptr<ModelData>& boxData, const Vector4& color) {
-	std::unique_ptr<Model> model = assetFactory->CreateModelInstance(boxData);
+std::unique_ptr<Object3d> CreateGlowBox(AssetFactory* assetFactory, const std::shared_ptr<Model>& boxData, const Vector4& color) {
+	std::unique_ptr<Object3d> model = assetFactory->CreateObject3d(boxData);
 	model->SetColor(color);
 	model->GetMaterial().SetEnableLighting(false);
 	return model;
@@ -32,13 +33,13 @@ std::unique_ptr<Model> CreateGlowBox(AssetFactory* assetFactory, const std::shar
 void Arena::Initialize(AssetFactory* assetFactory, const ArenaParams& size) {
 	// 地面: 水平な板に、暗い紺に青い格子の画像を繰り返して貼る（光を受けず、画像の色のまま）
 	groundTexture_ = assetFactory->LoadTexture("Resource/neon_grid.png");
-	ground_ = assetFactory->CreateModelInstance(assetFactory->CreatePrimitiveModelData(PrimitiveType::kPlane));
+	ground_ = assetFactory->CreateObject3d(ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kPlane));
 	ground_->SetTextureHandle(groundTexture_.gpuHandle);
 	ground_->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 1.0f });
 	ground_->GetMaterial().SetEnableLighting(false);
 
 	// 壁: 判定の大きさに合わせた、暗い箱。内側の上の縁と、床との境目に、光る線を引く
-	auto boxData = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
+	auto boxData = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
 	for (int i = 0; i < kWallCount; ++i) {
 		wallModels_[i] = CreateGlowBox(assetFactory, boxData, kWallColor);
 		topRims_[i] = CreateGlowBox(assetFactory, boxData, kRimColor);
@@ -134,12 +135,12 @@ Vector3 Arena::ClampInside(const Vector3& position, float margin) const {
 	return Vector3{ (std::clamp)(position.x, -limitX, limitX), position.y, (std::clamp)(position.z, -limitZ, limitZ) };
 }
 
-void Arena::Draw(const Matrix4x4& viewProjection) {
-	ground_->Draw(viewProjection);
+void Arena::Draw() {
+	ground_->Draw();
 	for (int i = 0; i < kWallCount; ++i) {
-		wallModels_[i]->Draw(viewProjection);
-		topRims_[i]->Draw(viewProjection);
-		baseRims_[i]->Draw(viewProjection);
+		wallModels_[i]->Draw();
+		topRims_[i]->Draw();
+		baseRims_[i]->Draw();
 	}
 }
 

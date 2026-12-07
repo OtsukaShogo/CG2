@@ -115,7 +115,7 @@
     <ClCompile Include="..\Source\Application\Game\AudioTable.cpp" />
     <ClCompile Include="..\Source\Application\Game\FeedbackEvent.cpp" />
     <ClCompile Include="..\Source\Application\Game\FeedbackSpec.cpp" />
-    <ClCompile Include="..\Source\Engine\Utility\Json.cpp" />
+    <ClCompile Include="..\Source\Engine\Serialization\Json.cpp" />
     <ClCompile Include="..\Source\Application\Game\GameParams.cpp" />
     <ClCompile Include="..\Source\Application\Game\PhaseDirector.cpp" />
     <ClCompile Include="..\Source\Application\Game\MenuCursor.cpp" />

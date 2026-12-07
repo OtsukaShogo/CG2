@@ -6,11 +6,12 @@
 #include "DirectXCommon.h"
 #include "ShaderManager.h"
 #include "PipelineStateManager.h"
-#include "../Graphics/AssetFactory.h"
-#include "../Graphics/AssetManager.h"
+#include "../Asset/AssetFactory.h"
+#include "../Asset/ModelManager.h"
 #include "../Scene/SceneManager.h"
 #include "../DebugTools/DebugDraw.h"
 #include "../2D/SpriteCommon.h"
+#include "../3D/Object3dCommon.h"
 
 namespace Engine {
 
@@ -77,7 +78,7 @@ public:
 	[[nodiscard]] DirectXCommon* GetDirectX() const { return dx_.get(); }
 	[[nodiscard]] PipelineStateManager* GetPipelineStateManager() const { return psoMgr_.get(); }
 	[[nodiscard]] AssetFactory* GetAssetFactory() { return &assetFactory_; }
-	[[nodiscard]] AssetManager* GetAssetManager() { return &assetManager_; }
+	[[nodiscard]] ModelManager* GetModelManager() const { return ModelManager::GetInstance(); }
 	[[nodiscard]] WinApp* GetWinApp() const { return winApp_; }
 	[[nodiscard]] Input* GetInput() const { return input_; }
 	[[nodiscard]] AudioManager* GetAudio() const { return audio_; }
@@ -88,6 +89,11 @@ public:
 	/// 全スプライトで共有するデータ・処理を取得する。スプライトを描く前に GetSpriteCommon()->PreDraw() を呼ぶ
 	/// </summary>
 	[[nodiscard]] SpriteCommon* GetSpriteCommon() { return &spriteCommon_; }
+
+	/// <summary>
+	/// 全3Dオブジェクトで共有するデータ・処理（ライトを含む）を取得する。3Dオブジェクトを描く前に GetObject3dCommon()->PreDraw() を呼ぶ
+	/// </summary>
+	[[nodiscard]] Object3dCommon* GetObject3dCommon() { return &object3dCommon_; }
 
 	/// <summary>
 	/// デバッグ描画（線・円・箱など）を取得する。Update/Draw中にいつでも呼べ、貯めた線はシーンの描画後に描かれる。Releaseでは何もしない
@@ -122,8 +128,8 @@ private:
 	std::unique_ptr<PipelineStateManager> psoMgr_;
 	DebugDraw debugDraw_;
 	SpriteCommon spriteCommon_;
+	Object3dCommon object3dCommon_;
 	AssetFactory assetFactory_;
-	AssetManager assetManager_;
 	SceneManager sceneMgr_;
 
 	std::chrono::steady_clock::time_point lastFrameTime_;

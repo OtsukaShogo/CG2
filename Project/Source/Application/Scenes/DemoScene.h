@@ -3,10 +3,9 @@
 
 #include "../../Engine/Scene/Scene.h"
 #include "../../Engine/Core/PipelineStateManager.h"
-#include "../../Engine/Graphics/Light.h"
 #include "../../Engine/Graphics/TextureManager.h"
+#include "../../Engine/3D/Object3d.h"
 #include "../../Engine/3D/Model.h"
-#include "../../Engine/3D/ModelData.h"
 #include "../../Engine/2D/Sprite.h"
 #include "../../Engine/Audio/AudioManager.h"
 #include "../../Engine/Math/WorldTransform.h"
@@ -27,10 +26,9 @@ private:
 	Engine::Sound soundData1_;                              // 読み込んだ音声（手放せば自動で解放される）
 	Engine::VoiceId voice1_ = Engine::kInvalidVoiceId;      // 再生中の音声の識別子
 
-	std::shared_ptr<Engine::ModelData> sphereModelData_;
-	std::unique_ptr<Engine::Model> sphere_;
+	std::shared_ptr<Engine::Model> sphereModel_;
+	std::unique_ptr<Engine::Object3d> sphere_;
 	std::unique_ptr<Engine::Sprite> sprite_;
-	std::unique_ptr<Engine::Light> light_;
 
 	Engine::WorldTransform uvTransformSprite_{
 		{ 1.0f, 1.0f, 1.0f },

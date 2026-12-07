@@ -14,7 +14,7 @@
 namespace Engine {
 
 class ConstantBufferAllocator;
-class ModelData;
+class Model;
 
 /// <summary>
 /// 演出用の粒（火花・煙・軌跡など）を、まとめて管理して描画するクラス。
@@ -38,7 +38,7 @@ public:
 	/// <summary>
 	/// 粒の形（正方形の板。大きさ2の plane.obj を想定）を設定する
 	/// </summary>
-	void SetModelData(std::shared_ptr<const ModelData> modelData) { modelData_ = std::move(modelData); }
+	void SetModel(std::shared_ptr<const Model> model) { model_ = std::move(model); }
 
 	/// <summary>
 	/// 粒に貼るテクスチャ（丸いぼかしなど）を設定する
@@ -97,7 +97,7 @@ private:
 	uint32_t drawCount_ = 0;
 
 	Material material_;
-	std::shared_ptr<const ModelData> modelData_;
+	std::shared_ptr<const Model> model_;
 };
 
 } // namespace Engine

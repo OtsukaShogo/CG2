@@ -3,7 +3,7 @@
 #include <memory>
 #include "FeedbackEvent.h"
 #include "../../Engine/3D/ParticleEffectSystem.h"
-#include "../../Engine/Graphics/AssetFactory.h"
+#include "../../Engine/Asset/AssetFactory.h"
 #include "../../Engine/Graphics/TextureManager.h"
 
 namespace Engine {
@@ -36,8 +36,8 @@ public:
 	/// <summary>
 	/// 粒を描画する（加算ブレンド。不透明なモデルを描いたあとに呼ぶ）
 	/// </summary>
-	/// <param name="lightAddress">平行光源の定数バッファのアドレス（パイプラインの切り替えで失われるので、渡し直す）</param>
-	void Draw(Engine::Framework* framework, ID3D12GraphicsCommandList* commandList, Engine::ConstantBufferAllocator& constantBuffers, D3D12_GPU_VIRTUAL_ADDRESS lightAddress);
+	/// 平行光源は、3Dオブジェクトと同じもの（Object3dCommon のライト）を使う
+	void Draw(Engine::Framework* framework, ID3D12GraphicsCommandList* commandList, Engine::ConstantBufferAllocator& constantBuffers);
 
 	/// <summary>
 	/// すべての粒を消す
@@ -48,8 +48,8 @@ public:
 
 private:
 	Engine::ParticleEffectSystem particles_;
-	Engine::TextureHandle texture_;                   // 粒に貼る、丸いぼかしのテクスチャ（Modelと同じく、描画側は所有しないので、ここで保持する）
-	std::shared_ptr<Engine::ModelData> quad_;         // 粒の形（板）
+	Engine::TextureHandle texture_;                   // 粒に貼る、丸いぼかしのテクスチャ（Object3dと同じく、描画側は所有しないので、ここで保持する）
+	std::shared_ptr<Engine::Model> quad_;         // 粒の形（板）
 };
 
 } // namespace Shooter

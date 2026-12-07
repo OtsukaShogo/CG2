@@ -4,6 +4,7 @@
 #include "../../Engine/3D/CameraManager.h"
 #include "../../Engine/Input/Input.h"
 #include "../../Engine/Math/TransformMatrix.h"
+#include "../../Engine/Asset/ModelManager.h"
 
 #ifdef USE_IMGUI
 #include "External/imgui/imgui.h"
@@ -30,13 +31,11 @@ void DemoScene::Initialize() {
 	sprite_->SetVisible(false);                // 球の確認の邪魔にならないよう、ImGuiで表示を切り替える
 
 	// === 球（鏡面反射の確認用） ===
-	sphereModelData_ = assetFactory->CreateSphereModelData();
-	sphere_ = assetFactory->CreateModelInstance(sphereModelData_);
+	sphereModel_ = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
+	sphere_ = assetFactory->CreateObject3d(sphereModel_);
 	sphere_->SetTextureHandle(sphereTex_.gpuHandle);
 	sphere_->GetMaterial().SetEnableLighting(true);
-
-	// === ライト ===
-	light_ = std::make_unique<Light>();
+	// ライトは Object3dCommon が持つ（シーン切り替えで初期値に戻る）
 }
 
 void DemoScene::Update() {
@@ -67,10 +66,11 @@ void DemoScene::Update() {
 	ImGui::ColorEdit4("Sphere Color", &sphere_->GetColor().x);
 	ImGui::DragFloat("Shininess", &sphere_->GetMaterial().GetShininess(), 0.5f, 1.0f, 1000.0f);
 
-	//ライト
-	ImGui::ColorEdit4("Light Color", &light_->GetDirectionalLight()->color.x);
-	ImGui::DragFloat3("Light Direction", &light_->GetDirectionalLight()->direction.x, 0.1f);
-	ImGui::DragFloat("Light Intensity", &light_->GetDirectionalLight()->intensity, 0.1f);
+	//ライト（全3Dオブジェクトで共有。Object3dCommon が持つ）
+	Light::DirectionalLight* directionalLight = framework->GetObject3dCommon()->GetLight().GetDirectionalLight();
+	ImGui::ColorEdit4("Light Color", &directionalLight->color.x);
+	ImGui::DragFloat3("Light Direction", &directionalLight->direction.x, 0.1f);
+	ImGui::DragFloat("Light Intensity", &directionalLight->intensity, 0.1f);
 
 	//スプライト（Setterで書き戻すので、値をコピーしてから編集する）
 	if (ImGui::TreeNode("Sprite")) {
@@ -131,19 +131,13 @@ void DemoScene::Update() {
 }
 
 void DemoScene::Draw(ID3D12GraphicsCommandList* commandList) {
+	(void)commandList; // 3D・2DともObject3dCommon / SpriteCommonが今フレームのコマンドリストを使う
 	Framework* framework = GetFramework();
-	PipelineStateManager* psoMgr = framework->GetPipelineStateManager();
-	CameraManager* cameraMgr = framework->GetCameraManager();
-	ConstantBufferAllocator& constantBuffers = *framework->GetDirectX()->GetFrameContext()->constantBuffers;
 	BlendMode blendMode = static_cast<BlendMode>(currentBlendMode_);
 
-	// 3D描画（球）: ライト(b1)とカメラ(b2)をセットしてから描く
-	psoMgr->SetPipeline(commandList, PipelineStateManager::kObject3D, BlendMode::kNone);
-	commandList->SetGraphicsRootConstantBufferView(
-		static_cast<UINT>(PipelineStateManager::RootParameter::kDirectionalLight), light_->GetDirectionalLightAddress(constantBuffers));
-	commandList->SetGraphicsRootConstantBufferView(
-		static_cast<UINT>(PipelineStateManager::RootParameter::kCamera), cameraMgr->GetActiveCamera()->GetCameraAddress(constantBuffers));
-	sphere_->Draw(cameraMgr->GetViewProjection());
+	// 3D描画（球）: パイプライン・ライト(b1)・カメラ(b2)は Object3dCommon がセットする
+	framework->GetObject3dCommon()->PreDraw(BlendMode::kNone);
+	sphere_->Draw();
 
 	// 2D描画
 	framework->GetSpriteCommon()->PreDraw(blendMode);
@@ -156,9 +150,8 @@ void DemoScene::Finalize() {
 	controller->SetTarget(nullptr);
 	controller->SetEnabled(false);
 
-	light_.reset();
 	sphere_.reset();
-	sphereModelData_.reset();   // 球メッシュの頂点・インデックスリソース
+	sphereModel_.reset();   // 参照を手放す（球のモデル自体は ModelManager が持ち続け、ほかのシーンでも使い回す）
 	sprite_.reset();            // 四角形メッシュは共有、定数バッファはアロケータなので専用のGPUリソースなし
 	GetFramework()->GetAudio()->Stop(voice1_);
 	voice1_ = Engine::kInvalidVoiceId;

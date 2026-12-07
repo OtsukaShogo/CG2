@@ -2,6 +2,7 @@
 #include <cmath>
 #include "ShooterConfig.h"
 #include "ShootingMath.h"
+#include "../../Engine/Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -21,8 +22,8 @@ constexpr float kLineStart = 0.9f;       // 点線を始める、自機の中心
 const Vector4 kReticleColor = { 1.0f, 0.3f, 0.7f, 1.0f }; // 照準: ネオンのピンク
 const Vector4 kDotColor = { 0.85f, 0.25f, 0.6f, 1.0f };   // 点線: 照準より少し暗く（照準を目立たせる）
 
-std::unique_ptr<Model> CreateGlowBox(AssetFactory* assetFactory, const std::shared_ptr<ModelData>& box, const Vector4& color) {
-	std::unique_ptr<Model> model = assetFactory->CreateModelInstance(box);
+std::unique_ptr<Object3d> CreateGlowBox(AssetFactory* assetFactory, const std::shared_ptr<Model>& box, const Vector4& color) {
+	std::unique_ptr<Object3d> model = assetFactory->CreateObject3d(box);
 	model->SetColor(color);
 	model->GetMaterial().SetEnableLighting(false);
 	return model;
@@ -31,7 +32,7 @@ std::unique_ptr<Model> CreateGlowBox(AssetFactory* assetFactory, const std::shar
 } // namespace
 
 void Reticle::Initialize(AssetFactory* assetFactory) {
-	auto box = assetFactory->CreatePrimitiveModelData(PrimitiveType::kBox);
+	auto box = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
 	for (auto& segment : ring_) {
 		segment = CreateGlowBox(assetFactory, box, kReticleColor);
 	}
@@ -58,7 +59,7 @@ void Reticle::Update(float deltaTime, const Vector3& origin, const Vector3& dire
 	for (int i = 0; i < kRingSegments; ++i) {
 		const float angle = yaw + kTwoPi * static_cast<float>(i) / static_cast<float>(kRingSegments);
 		const Vector3 outward = Vector3{ std::sin(angle), 0.0f, std::cos(angle) };
-		Model& segment = *ring_[static_cast<size_t>(i)];
+		Object3d& segment = *ring_[static_cast<size_t>(i)];
 		segment.GetTranslate() = center_ + outward * radius;
 		segment.GetRotate() = Vector3{ 0.0f, angle, 0.0f };
 		segment.GetScale() = Vector3{ segmentLength, kLineHeight, kRingThickness };
@@ -68,7 +69,7 @@ void Reticle::Update(float deltaTime, const Vector3& origin, const Vector3& dire
 	for (int i = 0; i < kTicks; ++i) {
 		const float angle = yaw + kTwoPi * static_cast<float>(i) / static_cast<float>(kTicks);
 		const Vector3 outward = Vector3{ std::sin(angle), 0.0f, std::cos(angle) };
-		Model& tick = *ticks_[static_cast<size_t>(i)];
+		Object3d& tick = *ticks_[static_cast<size_t>(i)];
 		tick.GetTranslate() = center_ + outward * (kTickInner + kTickLength * 0.5f);
 		tick.GetRotate() = Vector3{ 0.0f, angle, 0.0f };
 		tick.GetScale() = Vector3{ kRingThickness, kLineHeight, kTickLength };
@@ -89,27 +90,27 @@ void Reticle::Update(float deltaTime, const Vector3& origin, const Vector3& dire
 	const Vector3 to = center_ - direction * (radius + 0.12f);
 	dotCount_ = LayoutDottedLine(from, to, Config::kReticleDotSpacing, phase_, points, kMaxDots);
 	for (int i = 0; i < dotCount_; ++i) {
-		Model& dot = *dots_[static_cast<size_t>(i)];
+		Object3d& dot = *dots_[static_cast<size_t>(i)];
 		dot.GetTranslate() = points[i];
 		dot.GetRotate() = Vector3{ 0.0f, yaw, 0.0f };
 		dot.GetScale() = Vector3{ kDotWidth, kLineHeight, kDotLength };
 	}
 }
 
-void Reticle::Draw(const Matrix4x4& viewProjection) {
+void Reticle::Draw() {
 	if (!visible_) {
 		return;
 	}
 	for (int i = 0; i < dotCount_; ++i) {
-		dots_[static_cast<size_t>(i)]->Draw(viewProjection);
+		dots_[static_cast<size_t>(i)]->Draw();
 	}
 	for (auto& segment : ring_) {
-		segment->Draw(viewProjection);
+		segment->Draw();
 	}
 	for (auto& tick : ticks_) {
-		tick->Draw(viewProjection);
+		tick->Draw();
 	}
-	centerDot_->Draw(viewProjection);
+	centerDot_->Draw();
 }
 
 } // namespace Shooter

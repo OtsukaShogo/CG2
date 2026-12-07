@@ -15,8 +15,8 @@ struct MeshData {
 };
 
 /// <summary>
-/// 基本図形の種類（ModelData::CreatePrimitive で使う）。
-/// 大きさは下記の「基準サイズ」で作られるので、Modelのスケールで拡大縮小する
+/// 基本図形の種類（Model::CreatePrimitive で使う）。
+/// 大きさは下記の「基準サイズ」で作られるので、Object3dのスケールで拡大縮小する
 /// </summary>
 enum class PrimitiveType {
 	kSphere,   // 半径1の球（直径2）

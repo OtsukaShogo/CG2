@@ -11,20 +11,17 @@ void AssetFactory::Initialize(DirectXCommon* dx) {
     frameContext_ = dx->GetFrameContext();
 }
 
-std::shared_ptr<ModelData> AssetFactory::CreateModelData(const std::string& directoryPath, const std::string& filename) {
-    return ModelData::CreateFromObj(directoryPath, filename, device_, frameContext_->commandList, srvHeap_, descriptorSizeSRV_);
+std::shared_ptr<Model> AssetFactory::CreateModel(const std::string& directoryPath, const std::string& filename) {
+    return Model::CreateFromObj(directoryPath, filename, device_, frameContext_->commandList, srvHeap_, descriptorSizeSRV_);
 }
 
-std::shared_ptr<ModelData> AssetFactory::CreatePrimitiveModelData(PrimitiveType type) {
-    return ModelData::CreatePrimitive(type, device_);
+std::shared_ptr<Model> AssetFactory::CreatePrimitiveModel(PrimitiveType type) {
+    return Model::CreatePrimitive(type, device_);
 }
 
-std::shared_ptr<ModelData> AssetFactory::CreateSphereModelData() {
-    return ModelData::CreateSphere(device_);
-}
-
-std::unique_ptr<Model> AssetFactory::CreateModelInstance(std::shared_ptr<const ModelData> modelData) {
-    return Model::CreateInstance(std::move(modelData), frameContext_);
+std::unique_ptr<Object3d> AssetFactory::CreateObject3d(std::shared_ptr<const Model> model) {
+    assert(object3dCommon_ != nullptr);
+    return Object3d::Create(std::move(model), object3dCommon_);
 }
 
 std::unique_ptr<Sprite> AssetFactory::CreateSprite(float width, float height) {
