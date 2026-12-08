@@ -21,6 +21,8 @@ enum class SeId {
 	kCatch,      //!< 呼び戻した弾を受け止める
 	kBulletStop, //!< 弾が止まって、回収待ちになる
 	kEnemyShot,  //!< 砲台が弾を撃つ
+	kEnemyShotBounce, //!< 砲台の弾が、壁で跳ね返る
+	kTurretCharge,    //!< 砲台が、撃つ前の溜めを始める（撃つ合図）
 	kCount,
 };
 
@@ -28,13 +30,15 @@ enum class SeId {
 /// BGM の種類（画面ごとに切り替える）
 /// </summary>
 enum class BgmId {
-	kTitle,
-	kGame,
-	kResult,
+	kTitle,    //!< タイトル
+	kTutorial, //!< チュートリアル
+	kGame,     //!< ゲーム本体
+	kClear,    //!< クリアの画面
+	kGameOver, //!< ゲームオーバーの画面
 	kCount,
 };
 
-// 音のファイル・音量・鳴らす間隔の表。差し替えるときは、AudioTable.cpp の表だけを書き換える（今は、仮のファイルで、すべて同じ）。
+// 音のファイル・音量・鳴らす間隔の表。差し替えるときは、AudioTable.cpp の表だけを書き換える。
 
 /// <summary>
 /// 効果音のファイルのパス（kNone・kCount は空）
@@ -100,6 +104,7 @@ enum class BgmTransition {
 /// <param name="currentPath">いま再生している曲のファイル（再生していなければ空）</param>
 /// <param name="currentIsPlaying">いまの曲が、実際に再生中か</param>
 /// <param name="nextPath">新しく指示された曲のファイル</param>
-[[nodiscard]] BgmTransition DecideBgmTransition(const std::string& currentPath, bool currentIsPlaying, const std::string& nextPath);
+/// <param name="restart">true なら、同じ曲が再生中でも、最初から始め直す（ゲームをやり直したとき）</param>
+[[nodiscard]] BgmTransition DecideBgmTransition(const std::string& currentPath, bool currentIsPlaying, const std::string& nextPath, bool restart = false);
 
 } // namespace Shooter

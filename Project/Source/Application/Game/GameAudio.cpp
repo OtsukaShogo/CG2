@@ -58,14 +58,14 @@ void GameAudio::PlaySe(SeId id) {
 	(void)audio_->Play(sound, params);
 }
 
-void GameAudio::PlayBgm(BgmId id) {
+void GameAudio::PlayBgm(BgmId id, bool restart) {
 	if (!audio_) {
 		return;
 	}
 	const std::string path = GetBgmPath(id);
 	const bool playing = audio_->IsPlaying(bgmVoice_);
 
-	if (DecideBgmTransition(bgmPath_, playing, path) == BgmTransition::kKeep) {
+	if (DecideBgmTransition(bgmPath_, playing, path, restart) == BgmTransition::kKeep) {
 		audio_->SetVolume(bgmVoice_, GetBgmVolume(id)); // 曲は続けたまま、音量だけ、新しい指定に合わせる
 		return;
 	}

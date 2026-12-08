@@ -44,7 +44,8 @@ public:
 	/// BGM を切り替える。すでに同じファイルが再生中なら、そのまま続ける（最初に戻さない）。
 	/// 違うファイルなら、いまの曲を止めて、新しい曲を、最初からループ再生する
 	/// </summary>
-	void PlayBgm(BgmId id);
+	/// <param name="restart">true なら、同じ曲が再生中でも、止めて最初から始め直す（ゲームをやり直したとき）</param>
+	void PlayBgm(BgmId id, bool restart = false);
 
 	/// <summary>
 	/// BGM を止める

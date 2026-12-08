@@ -51,8 +51,9 @@ FeedbackSpec GetFeedbackSpec(FeedbackType type) {
 	case FeedbackType::kPlayerDied:    return { SeId::kPlayerHit, EffectId::kPlayerDeath };
 	case FeedbackType::kPhaseCleared:  return { SeId::kPhaseClear, EffectId::kPhaseClear };
 	case FeedbackType::kEnemyFired:    return { SeId::kEnemyShot, EffectId::kEnemyMuzzle };
-	case FeedbackType::kEnemyShotBounced: return { SeId::kNone, EffectId::kEnemyShotSpark };
+	case FeedbackType::kEnemyShotBounced: return { SeId::kEnemyShotBounce, EffectId::kEnemyShotSpark };
 	case FeedbackType::kEnemyShotVanished: return { SeId::kNone, EffectId::kEnemyShotPuff };
+	case FeedbackType::kEnemyCharging: return { SeId::kTurretCharge, EffectId::kNone }; // 見た目は、砲台の核と砲身が光る
 	}
 	return {};
 }

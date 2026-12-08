@@ -229,6 +229,11 @@ bool Player::TakeDamage(int amount) {
 	return Shooter::TakeDamage(health_, amount, params_->player.invulnerableTime);
 }
 
+void Player::SetYaw(float yaw) {
+	yaw_ = yaw;
+	SyncModels();
+}
+
 void Player::Teleport(const Vector3& position) {
 	position_ = Vector3{ position.x, 0.0f, position.z };
 	velocity_ = Vector3{ 0.0f, 0.0f, 0.0f };

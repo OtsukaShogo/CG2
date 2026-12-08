@@ -212,6 +212,7 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 	const EnemyParams& tuning = params_->enemy;
 
 	shotRequests_.clear();
+	chargeStarts_.clear();
 
 	// 1) 出現: 間隔・上限・種類の割合は、フェーズで決まる。
 	// 通常・大型は、アリーナの外周の、自機から離れた位置に。砲台は、アリーナの内側の、自機から離れた位置に
@@ -262,8 +263,12 @@ void EnemyManager::Update(float deltaTime, const Vector3& playerPosition, float 
 			enemy.yaw = RotateTowardsAngle(enemy.yaw, YawFromDirection(toPlayer, enemy.yaw), tuning.turnSpeed * deltaTime);
 			if (enemy.kind == EnemyKind::kTurret) {
 				// 砲台: 溜めてから、自機の方へ撃つ（撃つ向きは、撃つ瞬間の自機の方。向きの回転が遅れていても、外さない）
+				const float previousCharge = enemy.charge;
 				const TurretChargeResult fire = AdvanceTurretCharge(enemy.fireTimer, deltaTime, tuning.turretFireInterval, tuning.turretWindup);
 				enemy.charge = fire.charge;
+				if (previousCharge <= 0.0f && fire.charge > 0.0f && !fire.fire) {
+					chargeStarts_.push_back(enemy.position); // 溜めを始めた（撃つ合図の音）
+				}
 				if (fire.fire && (toPlayer.x != 0.0f || toPlayer.z != 0.0f)) {
 					EnemyShotRequest request;
 					request.direction = toPlayer;

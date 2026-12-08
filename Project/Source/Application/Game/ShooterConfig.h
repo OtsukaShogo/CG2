@@ -49,7 +49,11 @@ inline constexpr float kHeartSize = 36.0f;       //!< ハート1つの大きさ
 inline constexpr float kHeartGap = 6.0f;         //!< ハートの間隔
 inline constexpr int kHeartMaxShown = 12;        //!< 並べるハートの最大数（残機を大きくしても、画面からはみ出さないように）
 inline constexpr float kHeartPopTime = 0.45f;    //!< 残機を失ったとき、ハートがふくらんで消える時間（秒）
-inline constexpr float kControlsTopGap = 12.0f;  //!< ハートから、操作のキー・ボタンの1行目までの間隔
+inline constexpr float kAmmoTopGap = 10.0f;      //!< ハートから、弾の残数の印までの間隔
+inline constexpr float kAmmoIconSize = 20.0f;    //!< 弾の残数の印（丸）の大きさ。同時に飛べる数だけ、横に並べる
+inline constexpr float kAmmoIconGap = 6.0f;      //!< 弾の残数の印の間隔
+inline constexpr int kAmmoMaxShown = 20;         //!< 並べる印の最大数（同時に飛べる数を大きくしても、画面からはみ出さないように）
+inline constexpr float kControlsTopGap = 12.0f;  //!< 弾の残数の印から、操作のキー・ボタンの1行目までの間隔
 inline constexpr float kControlsRowGap = 6.0f;   //!< 操作のキー・ボタンの、行の間隔
 
 // ---- 調整値のファイル ----

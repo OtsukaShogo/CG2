@@ -25,6 +25,7 @@ enum class FeedbackType {
 	kEnemyFired,       //!< 砲台が弾を撃った（位置 = 砲口、向き = 撃つ向き）
 	kEnemyShotBounced, //!< 砲台の弾が、壁で跳ね返った（位置 = 当たった点、向き = 壁の面の向き）
 	kEnemyShotVanished, //!< 砲台の弾が消えた（壁・寿命・フェーズの終わり。位置 = 弾の位置、向き = 壁の面の向き。壁でなければ 0）
+	kEnemyCharging,     //!< 砲台が、撃つ前の溜めを始めた（位置 = 砲台の位置）
 };
 
 /// <summary>

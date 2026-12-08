@@ -5,10 +5,7 @@ namespace Shooter {
 
 namespace {
 
-// 仮置き: すべての効果音は shot.mp3、すべての BGM は game.mp3。本物の音ができたら、パスだけを書き換える。
-// 音量は、同じ音でも、種類が聞き分けられるよう、少しずつ変えてある
-constexpr const char* kPlaceholderSe = "Resource/Audio/SE/shot.mp3";
-constexpr const char* kPlaceholderBgm = "Resource/Audio/BGM/game.mp3";
+// 音量は、ファイルごとの大きさの違いをならしたうえで、何度も鳴る音（射撃・跳ね返り）を小さめにしてある
 
 struct SeEntry {
 	const char* path;
@@ -17,19 +14,21 @@ struct SeEntry {
 };
 
 constexpr SeEntry kSeTable[static_cast<size_t>(SeId::kCount)] = {
-	{ "", 0.0f, 0.0f },                   // kNone
-	{ kPlaceholderSe, 0.30f, 0.06f },     // kShot（連射されるので、小さめ・間引く）
-	{ kPlaceholderSe, 0.80f, 0.10f },     // kPlayerHit
-	{ kPlaceholderSe, 0.40f, 0.05f },     // kEnemyHit
-	{ kPlaceholderSe, 0.65f, 0.08f },     // kEnemyKill
-	{ kPlaceholderSe, 0.60f, 0.10f },     // kConfirm
-	{ kPlaceholderSe, 0.35f, 0.05f },     // kBounce（連射の弾が次々に跳ね返るので、小さめ・間引く）
-	{ kPlaceholderSe, 0.90f, 0.30f },     // kPhaseClear
-	{ kPlaceholderSe, 0.35f, 0.04f },     // kCursor
-	{ kPlaceholderSe, 0.45f, 0.05f },     // kRecall
-	{ kPlaceholderSe, 0.50f, 0.05f },     // kCatch
-	{ kPlaceholderSe, 0.40f, 0.05f },     // kBulletStop
-	{ kPlaceholderSe, 0.30f, 0.08f },     // kEnemyShot（砲台が何台も撃つので、小さめ・間引く）
+	{ "", 0.0f, 0.0f },                                         // kNone
+	{ "Resource/Audio/SE/player/shot.mp3", 0.35f, 0.06f },        // kShot（何度も撃つので、小さめ・間引く）
+	{ "Resource/Audio/SE/player/damage.mp3", 0.80f, 0.10f },      // kPlayerHit（倒れたときも、この音）
+	{ "Resource/Audio/SE/enemy/damage.mp3", 0.70f, 0.05f },       // kEnemyHit
+	{ "Resource/Audio/SE/enemy/death.mp3", 0.70f, 0.08f },        // kEnemyKill
+	{ "Resource/Audio/SE/confirm.mp3", 0.55f, 0.10f },            // kConfirm
+	{ "Resource/Audio/SE/player/bound.mp3", 0.50f, 0.05f },       // kBounce（次々に跳ね返るので、間引く）
+	{ "Resource/Audio/SE/phase_clear.mp3", 0.70f, 0.30f },        // kPhaseClear（チュートリアルの「OK!」も、この音）
+	{ "Resource/Audio/SE/cursor.mp3", 0.70f, 0.04f },             // kCursor
+	{ "Resource/Audio/SE/player/absorption.mp3", 0.45f, 0.05f },  // kRecall（呼び戻しの音がないので、受け止めと同じ音を、小さめに）
+	{ "Resource/Audio/SE/player/absorption.mp3", 0.60f, 0.05f },  // kCatch
+	{ "Resource/Audio/SE/player/bullet_stop.mp3", 0.50f, 0.05f }, // kBulletStop
+	{ "Resource/Audio/SE/enemy/shot.mp3", 0.90f, 0.08f },         // kEnemyShot（元の音が小さいので、大きめ。砲台が何台も撃つので、間引く）
+	{ "Resource/Audio/SE/enemy/bound.mp3", 0.35f, 0.06f },        // kEnemyShotBounce
+	{ "Resource/Audio/SE/enemy/audiostock_14456.mp3", 0.50f, 0.10f }, // kTurretCharge
 };
 
 struct BgmEntry {
@@ -38,9 +37,11 @@ struct BgmEntry {
 };
 
 constexpr BgmEntry kBgmTable[static_cast<size_t>(BgmId::kCount)] = {
-	{ kPlaceholderBgm, 0.35f },           // kTitle
-	{ kPlaceholderBgm, 0.35f },           // kGame
-	{ kPlaceholderBgm, 0.35f },           // kResult
+	{ "Resource/Audio/BGM/title.mp3", 0.35f },    // kTitle
+	{ "Resource/Audio/BGM/tutorial.mp3", 0.28f }, // kTutorial
+	{ "Resource/Audio/BGM/game.mp3", 0.38f },     // kGame
+	{ "Resource/Audio/BGM/claer.mp3", 0.28f },    // kClear（ファイル名は claer.mp3 のまま）
+	{ "Resource/Audio/BGM/over.mp3", 0.30f },     // kGameOver
 };
 
 const SeEntry& SeEntryOf(SeId id) {
@@ -86,8 +87,8 @@ void SoundThrottle::Reset() {
 	cooldown_.fill(0.0f);
 }
 
-BgmTransition DecideBgmTransition(const std::string& currentPath, bool currentIsPlaying, const std::string& nextPath) {
-	if (currentIsPlaying && !currentPath.empty() && currentPath == nextPath) {
+BgmTransition DecideBgmTransition(const std::string& currentPath, bool currentIsPlaying, const std::string& nextPath, bool restart) {
+	if (!restart && currentIsPlaying && !currentPath.empty() && currentPath == nextPath) {
 		return BgmTransition::kKeep;
 	}
 	return BgmTransition::kSwitch;

@@ -63,6 +63,21 @@ Vector2 HeartPosition(int index) {
 	return Vector2{ Shooter::Config::kHudMargin + static_cast<float>(index) * (Shooter::Config::kHeartSize + Shooter::Config::kHeartGap), Shooter::Config::kHudMargin };
 }
 
+// 弾の残数の印の、上端（ハートの下）
+float AmmoTop() {
+	return Shooter::Config::kHudMargin + Shooter::Config::kHeartSize + Shooter::Config::kAmmoTopGap;
+}
+
+// i 番目の弾の残数の印の、左上の位置
+Vector2 AmmoPosition(int index) {
+	return Vector2{ Shooter::Config::kHudMargin + static_cast<float>(index) * (Shooter::Config::kAmmoIconSize + Shooter::Config::kAmmoIconGap), AmmoTop() };
+}
+
+// 弾の残数の印の色
+const Vector4 kAmmoReadyColor = { 1.0f, 0.9f, 0.3f, 1.0f };    // 撃てる: 黄（撃ったばかりの弾の色）
+const Vector4 kAmmoOutColor = { 0.4f, 0.42f, 0.6f, 0.7f };     // 飛んでいる・戻ってくる途中: 青みの灰色の輪
+const Vector4 kAmmoRestingColor = { 1.0f, 0.5f, 0.15f, 1.0f }; // 止まって回収待ち: 橙の輪（点滅して、回収を促す）
+
 // ネオンのハートの色
 const Vector4 kHeartFullColor = { 1.0f, 0.25f, 0.55f, 1.0f };  // 残っている: ピンク
 const Vector4 kHeartEmptyColor = { 0.4f, 0.42f, 0.6f, 0.7f };  // 失った: 青みの灰色（枠だけ）
@@ -113,10 +128,10 @@ void GameScene::Initialize() {
 	flashOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
 	UpdateHud(0.0f);
 
-	// HUD: 操作のキー・ボタン（画像）。ハートの下に、移動・射撃・回収の順に、1行ずつ並べる
+	// HUD: 操作のキー・ボタン（画像）。上から、ハート・弾の残数・操作の順。操作は、移動・射撃・回収の順に、1行ずつ並べる
 	{
 		const char* controlPaths[] = { "Resource/UI/control_move.png", "Resource/UI/control_fire.png", "Resource/UI/control_recall.png" };
-		float top = Shooter::Config::kHudMargin + Shooter::Config::kHeartSize + Shooter::Config::kControlsTopGap;
+		float top = AmmoTop() + Shooter::Config::kAmmoIconSize + Shooter::Config::kControlsTopGap;
 		for (const char* path : controlPaths) {
 			controlRows_.push_back(CreateLabel(assetFactory, path));
 			controlRows_.back()->SetPosition(Vector2{ Shooter::Config::kHudMargin, top });
@@ -180,7 +195,8 @@ void GameScene::Initialize() {
 
 	// ゲームの流れ: 新しいプレイの開始（直近の結果を消し、ベストは残す）。暗転から明るくしながら始める
 	Shooter::GameSession::Get().BeginPlay();
-	Shooter::GameAudio::Get().PlayBgm(Shooter::BgmId::kGame);
+	// BGM: 始めるたびに、最初から（やり直したときも、同じ曲を最初に戻す）
+	Shooter::GameAudio::Get().PlayBgm(IsTutorial() ? Shooter::BgmId::kTutorial : Shooter::BgmId::kGame, true);
 	fade_.Initialize(assetFactory);
 }
 
@@ -390,7 +406,7 @@ void GameScene::FinishPlay(bool cleared) {
 	result.phasesCleared = phases_.GetClearedCount();
 	result.phaseCount = static_cast<int>(Params().flow.phases.size());
 	Shooter::GameSession::Get().Record(result); // 結果の画面が読む結果を、ここで確定する
-	LeaveTo("GameOver");
+	LeaveTo(cleared ? "Clear" : "GameOver");
 }
 
 void GameScene::LeaveTo(const char* sceneName) {
@@ -564,6 +580,31 @@ void GameScene::UpdateHud(float deltaTime) {
 		const Vector2 base = HeartPosition(i);
 		heartsFull_[static_cast<size_t>(i)]->SetSize(Vector2{ size, size });
 		heartsFull_[static_cast<size_t>(i)]->SetPosition(Vector2{ base.x - offset, base.y - offset });
+	}
+
+	// 弾の残数: 同時に飛べる数だけ丸を並べ（調整の画面で数を変えたら、並べ直す）、撃てる数だけ、塗りつぶした黄色の丸。
+	// 残りは輪で、止まって回収待ちの弾があれば、橙に点滅する（回収を促す）
+	const int ammoCount = (std::min)(Params().shot.maxBullets, Shooter::Config::kAmmoMaxShown);
+	if (static_cast<int>(ammoFull_.size()) != ammoCount) {
+		ammoFull_.clear();
+		ammoEmpty_.clear();
+		const Vector2 iconSize = { Shooter::Config::kAmmoIconSize, Shooter::Config::kAmmoIconSize };
+		for (int i = 0; i < ammoCount; ++i) {
+			ammoFull_.push_back(assetFactory->CreateSprite(assetFactory->LoadTexture("Resource/UI/ammo_full.png")));
+			ammoEmpty_.push_back(assetFactory->CreateSprite(assetFactory->LoadTexture("Resource/UI/ammo_empty.png")));
+			for (Sprite* icon : { ammoFull_.back().get(), ammoEmpty_.back().get() }) {
+				icon->SetSize(iconSize);
+				icon->SetPosition(AmmoPosition(i));
+			}
+		}
+	}
+	const float blink = 0.5f + 0.5f * std::sin(hudTime_ * 8.0f);
+	const Vector4 outColor = bullets_.HasRestingBullets()
+		? Vector4{ kAmmoRestingColor.x, kAmmoRestingColor.y, kAmmoRestingColor.z, 0.35f + 0.65f * blink }
+		: kAmmoOutColor;
+	for (int i = 0; i < ammoCount; ++i) {
+		ammoFull_[static_cast<size_t>(i)]->SetColor(kAmmoReadyColor);
+		ammoEmpty_[static_cast<size_t>(i)]->SetColor(outColor);
 	}
 }
 
@@ -770,6 +811,9 @@ void GameScene::UpdateGameplay(float deltaTime) {
 	bullets_.Update(deltaTime, arena_.GetWalls(), enemies_, feedback_, recallTarget);
 
 	// 砲台の弾: このフレームに撃った弾を出し、飛ばす。自機に当たったら、ダメージ（倒れている・無敵の間・クリアのあとは、すり抜ける）
+	for (const Vector3& turret : enemies_.GetChargeStarts()) {
+		feedback_.Push(Shooter::FeedbackType::kEnemyCharging, turret);
+	}
 	for (const Shooter::EnemyShotRequest& request : enemies_.GetShotRequests()) {
 		enemyShots_.Fire(request, feedback_);
 	}
@@ -875,6 +919,12 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	}
 	if (heartPopTimer_ > 0.0f) {
 		heartPop_->Draw();
+	}
+	{
+		const int available = bullets_.GetAvailableShots();
+		for (size_t i = 0; i < ammoFull_.size(); ++i) {
+			(static_cast<int>(i) < available ? ammoFull_[i] : ammoEmpty_[i])->Draw();
+		}
 	}
 	for (auto& row : controlRows_) {
 		row->Draw();

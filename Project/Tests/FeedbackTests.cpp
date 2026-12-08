@@ -5,7 +5,9 @@
 #include "Source/Engine/Math/MathUtil.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <set>
 #include <string>
 
@@ -20,7 +22,7 @@ const FeedbackType kAllTypes[] = {
 	FeedbackType::kBulletFired, FeedbackType::kBulletTrail, FeedbackType::kBulletGlow, FeedbackType::kBulletHitWall, FeedbackType::kBulletBounced,
 	FeedbackType::kEnemyHit, FeedbackType::kEnemyKilled, FeedbackType::kPlayerHit, FeedbackType::kPlayerDied,
 	FeedbackType::kPhaseCleared, FeedbackType::kBulletRecalled, FeedbackType::kBulletCaught, FeedbackType::kBulletStopped,
-	FeedbackType::kEnemyFired, FeedbackType::kEnemyShotBounced, FeedbackType::kEnemyShotVanished,
+	FeedbackType::kEnemyFired, FeedbackType::kEnemyShotBounced, FeedbackType::kEnemyShotVanished, FeedbackType::kEnemyCharging,
 };
 
 const EffectId kAllEffects[] = {
@@ -253,14 +255,34 @@ TEST_CASE(AudioTable_NoneAndOutOfRangeAreSafe) {
 	CHECK(GetBgmVolume(BgmId::kCount) == 0.0f);
 }
 
-TEST_CASE(AudioTable_PlaceholderFilesAreAsRequested) {
-	// 仮置き: 効果音はすべて shot.mp3、BGM はすべて game.mp3
+TEST_CASE(AudioTable_AllFilesExist) {
+	// 表に書いた音のファイルが、すべてある（このテストのソースの1つ上（Project）が、ゲームの作業フォルダ）
+	const std::filesystem::path projectDir = std::filesystem::path(__FILE__).parent_path().parent_path();
 	for (int i = static_cast<int>(SeId::kShot); i < static_cast<int>(SeId::kCount); ++i) {
-		CHECK(std::string(GetSePath(static_cast<SeId>(i))) == "Resource/Audio/SE/shot.mp3");
+		const std::filesystem::path path = projectDir / GetSePath(static_cast<SeId>(i));
+		const bool exists = std::filesystem::exists(path);
+		CHECK(exists);
+		if (!exists) {
+			std::printf("    missing: %s\n", path.string().c_str());
+		}
 	}
 	for (int i = 0; i < static_cast<int>(BgmId::kCount); ++i) {
-		CHECK(std::string(GetBgmPath(static_cast<BgmId>(i))) == "Resource/Audio/BGM/game.mp3");
+		const std::filesystem::path path = projectDir / GetBgmPath(static_cast<BgmId>(i));
+		const bool exists = std::filesystem::exists(path);
+		CHECK(exists);
+		if (!exists) {
+			std::printf("    missing: %s\n", path.string().c_str());
+		}
 	}
+}
+
+TEST_CASE(AudioTable_EachBgmHasItsOwnFile) {
+	// 画面ごとの BGM は、それぞれ別の曲
+	std::set<std::string> paths;
+	for (int i = 0; i < static_cast<int>(BgmId::kCount); ++i) {
+		paths.insert(GetBgmPath(static_cast<BgmId>(i)));
+	}
+	CHECK(paths.size() == static_cast<size_t>(BgmId::kCount));
 }
 
 TEST_CASE(AudioTable_EveryRequestedSoundExists) {
@@ -331,9 +353,20 @@ TEST_CASE(BgmTransition_NotPlayingOrNothingSwitches) {
 	CHECK(DecideBgmTransition("", true, "a.mp3") == BgmTransition::kSwitch);
 }
 
-TEST_CASE(BgmTransition_PlaceholderBgmsContinueAcrossScenes) {
-	// いまの仮置き（すべて同じ曲）では、タイトル → ゲーム → リザルトで、曲が最初に戻らない
-	const std::string title = GetBgmPath(BgmId::kTitle);
-	CHECK(DecideBgmTransition(title, true, GetBgmPath(BgmId::kGame)) == BgmTransition::kKeep);
-	CHECK(DecideBgmTransition(GetBgmPath(BgmId::kGame), true, GetBgmPath(BgmId::kResult)) == BgmTransition::kKeep);
+TEST_CASE(BgmTransition_ScenesSwitchToTheirOwnTracks) {
+	// タイトル → チュートリアル → ゲーム → クリア・ゲームオーバーで、曲が切り替わる。
+	// 始め直しの指定がなければ、同じ曲は、そのまま続く
+	const std::string game = GetBgmPath(BgmId::kGame);
+	CHECK(DecideBgmTransition(GetBgmPath(BgmId::kTitle), true, GetBgmPath(BgmId::kTutorial)) == BgmTransition::kSwitch);
+	CHECK(DecideBgmTransition(GetBgmPath(BgmId::kTutorial), true, game) == BgmTransition::kSwitch);
+	CHECK(DecideBgmTransition(game, true, GetBgmPath(BgmId::kClear)) == BgmTransition::kSwitch);
+	CHECK(DecideBgmTransition(game, true, GetBgmPath(BgmId::kGameOver)) == BgmTransition::kSwitch);
+	CHECK(DecideBgmTransition(game, true, game) == BgmTransition::kKeep);
+}
+
+TEST_CASE(BgmTransition_RestartStartsSameTrackOver) {
+	// やり直したとき: 同じ曲が再生中でも、最初から始め直す
+	const std::string game = GetBgmPath(BgmId::kGame);
+	CHECK(DecideBgmTransition(game, true, game, true) == BgmTransition::kSwitch);
+	CHECK(DecideBgmTransition(game, true, game, false) == BgmTransition::kKeep);
 }

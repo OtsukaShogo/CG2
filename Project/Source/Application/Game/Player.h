@@ -96,6 +96,12 @@ public:
 	void Teleport(const Engine::Vector3& position);
 
 	/// <summary>
+	/// 向きを、すぐに変える（タイトル画面で、自機を回して見せるため）
+	/// </summary>
+	/// <param name="yaw">向き（ラジアン。0 で +Z を向く）</param>
+	void SetYaw(float yaw);
+
+	/// <summary>
 	/// 向き（Y軸まわりの角度。+Zが0）
 	/// </summary>
 	[[nodiscard]] float GetYaw() const { return yaw_; }

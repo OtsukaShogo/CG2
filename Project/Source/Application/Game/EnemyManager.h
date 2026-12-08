@@ -67,6 +67,11 @@ public:
 	[[nodiscard]] const std::vector<EnemyShotRequest>& GetShotRequests() const { return shotRequests_; }
 
 	/// <summary>
+	/// このフレームの Update で、撃つ前の溜めを始めた砲台の位置（溜めの音を鳴らすため。次の Update で、空に戻る）
+	/// </summary>
+	[[nodiscard]] const std::vector<Engine::Vector3>& GetChargeStarts() const { return chargeStarts_; }
+
+	/// <summary>
 	/// すべての敵を、爆発させて消す（フェーズを生き残ったとき）。撃破数には数えない。
 	/// 爆発の演出は、feedback に入れる
 	/// </summary>
@@ -177,6 +182,7 @@ private:
 	std::unique_ptr<Engine::ObjectPool<Enemy>> pool_;
 	std::vector<Enemy*> scratch_; // 押し合いの計算に使う、出現演出の終わった敵の一覧（毎フレーム使い回す）
 	std::vector<EnemyShotRequest> shotRequests_; // このフレームに、砲台が撃った弾
+	std::vector<Engine::Vector3> chargeStarts_;  // このフレームに、溜めを始めた砲台の位置
 	std::mt19937 random_{ std::random_device{}() };
 	float spawnTimer_ = 0.0f;
 	uint32_t nextId_ = 1; // 次に出現する敵の番号（0 は使わない）
