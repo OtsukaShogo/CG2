@@ -195,4 +195,15 @@ struct RicochetStepResult {
 /// </summary>
 RicochetStepResult AdvanceRicochetBullet(BulletState& bullet, float deltaTime, const Engine::AABB* walls, size_t wallCount, const RicochetParams& params);
 
+/// <summary>
+/// 弾を撃つ位置を、壁の外に収める。撃つ側の中心（origin）から、撃つ位置（muzzle）までの間に壁があれば、
+/// 弾の大きさぶん、壁の手前を、撃つ位置にする（壁に接して撃っても、弾が壁にめり込んで止まらず、
+/// 次の移動で、壁の面に当たって跳ね返る）。壁がなければ、muzzle のまま
+/// </summary>
+/// <param name="origin">撃つ側の中心（弾の高さ。壁の外にあること）</param>
+/// <param name="muzzle">本来の撃つ位置</param>
+/// <param name="radius">弾の半径</param>
+[[nodiscard]] Engine::Vector3 ResolveMuzzlePosition(const Engine::Vector3& origin, const Engine::Vector3& muzzle, float radius,
+	const Engine::AABB* walls, size_t wallCount);
+
 } // namespace Shooter

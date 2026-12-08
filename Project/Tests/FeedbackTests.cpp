@@ -179,14 +179,16 @@ TEST_CASE(FeedbackSpec_RicochetLevelMakesEffectsBigger) {
 	CHECK(MakeBurst(EffectId::kBounceSpark, d, -1).count == MakeBurst(EffectId::kBounceSpark, d, 0).count);
 }
 
-TEST_CASE(FeedbackSpec_RicochetColorsGetHotter) {
-	// 黄 → 橙 → 赤（緑の成分が減る）→ 紅紫 → 紫（青の成分が増える）
-	CHECK(GetRicochetColor(1).y < GetRicochetColor(0).y);
-	CHECK(GetRicochetColor(2).y < GetRicochetColor(1).y);
-	CHECK(GetRicochetColor(3).z > GetRicochetColor(2).z);
-	CHECK(GetRicochetColor(4).z > GetRicochetColor(3).z);
+TEST_CASE(FeedbackSpec_RicochetColorsAreBlueAndGetBrighter) {
+	// 青 → 空色 → 水色（緑の成分が増える）→ 明るい水色 → 白に近い青（赤の成分が増える）
+	CHECK(GetRicochetColor(1).y > GetRicochetColor(0).y);
+	CHECK(GetRicochetColor(2).y > GetRicochetColor(1).y);
+	CHECK(GetRicochetColor(3).x > GetRicochetColor(2).x);
+	CHECK(GetRicochetColor(4).x > GetRicochetColor(3).x);
 	for (int level = 0; level <= 4; ++level) {
-		CHECK(GetRicochetColor(level).w == 1.0f); // 弾の色は、透けない
+		const Vector4 color = GetRicochetColor(level);
+		CHECK(color.w == 1.0f); // 弾の色は、透けない
+		CHECK(color.z >= color.x && color.z >= color.y); // どの段階も、青が一番強い（敵の橙・赤の弾と、見分けられる）
 		for (int other = 0; other < level; ++other) {
 			const Vector4 a = GetRicochetColor(level);
 			const Vector4 b = GetRicochetColor(other);
@@ -194,7 +196,7 @@ TEST_CASE(FeedbackSpec_RicochetColorsGetHotter) {
 		}
 	}
 	// 範囲外は、端の色
-	CHECK(GetRicochetColor(9).z == GetRicochetColor(4).z);
+	CHECK(GetRicochetColor(9).x == GetRicochetColor(4).x);
 	CHECK(GetRicochetColor(-1).y == GetRicochetColor(0).y);
 }
 

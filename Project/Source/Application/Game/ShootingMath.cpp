@@ -246,4 +246,20 @@ RicochetStepResult AdvanceRicochetBullet(BulletState& bullet, float deltaTime, c
 	return result;
 }
 
+Vector3 ResolveMuzzlePosition(const Vector3& origin, const Vector3& muzzle, float radius, const AABB* walls, size_t wallCount) {
+	const RayHit3D hit = FindNearestWallHit(Segment3D{ origin, muzzle }, walls, wallCount, radius);
+	if (!hit.hit) {
+		return muzzle;
+	}
+	// 壁（弾の大きさぶん太らせた面）に当たる手前で止め、わずかに戻す。撃つ側の中心が、すでに壁に触れていても、外へ押し出す
+	const Vector3 toMuzzle = muzzle - origin;
+	const float length = Length(toMuzzle);
+	Vector3 position = hit.point;
+	if (length > 0.0f) {
+		position = position - toMuzzle * (kBounceSeparation / length);
+	}
+	PushOutOfWalls(position, walls, wallCount, radius);
+	return position;
+}
+
 } // namespace Shooter

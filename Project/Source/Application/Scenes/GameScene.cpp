@@ -33,7 +33,7 @@ const Shooter::GameParams& Params() {
 // ポーズのメニューの項目（上から並ぶ順）
 enum PauseItem {
 	kPauseResume, // 続ける
-	kPauseRetry,  // 最初からやり直す
+	kPauseRetry,  // 最初からやり直す（チュートリアルでは、SKIP: チュートリアルを飛ばして、ゲームへ）
 	kPauseTitle,  // タイトルへ戻る
 };
 
@@ -45,6 +45,7 @@ constexpr float kPauseItemsTop = 140.0f;    // パネルの上から、最初の
 constexpr float kPauseItemSpacing = 70.0f;  // 項目の間隔
 constexpr float kPauseHighlightMargin = 40.0f; // 帯の、パネルの左右からの余白
 constexpr float kPauseHintBottom = 20.0f;   // パネルの下から、操作の説明まで
+constexpr float kSkipLabelGap = 10.0f;      // 左上の、ポーズの操作から「SKIP」までの間隔（チュートリアル）
 
 // 文字の画像を読み、中央揃えのスプライトにする（位置は、あとで決める）
 std::unique_ptr<Sprite> CreateLabel(AssetFactory* assetFactory, const char* path) {
@@ -58,14 +59,23 @@ std::unique_ptr<Sprite> CreateHeart(AssetFactory* assetFactory, const char* path
 	return heart;
 }
 
+// 左下の HUD（上から、ハート・弾の残数・操作のキー・ボタン）の、上端。画面の下端から、余白を空けて、積み上げる
+float HudTop() {
+	const float controlsHeight = Shooter::Config::kControlsRowHeight * static_cast<float>(Shooter::Config::kControlsRowCount)
+		+ Shooter::Config::kControlsRowGap * static_cast<float>(Shooter::Config::kControlsRowCount - 1);
+	const float hudHeight = Shooter::Config::kHeartSize + Shooter::Config::kAmmoTopGap + Shooter::Config::kAmmoIconSize
+		+ Shooter::Config::kControlsTopGap + controlsHeight;
+	return static_cast<float>(WinApp::kClientHeight) - Shooter::Config::kHudMargin - hudHeight;
+}
+
 // i 番目のハートの、左上の位置
 Vector2 HeartPosition(int index) {
-	return Vector2{ Shooter::Config::kHudMargin + static_cast<float>(index) * (Shooter::Config::kHeartSize + Shooter::Config::kHeartGap), Shooter::Config::kHudMargin };
+	return Vector2{ Shooter::Config::kHudMargin + static_cast<float>(index) * (Shooter::Config::kHeartSize + Shooter::Config::kHeartGap), HudTop() };
 }
 
 // 弾の残数の印の、上端（ハートの下）
 float AmmoTop() {
-	return Shooter::Config::kHudMargin + Shooter::Config::kHeartSize + Shooter::Config::kAmmoTopGap;
+	return HudTop() + Shooter::Config::kHeartSize + Shooter::Config::kAmmoTopGap;
 }
 
 // i 番目の弾の残数の印の、左上の位置
@@ -74,7 +84,7 @@ Vector2 AmmoPosition(int index) {
 }
 
 // 弾の残数の印の色
-const Vector4 kAmmoReadyColor = { 1.0f, 0.9f, 0.3f, 1.0f };    // 撃てる: 黄（撃ったばかりの弾の色）
+const Vector4 kAmmoReadyColor = { 0.35f, 0.6f, 1.0f, 1.0f };   // 撃てる: 青（撃ったばかりの弾の色）
 const Vector4 kAmmoOutColor = { 0.4f, 0.42f, 0.6f, 0.7f };     // 飛んでいる・戻ってくる途中: 青みの灰色の輪
 const Vector4 kAmmoRestingColor = { 1.0f, 0.5f, 0.15f, 1.0f }; // 止まって回収待ち: 橙の輪（点滅して、回収を促す）
 
@@ -112,6 +122,7 @@ void GameScene::Initialize() {
 	const Shooter::GameParams* params = &Params(); // 各システムは、毎フレーム、ここを読む（調整の画面で書き換えると、すぐに効く）
 
 	arena_.Initialize(assetFactory, params->arena);
+	appliedArena_ = params->arena;
 	player_.Initialize(assetFactory, Vector3{ 0.0f, 0.0f, 0.0f }, params);
 	bullets_.Initialize(assetFactory, Shooter::Config::kBulletPoolCapacity, params);
 	effects_.Initialize(framework);
@@ -128,17 +139,25 @@ void GameScene::Initialize() {
 	flashOverlay_ = assetFactory->CreateSprite(static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
 	UpdateHud(0.0f);
 
-	// HUD: 操作のキー・ボタン（画像）。上から、ハート・弾の残数・操作の順。操作は、移動・射撃・回収の順に、1行ずつ並べる
+	// HUD: 操作のキー・ボタン（画像）。左下に、上から、ハート・弾の残数・操作の順。操作は、移動・射撃・回収の順に、1行ずつ並べる
 	{
-		const char* controlPaths[] = { "Resource/UI/control_move.png", "Resource/UI/control_fire.png", "Resource/UI/control_recall.png" };
+		const char* controlPaths[Shooter::Config::kControlsRowCount] = { "Resource/UI/control_move.png", "Resource/UI/control_fire.png", "Resource/UI/control_recall.png" };
 		float top = AmmoTop() + Shooter::Config::kAmmoIconSize + Shooter::Config::kControlsTopGap;
 		for (const char* path : controlPaths) {
 			controlRows_.push_back(CreateLabel(assetFactory, path));
 			controlRows_.back()->SetPosition(Vector2{ Shooter::Config::kHudMargin, top });
 			controlRows_.back()->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 0.85f });
-			top += controlRows_.back()->GetSize().y + Shooter::Config::kControlsRowGap;
+			top += Shooter::Config::kControlsRowHeight + Shooter::Config::kControlsRowGap;
 		}
 	}
+	// HUD: ポーズの操作（[ESC] / メニューボタン）を、左上に
+	pauseControl_ = CreateLabel(assetFactory, "Resource/UI/control_pause.png");
+	pauseControl_->SetPosition(Vector2{ Shooter::Config::kHudMargin, Shooter::Config::kHudMargin });
+	pauseControl_->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 0.85f });
+	// チュートリアルでは、ポーズの操作の横に「SKIP」（ポーズのメニューから、チュートリアルを飛ばせることを示す）
+	skipControl_ = CreateLabel(assetFactory, "Resource/UI/control_skip.png");
+	skipControl_->SetPosition(Vector2{ Shooter::Config::kHudMargin + pauseControl_->GetSize().x + kSkipLabelGap, Shooter::Config::kHudMargin });
+	skipControl_->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 0.85f });
 
 	// ポーズのメニュー: 暗くする板・背景・文字（文字は、画像）。項目の位置は、上から順に並べる
 	{
@@ -150,7 +169,9 @@ void GameScene::Initialize() {
 		pausePanel_ = Shooter::CreateColorBox(assetFactory, panelLeft, panelTop, kPausePanelWidth, kPausePanelHeight, Vector4{ 0.05f, 0.06f, 0.1f, 0.92f });
 		pauseTitle_ = CreateLabel(assetFactory, "Resource/UI/pause_title.png");
 		PlaceCentered(*pauseTitle_, panelTop + kPauseTitleTop);
-		const char* itemPaths[kPauseItemCount] = { "Resource/UI/pause_resume.png", "Resource/UI/pause_retry.png", "Resource/UI/pause_title_menu.png" };
+		// 2つ目の項目は、ゲームでは RETRY、チュートリアルでは SKIP
+		const char* itemPaths[kPauseItemCount] = { "Resource/UI/pause_resume.png",
+			IsTutorial() ? "Resource/UI/pause_skip.png" : "Resource/UI/pause_retry.png", "Resource/UI/pause_title_menu.png" };
 		for (int i = 0; i < kPauseItemCount; ++i) {
 			pauseItems_[i] = CreateLabel(assetFactory, itemPaths[i]);
 			PlaceCentered(*pauseItems_[i], panelTop + kPauseItemsTop + kPauseItemSpacing * static_cast<float>(i));
@@ -236,6 +257,7 @@ void GameScene::UpdateCameraBounds() {
 }
 
 void GameScene::ApplyArenaSize() {
+	appliedArena_ = Params().arena;
 	arena_.Resize(Params().arena);
 	// 狭くした場合に、壁の外へ取り残されないよう、内側へ戻す。敵と弾は、消す（壁の外にいるかもしれないので）
 	player_.Teleport(arena_.ClampInside(player_.GetPosition(), Shooter::Config::kPlayerRadius + 0.1f));
@@ -454,7 +476,9 @@ void GameScene::UpdatePause(float deltaTime) {
 			paused_ = false;
 			break;
 		case kPauseRetry:
-			LeaveTo(GetSceneName()); // 結果は記録しない（途中でやめたプレイなので）。チュートリアルなら、チュートリアルを最初から
+			// ゲーム: 最初からやり直す（結果は記録しない。途中でやめたプレイなので）。
+			// チュートリアル: SKIP。チュートリアルを飛ばして、ゲームへ
+			LeaveTo(IsTutorial() ? "Game" : GetSceneName());
 			break;
 		case kPauseTitle:
 			LeaveTo("Title");
@@ -608,9 +632,9 @@ void GameScene::UpdateHud(float deltaTime) {
 	}
 }
 
-bool GameScene::IsFirePressed() const {
+bool GameScene::IsFireHeld() const {
 	Input* input = GetFramework()->GetInput();
-	bool pressed = input->GetMouse().TriggerButton(MouseButton::kLeft);
+	bool pressed = input->GetMouse().PushButton(MouseButton::kLeft);
 #ifdef USE_IMGUI
 	if (ImGui::GetIO().WantCaptureMouse) {
 		pressed = false; // ImGui のウィンドウをクリックしたときは、撃たない
@@ -620,7 +644,7 @@ bool GameScene::IsFirePressed() const {
 	const int padIndex = input->GetFirstConnectedGamepadIndex();
 	if (padIndex >= 0) {
 		// 右スティックは、狙う向きを決めるだけで、倒しても撃たない（撃つのは RT）
-		pressed = pressed || input->GetGamepad(padIndex).TriggerRightTrigger();
+		pressed = pressed || input->GetGamepad(padIndex).PushRightTrigger();
 	}
 	return pressed;
 }
@@ -640,14 +664,14 @@ void GameScene::Update() {
 	Framework* framework = GetFramework();
 	const float deltaTime = framework->GetDeltaTime();
 
+	// 調整の画面（アプリが、どのシーンでも出す）で、アリーナの広さが変わったら、壁を並べ直す。ほかの値は、毎フレーム読むので、すぐに効く
+	if (Params().arena.halfWidth != appliedArena_.halfWidth || Params().arena.halfDepth != appliedArena_.halfDepth) {
+		ApplyArenaSize();
+	}
+
 #ifdef USE_IMGUI
 	CameraManager* cameraMgr = framework->GetCameraManager();
 	const Shooter::GameParams& params = Params();
-
-	// 調整の画面: 書き換えた値は、すぐに効く。アリーナの広さが変わったら、壁を並べ直す
-	if (paramsEditor_.Draw(Shooter::GameParamsStore::Get(), Shooter::Config::kGameParamsPath, deltaTime).arenaChanged) {
-		ApplyArenaSize();
-	}
 
 	ImGui::Begin("Shooter");
 	ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
@@ -778,7 +802,7 @@ void GameScene::UpdateGameplay(float deltaTime) {
 	tutorialInput.moving = !player_.IsDead() && Length(moveDirection) > 0.1f;
 
 	// 回収ボタン（押した瞬間）: 外へ飛んでいる弾・止まっている弾を、呼び戻す。
-	// 射撃ボタン（押した瞬間）: 弾が手元にあれば、撃つ（前に撃ってから fireInterval 経っていれば）。
+	// 射撃ボタン（押している間）: 弾が手元にあれば、撃つ（前に撃ってから fireInterval 経っていれば。押し続けると、間隔ごとに連射）。
 	// 倒れている間は、どちらもできない（飛んでいる弾は、そのまま）
 	const Vector3 recallTarget = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
 	fireCooldown_ = (std::max)(0.0f, fireCooldown_ - deltaTime);
@@ -789,11 +813,15 @@ void GameScene::UpdateGameplay(float deltaTime) {
 		}
 		// （チュートリアルの移動の段階では、撃てない）
 		const bool fireAllowed = !IsTutorial() || tutorial_.CanFire();
-		if (fireAllowed && IsFirePressed() && fireCooldown_ <= 0.0f && bullets_.GetAvailableShots() > 0) {
+		if (fireAllowed && IsFireHeld() && fireCooldown_ <= 0.0f && bullets_.GetAvailableShots() > 0) {
 			// 撃つ向き: 狙っていればその向き。ゲームパッドで右スティックを離していれば、自機が向いている向き
 			const Vector3 fireDirection = aiming_ ? aimDirection_ : Vector3{ std::sin(player_.GetYaw()), 0.0f, std::cos(player_.GetYaw()) };
 			// 弾は、自機の位置から、少し前に出た高さ（弾の高さ）で発射する
-			const Vector3 muzzle = player_.GetPosition() + fireDirection * Shooter::Config::kMuzzleDistance + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
+			// 壁に接して撃ったときは、壁の手前から撃つ（壁にめり込んだ弾が、その場で止まらないように）
+			const Vector3 center = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
+			const std::array<AABB, 4>& walls = arena_.GetWalls();
+			const Vector3 muzzle = Shooter::ResolveMuzzlePosition(center, center + fireDirection * Shooter::Config::kMuzzleDistance,
+				params.shot.bulletRadius, walls.data(), walls.size());
 			if (bullets_.Fire(muzzle, fireDirection, feedback_)) {
 				fireCooldown_ = params.shot.fireInterval;
 				++tutorialInput.shotsFired;
@@ -928,6 +956,10 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	}
 	for (auto& row : controlRows_) {
 		row->Draw();
+	}
+	pauseControl_->Draw();
+	if (IsTutorial()) {
+		skipControl_->Draw();
 	}
 	if (IsTutorial()) {
 		tutorialOverlay_.Draw(); // フェーズのゲージの代わりに、チュートリアルの説明

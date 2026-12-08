@@ -184,6 +184,9 @@
     <ClCompile Include="Source\Application\Game\HudAnimation.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Application\Game\StageBackdrop.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Application\Game\SelectionMenu.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
@@ -460,6 +463,9 @@
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\HudAnimation.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Application\Game\StageBackdrop.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\SelectionMenu.h">

@@ -4,9 +4,11 @@
 #include "../../Engine/2D/Sprite.h"
 #include "../Game/FadeOverlay.h"
 #include "../Game/SelectionMenu.h"
+#include "../Game/StageBackdrop.h"
 
 /// <summary>
 /// 結果の画面。クリアしたとき（"Clear"）と、倒れたとき（"GameOver"）の2つのシーンに使う。
+/// 背景には、タイトル画面と同じように、ステージを映す（自機は置かず、カメラがゆっくり回り込む）。
 /// 中央に「CLEAR」または「GAME OVER」を出し、その下に RETRY・TITLE の選択肢、画面の右下に決定のボタン（SPACE / A）を出す
 /// （選択肢の見た目と操作は、タイトル画面と同じ）。RETRY はゲームを最初から（チュートリアルなし）、TITLE はタイトルへ
 /// </summary>
@@ -36,7 +38,9 @@ private:
 
 	Mode mode_ = Mode::kGameOver;
 	Shooter::FadeOverlay fade_;
-	std::unique_ptr<Engine::Sprite> background_;
+	Shooter::StageBackdrop backdrop_;             // 背景のステージ
+	float cameraYaw_ = 0.0f;                      // 回り込むカメラの向き
+	std::unique_ptr<Engine::Sprite> background_;  // ステージの上に重ねる、半透明の色（文字を読みやすく、結果の雰囲気を出す）
 	std::unique_ptr<Engine::Sprite> headline_; // 「CLEAR」または「GAME OVER」
 	Engine::Vector2 headlineSize_ = { 0.0f, 0.0f }; // 画像そのままの大きさ（脈打たせる基準）
 	Shooter::SelectionMenu menu_;

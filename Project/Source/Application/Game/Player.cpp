@@ -38,7 +38,7 @@ const Vector4 kReadyColor = { 0.25f, 0.9f, 1.0f, 1.0f };     // 撃てる: 水�
 const Vector4 kEmptyColor = { 0.08f, 0.25f, 0.32f, 1.0f };   // 撃てない: 暗い水色
 const Vector4 kRestingColor = { 1.0f, 0.55f, 0.15f, 1.0f };  // 回収待ち: 橙
 const Vector4 kReturningColor = { 1.0f, 1.0f, 1.0f, 1.0f };  // 戻り中: 白
-const Vector4 kSlotLoadedColor = { 1.0f, 0.9f, 0.3f, 1.0f }; // 撃てる玉: 黄（跳ね返る前の弾の色）
+const Vector4 kSlotLoadedColor = { 0.35f, 0.55f, 1.0f, 1.0f }; // 撃てる玉: 青（跳ね返る前の弾の色。暗い受け皿の上で見えるよう、少し明るく）
 const Vector4 kSlotEmptyColor = { 0.02f, 0.05f, 0.1f, 1.0f };// 空の受け口: 受け皿より暗い穴
 const Vector4 kTrayColor = { 0.13f, 0.22f, 0.34f, 1.0f };    // 受け皿: 暗い青（玉と、空の穴の、背景になる）
 

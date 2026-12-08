@@ -533,3 +533,34 @@ TEST_CASE(DottedLine_RespectsLimitsAndBadInput) {
 	CHECK(LayoutDottedLine(V3(1, 0, 1), V3(1, 0, 1), 0.5f, 0.0f, points, 3) == 0);  // 長さが0
 	CHECK(LayoutDottedLine(V3(0, 0, 0), V3(10, 0, 0), 0.5f, 0.0f, nullptr, 3) == 0);
 }
+
+
+TEST_CASE(Muzzle_StaysOutsideWallWhenFiringIntoIt) {
+	// x = 1 から先が壁。中心 x = 0.5 から、+x へ 0.8 先に撃とうとすると、撃つ位置は壁の中になる
+	const AABB walls[] = { AABB{ Vector3{ 1.0f, 0.0f, -5.0f }, Vector3{ 3.0f, 3.0f, 5.0f } } };
+	const float radius = 0.15f;
+	const Vector3 center = Vector3{ 0.5f, 1.0f, 0.0f };
+	const Vector3 muzzle = ResolveMuzzlePosition(center, center + Vector3{ 0.8f, 0.0f, 0.0f }, radius, walls, 1);
+	CHECK(muzzle.x <= 1.0f - radius + 1e-4f); // 弾の大きさぶん、壁の手前
+	CHECK(muzzle.x > center.x);              // 中心よりは、前
+	CHECK_NEAR(muzzle.y, 1.0, 1e-5);
+	CHECK_NEAR(muzzle.z, 0.0, 1e-5);
+
+	// そこから飛ばすと、壁の中で止まらず、跳ね返る
+	BulletState bullet;
+	bullet.position = muzzle;
+	bullet.velocity = Vector3{ 10.0f, 0.0f, 0.0f };
+	bullet.lifeRemaining = 1.5f;
+	const RicochetStepResult step = AdvanceRicochetBullet(bullet, 1.0f / 60.0f, walls, 1, Ricochet(2));
+	CHECK(step.alive);
+	CHECK(bullet.bounces == 1);
+	CHECK(bullet.velocity.x < 0.0f);
+}
+
+TEST_CASE(Muzzle_UnchangedWithoutWallInBetween) {
+	const AABB walls[] = { AABB{ Vector3{ 5.0f, 0.0f, -5.0f }, Vector3{ 7.0f, 3.0f, 5.0f } } };
+	const Vector3 center = Vector3{ 0.0f, 1.0f, 0.0f };
+	const Vector3 wanted = center + Vector3{ 0.8f, 0.0f, 0.0f };
+	const Vector3 muzzle = ResolveMuzzlePosition(center, wanted, 0.15f, walls, 1);
+	CHECK(muzzle.x == wanted.x && muzzle.y == wanted.y && muzzle.z == wanted.z);
+}

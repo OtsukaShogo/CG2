@@ -6,6 +6,7 @@
 #include "../../Engine/Core/WinApp.h"
 #include "../../Engine/Input/Input.h"
 #include "../Game/GameAudio.h"
+#include "../Game/GameParams.h"
 #include "../Game/GameInput.h"
 #include "../Game/GameSession.h"
 #include "../Game/ShooterConfig.h"
@@ -24,6 +25,11 @@ constexpr float kMenuTop = 520.0f;         // 最初の選択肢（RETRY）の�
 constexpr float kMenuSpacing = 62.0f;      // 選択肢の間隔
 constexpr float kHeadlinePulse = 0.04f;    // 文字が、ゆっくり脈打つ大きさの幅
 
+// 背景のステージの映し方: ステージの中心を、斜め上から見下ろし、ゆっくり回り込む
+constexpr float kCameraPitch = 0.75f;      // 見下ろす角度（ラジアン）
+constexpr float kCameraDistance = 22.0f;   // ステージの中心からの距離
+constexpr float kCameraOrbitSpeed = 0.12f; // 回り込む速さ（ラジアン/秒）
+
 } // namespace
 
 void GameOverScene::Initialize() {
@@ -32,9 +38,10 @@ void GameOverScene::Initialize() {
 	const float h = static_cast<float>(WinApp::kClientHeight);
 	const bool cleared = mode_ == Mode::kClear;
 
-	// 背景: クリアは暗い紺、ゲームオーバーは暗い赤
+	// 背景: ゲームと同じステージ（自機は置かない）。その上に、半透明の色を重ねる（クリアは紺、ゲームオーバーは暗い赤）
+	backdrop_.Initialize(GetFramework(), Shooter::GameParamsStore::Get().Current().arena, Vector3{ 0.0f, 0.0f, 0.0f }, kCameraPitch, kCameraDistance);
 	background_ = Shooter::CreateColorBox(assetFactory, 0.0f, 0.0f, w, h,
-		cleared ? Vector4{ 0.04f, 0.06f, 0.13f, 1.0f } : Vector4{ 0.09f, 0.03f, 0.05f, 1.0f });
+		cleared ? Vector4{ 0.02f, 0.04f, 0.12f, 0.45f } : Vector4{ 0.14f, 0.0f, 0.03f, 0.5f });
 
 	// 中央の文字（画像の中心を基準に、脈打たせる）
 	headline_ = assetFactory->CreateSprite(assetFactory->LoadTexture(cleared ? "Resource/UI/result_clear.png" : "Resource/UI/result_gameover.png"));
@@ -78,13 +85,19 @@ void GameOverScene::Update() {
 		ChangeScene(nextScene_);
 	}
 
+	// 背景: カメラが、ステージの周りを、ゆっくり回り込む
+	cameraYaw_ += kCameraOrbitSpeed * deltaTime;
+	backdrop_.SetYaw(cameraYaw_);
+	backdrop_.Update(deltaTime);
+
 	// 中央の文字を、ゆっくり脈打たせる
 	const float scale = 1.0f + kHeadlinePulse * std::sin(elapsed_ * 2.5f);
 	headline_->SetSize(Vector2{ headlineSize_.x * scale, headlineSize_.y * scale });
 }
 
 void GameOverScene::Draw(ID3D12GraphicsCommandList* commandList) {
-	(void)commandList; // スプライトはSpriteCommonが今フレームのコマンドリストを使う
+	(void)commandList; // 3Dは Object3dCommon、スプライトは SpriteCommon が、今フレームのコマンドリストを使う
+	backdrop_.Draw();
 	GetFramework()->GetSpriteCommon()->PreDraw(BlendMode::kNormal);
 	background_->Draw();
 	headline_->Draw();
@@ -93,4 +106,6 @@ void GameOverScene::Draw(ID3D12GraphicsCommandList* commandList) {
 }
 
 void GameOverScene::Finalize() {
+	// カメラは、シーンをまたいで残るので、設定を変えたままにならないようにする
+	backdrop_.Finalize();
 }

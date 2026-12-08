@@ -11,7 +11,6 @@
 #include "../Game/EnemyManager.h"
 #include "../Game/EnemyShotManager.h"
 #include "../Game/FeedbackEvent.h"
-#include "../Game/GameParamsEditor.h"
 #include "../Game/HudAnimation.h"
 #include "../Game/MenuCursor.h"
 #include "../Game/PhaseDirector.h"
@@ -167,9 +166,9 @@ private:
 	void UpdateAim(const Engine::Vector2& screenRight, const Engine::Vector2& screenUp);
 
 	/// <summary>
-	/// 射撃ボタンが、このフレームで押されたか（マウス左・RT。押した瞬間だけ）。弾が手元にあれば、撃つ
+	/// 射撃ボタンを押しているか（マウス左・RT。押し続けている間も true）。弾が手元にあれば、撃つ間隔ごとに撃つ（長押しで連射）
 	/// </summary>
-	[[nodiscard]] bool IsFirePressed() const;
+	[[nodiscard]] bool IsFireHeld() const;
 
 	/// <summary>
 	/// 回収ボタンが、このフレームで押されたか（Space・A。押した瞬間だけ）。飛んでいる弾・止まっている弾を、呼び戻す
@@ -203,6 +202,8 @@ private:
 	std::vector<std::unique_ptr<Engine::Sprite>> ammoFull_;  // 弾の残数: 撃てる弾（塗りつぶした丸。ハートの下に、同時に飛べる数だけ並べる）
 	std::vector<std::unique_ptr<Engine::Sprite>> ammoEmpty_; // 弾の残数: 手元にない弾（輪。飛んでいる・止まっている弾の分）
 	std::vector<std::unique_ptr<Engine::Sprite>> controlRows_; // 操作のキー・ボタン（弾の残数の下に、移動・射撃・回収の順に並べる）
+	std::unique_ptr<Engine::Sprite> pauseControl_;             // ポーズの操作（[ESC] / メニューボタン。左上）
+	std::unique_ptr<Engine::Sprite> skipControl_;              // チュートリアルだけ: ポーズの操作の横の「SKIP」
 
 	// フェーズ: 進行と、画面の上のゲージ（フェーズごとに、枠と中身）と、区切りで画面を光らせる板
 	Shooter::PhaseDirector phases_;
@@ -229,10 +230,10 @@ private:
 	Shooter::TutorialOverlay tutorialOverlay_;
 	int countedKills_ = 0; // チュートリアルで、数え終えた撃破数（増えた分を、倒した数として渡す）
 
-	// 調整の画面（Debug/Development のみ）
-	Shooter::GameParamsEditor paramsEditor_;
+	// アリーナの広さ（調整の画面で変わったら、壁を並べ直すため、反映した広さを覚えておく）
+	Shooter::ArenaParams appliedArena_;
 
-	// ポーズ: 開いている間は、ゲームの時間を止める。メニューは、上から Resume・Retry・Title
+	// ポーズ: 開いている間は、ゲームの時間を止める。メニューは、上から Resume・Retry（チュートリアルでは Skip）・Title
 	static constexpr int kPauseItemCount = 3;
 	bool paused_ = false;
 	Shooter::MenuCursor pauseCursor_{ kPauseItemCount };

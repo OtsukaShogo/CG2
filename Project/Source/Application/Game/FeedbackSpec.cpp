@@ -9,13 +9,14 @@ namespace Shooter {
 
 namespace {
 
-// 跳弾の段階ごとの色。段階が上がるほど、熱く（黄 → 橙 → 赤 → 紅紫 → 紫）なる
+// 跳弾の段階ごとの色。敵の弾（橙・赤）と見分けやすいよう、すべて青系にし、
+// 段階が上がるほど、明るく（青 → 空色 → 水色 → 明るい水色 → 白に近い青）なる
 constexpr Vector4 kRicochetColors[] = {
-	{ 1.0f, 0.9f, 0.3f, 1.0f },   // 0回: 黄（撃ったばかり）
-	{ 1.0f, 0.5f, 0.12f, 1.0f },  // 1回: 橙（ここから、敵を貫通する）
-	{ 1.0f, 0.18f, 0.22f, 1.0f }, // 2回: 赤
-	{ 1.0f, 0.15f, 0.6f, 1.0f },  // 3回: 紅紫
-	{ 0.75f, 0.35f, 1.0f, 1.0f }, // 4回以上: 紫
+	{ 0.25f, 0.45f, 1.0f, 1.0f }, // 0回: 青（撃ったばかり）
+	{ 0.2f, 0.65f, 1.0f, 1.0f },  // 1回: 空色
+	{ 0.2f, 0.88f, 1.0f, 1.0f },  // 2回: 水色
+	{ 0.5f, 0.95f, 1.0f, 1.0f },  // 3回: 明るい水色
+	{ 0.8f, 0.95f, 1.0f, 1.0f },  // 4回以上: 白に近い青
 };
 constexpr int kRicochetColorCount = static_cast<int>(sizeof(kRicochetColors) / sizeof(kRicochetColors[0]));
 
@@ -68,14 +69,14 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 	case EffectId::kNone:
 		break;
 
-	case EffectId::kMuzzleFlash: // 前へ、短く鋭く飛ぶ、黄色い閃光
+	case EffectId::kMuzzleFlash: // 前へ、短く鋭く飛ぶ、白から青の閃光
 		b.count = 14;
 		b.speedMin = 3.0f; b.speedMax = 10.0f;
 		b.lifetimeMin = 0.08f; b.lifetimeMax = 0.18f;
 		b.sizeMin = 0.26f; b.sizeMax = 0.46f;
 		b.endSizeRatio = 0.2f;
-		b.startColor = { 1.0f, 0.95f, 0.6f, 1.0f };
-		b.endColor = { 1.0f, 0.6f, 0.1f, 0.0f };
+		b.startColor = { 0.85f, 0.95f, 1.0f, 1.0f };
+		b.endColor = { 0.25f, 0.45f, 1.0f, 0.0f };
 		b.direction = direction;
 		b.spreadAngle = ToRadians(35.0f);
 		break;
@@ -87,15 +88,15 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.lifetimeMin = 0.25f; b.lifetimeMax = 0.42f;
 		b.sizeMin = 0.28f; b.sizeMax = 0.36f;
 		b.endSizeRatio = 0.0f;
-		b.startColor = { 1.0f, 0.85f, 0.3f, 0.8f };
-		b.endColor = { 1.0f, 0.4f, 0.1f, 0.0f };
+		b.startColor = { 0.45f, 0.6f, 1.0f, 0.8f };
+		b.endColor = { 0.1f, 0.2f, 0.8f, 0.0f };
 		if (level > 0) {
 			// 跳ね返った弾は、太く、跳弾の色の尾を引く
 			b.sizeMin *= 1.0f + 0.4f * grow;
 			b.sizeMax *= 1.0f + 0.4f * grow;
 			b.lifetimeMax += 0.06f * grow;
 			b.startColor = WithAlpha(tint, 0.85f);
-			b.endColor = WithAlpha(MixColor(tint, Vector4{ 0.4f, 0.0f, 0.05f, 1.0f }, 0.5f), 0.0f);
+			b.endColor = WithAlpha(MixColor(tint, Vector4{ 0.0f, 0.05f, 0.35f, 1.0f }, 0.5f), 0.0f); // 暗い紺へ消える
 		}
 		break;
 
@@ -105,8 +106,8 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.lifetimeMin = 0.15f; b.lifetimeMax = 0.32f;
 		b.sizeMin = 0.2f; b.sizeMax = 0.36f;
 		b.endSizeRatio = 0.0f;
-		b.startColor = { 1.0f, 0.9f, 0.5f, 1.0f };
-		b.endColor = { 1.0f, 0.5f, 0.1f, 0.0f };
+		b.startColor = { 0.8f, 0.92f, 1.0f, 1.0f };
+		b.endColor = { 0.2f, 0.45f, 1.0f, 0.0f };
 		b.direction = direction;
 		b.spreadAngle = ToRadians(70.0f);
 		b.acceleration = { 0.0f, -7.0f, 0.0f };
@@ -130,7 +131,7 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.lifetimeMin = 0.15f; b.lifetimeMax = 0.3f + 0.06f * grow;
 		b.sizeMin = 0.24f + 0.06f * grow; b.sizeMax = 0.42f + 0.1f * grow;
 		b.endSizeRatio = 0.0f;
-		b.startColor = MixColor(Vector4{ 1.0f, 1.0f, 0.9f, 1.0f }, tint, 0.5f); // 芯は白く、散りながら跳弾の色へ
+		b.startColor = MixColor(Vector4{ 0.95f, 0.98f, 1.0f, 1.0f }, tint, 0.5f); // 芯は白く、散りながら跳弾の色へ
 		b.endColor = WithAlpha(tint, 0.0f);
 		b.direction = direction;
 		b.spreadAngle = ToRadians(75.0f);
@@ -178,8 +179,8 @@ EffectBurst MakeBurst(EffectId id, const Vector3& direction, int level) {
 		b.lifetimeMin = 0.15f; b.lifetimeMax = 0.3f;
 		b.sizeMin = 0.22f; b.sizeMax = 0.42f;
 		b.endSizeRatio = 0.0f;
-		b.startColor = { 1.0f, 1.0f, 0.85f, 1.0f };
-		b.endColor = { 1.0f, 0.45f, 0.15f, 0.0f };
+		b.startColor = { 0.95f, 0.98f, 1.0f, 1.0f };
+		b.endColor = WithAlpha(tint, 0.0f); // 白から、当たった弾の色へ
 		b.direction = Vector3{ -direction.x, -direction.y, -direction.z };
 		b.spreadAngle = ToRadians(55.0f);
 		b.drag = 3.0f;

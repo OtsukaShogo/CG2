@@ -7,7 +7,7 @@ namespace Shooter::Config {
 
 // ---- アリーナ（壁で囲まれた戦場。広さは GameParams） ----
 inline constexpr float kWallThickness = 2.0f;
-inline constexpr float kWallHeight = 3.0f;
+inline constexpr float kWallHeight = 1.2f; //!< 壁の高さ。手前の壁に寄っても、斜め上からのカメラで、自機が隠れない高さ（弾の高さ 1.0 より高く、弾は跳ね返る）
 
 // ---- 自機 ----
 inline constexpr float kPlayerRadius = 0.5f;       //!< カプセルの半径
@@ -43,7 +43,7 @@ inline constexpr float kEnemyHitFlashTime = 0.09f;    //!< 敵が弾を受けた
 inline constexpr float kContactMargin = 0.12f;        //!< 接触とみなす距離の余裕（押し合いで、ちょうど接した状態でも、途切れないように）
 inline constexpr float kBlinkPeriod = 0.08f;          //!< 無敵中の点滅の周期（秒）
 
-// ---- HUD（画面の左上に出す、残機のハート。ピクセル単位） ----
+// ---- HUD（画面の左下に、上から、残機のハート・弾の残数・操作のキー・ボタン。左上に、ポーズの操作。ピクセル単位） ----
 inline constexpr float kHudMargin = 24.0f;
 inline constexpr float kHeartSize = 36.0f;       //!< ハート1つの大きさ
 inline constexpr float kHeartGap = 6.0f;         //!< ハートの間隔
@@ -55,6 +55,8 @@ inline constexpr float kAmmoIconGap = 6.0f;      //!< 弾の残数の印の間�
 inline constexpr int kAmmoMaxShown = 20;         //!< 並べる印の最大数（同時に飛べる数を大きくしても、画面からはみ出さないように）
 inline constexpr float kControlsTopGap = 12.0f;  //!< 弾の残数の印から、操作のキー・ボタンの1行目までの間隔
 inline constexpr float kControlsRowGap = 6.0f;   //!< 操作のキー・ボタンの、行の間隔
+inline constexpr int kControlsRowCount = 3;      //!< 操作のキー・ボタンの行の数（移動・射撃・回収）
+inline constexpr float kControlsRowHeight = 40.0f; //!< 操作のキー・ボタンの、1行の高さ（画像の高さ）
 
 // ---- 調整値のファイル ----
 inline constexpr const char* kGameParamsPath = "Resource/Data/GameParams.json"; //!< 起動時に読み、調整の画面から保存する（作業フォルダからの相対パス）

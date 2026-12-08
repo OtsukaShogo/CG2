@@ -53,16 +53,12 @@ void TitleScene::Initialize() {
 	Framework* framework = GetFramework();
 	AssetFactory* assetFactory = framework->GetAssetFactory();
 
-	// 背景: ゲームと同じ、ネオンの床と壁
-	arena_.Initialize(assetFactory, Params().arena);
+	// 背景: ゲームと同じステージ。自機を大きく映す、斜め上からの透視投影のカメラ
+	backdrop_.Initialize(framework, Params().arena, Vector3{ 0.0f, kShipCenterHeight, 0.0f }, kCameraPitch, kCameraDistance);
 
 	// 自機: アリーナの中央に置き、弾をすべて持った状態で見せる
 	ship_.Initialize(assetFactory, Vector3{ 0.0f, 0.0f, 0.0f }, &Params());
 	ship_.SetWeaponState(Params().shot.maxBullets, Params().shot.maxBullets, Shooter::WeaponLight::kReady);
-
-	// 斜めから見るので、光は、手前上から奥へ向かう向きにして、箱の側面にも陰影が出るようにする（ゲームと同じ）
-	framework->GetObject3dCommon()->GetLight().GetDirectionalLight()->direction = Normalize(Vector3{ -0.4f, -1.0f, 0.6f });
-	SetupCamera();
 
 	// タイトルと、選択肢（文字は、画像）
 	logo_ = CreateLabel(assetFactory, "Resource/UI/title_logo.png");
@@ -71,27 +67,6 @@ void TitleScene::Initialize() {
 
 	Shooter::GameAudio::Get().PlayBgm(Shooter::BgmId::kTitle);
 	fade_.Initialize(assetFactory);
-}
-
-void TitleScene::SetupCamera() {
-	CameraManager* cameraMgr = GetFramework()->GetCameraManager();
-	Camera* camera = cameraMgr->GetCamera();
-	CameraController* controller = cameraMgr->GetController();
-
-	savedProjection_ = camera->GetProjectionType();
-	savedOrthoHeight_ = camera->GetOrthoHeight();
-	savedTranslate_ = camera->GetTranslate();
-	camera->SetProjectionType(ProjectionType::kPerspective);
-
-	controller->ClearBounds();
-	controller->GetPitch() = kCameraPitch;
-	controller->GetYaw() = 0.0f;
-	controller->GetDistance() = kCameraDistance;
-	controller->GetFollowSpeed() = 0.0f; // 揺れに、遅れずについていく
-	controller->GetOffset() = Vector3{ 0.0f, 0.0f, 0.0f };
-	controller->SetTargetPosition(Vector3{ 0.0f, kShipCenterHeight, 0.0f });
-	controller->SetEnabled(true);
-	controller->Snap();
 }
 
 void TitleScene::Update() {
@@ -128,19 +103,16 @@ void TitleScene::Update() {
 	// 自機: ゆっくり回し、上下に揺らす（カメラの見る位置を、逆に揺らして、自機が浮いて見えるように）
 	shipYaw_ += kShipSpinSpeed * deltaTime;
 	ship_.SetYaw(shipYaw_);
-	CameraController* controller = framework->GetCameraManager()->GetController();
-	controller->SetTargetPosition(Vector3{ 0.0f, kShipCenterHeight - kBobHeight * std::sin(elapsed_ * kBobSpeed), 0.0f });
-	controller->Update(deltaTime);
-	arena_.Update(deltaTime);
+	backdrop_.SetFocus(Vector3{ 0.0f, kShipCenterHeight - kBobHeight * std::sin(elapsed_ * kBobSpeed), 0.0f });
+	backdrop_.Update(deltaTime);
 }
 
 void TitleScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	(void)commandList; // 3Dは Object3dCommon、スプライトは SpriteCommon が、今フレームのコマンドリストを使う
 	Framework* framework = GetFramework();
 
-	// 背景の床と、自機
-	framework->GetObject3dCommon()->PreDraw(BlendMode::kNone);
-	arena_.Draw();
+	// 背景のステージと、自機
+	backdrop_.Draw();
 	ship_.Draw();
 
 	// タイトルと選択肢
@@ -152,15 +124,5 @@ void TitleScene::Draw(ID3D12GraphicsCommandList* commandList) {
 
 void TitleScene::Finalize() {
 	// カメラは、シーンをまたいで残るので、設定を変えたままにならないようにする
-	CameraManager* cameraMgr = GetFramework()->GetCameraManager();
-	CameraController* controller = cameraMgr->GetController();
-	controller->SetTarget(nullptr);
-	controller->SetEnabled(false);
-	controller->ClearBounds();
-	Camera* camera = cameraMgr->GetCamera();
-	camera->SetProjectionType(savedProjection_);
-	camera->GetOrthoHeight() = savedOrthoHeight_;
-	camera->GetTranslate() = savedTranslate_;
-	camera->SetRotation(Vector3{ 0.0f, 0.0f, 0.0f });
-	camera->Update();
+	backdrop_.Finalize();
 }
