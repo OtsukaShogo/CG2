@@ -11,9 +11,7 @@
   <Folder Name="/ソリューション項目/">
     <File Path=".editorconfig" />
   </Folder>
-  <Project Path="../imgui/imgui.vcxproj" Id="58acf384-5065-4661-b0cd-3b9f9d356822">
-    <BuildType Solution="Development|*" Project="Release" />
-  </Project>
+  <Project Path="../imgui/imgui.vcxproj" Id="58acf384-5065-4661-b0cd-3b9f9d356822" />
   <Project Path="CG2.vcxproj" Id="135e1fe7-b1c6-43a6-bd91-c0cb711370f4">
     <BuildDependency Project="../imgui/imgui.vcxproj" />
   </Project>
