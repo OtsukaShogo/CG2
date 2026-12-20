@@ -4,22 +4,20 @@
 #include <cmath>
 #include <string>
 
-#include "../../Engine/Core/Framework.h"
-#include "../../Engine/3D/CameraManager.h"
-#include "../../Engine/Core/WinApp.h"
-#include "../../Engine/DebugTools/DebugDraw.h"
-#include "../../Engine/Input/Input.h"
-#include "../Game/FeedbackSpec.h"
-#include "../Game/GameAudio.h"
-#include "../Game/GameInput.h"
-#include "../Game/GameParams.h"
-#include "../Game/GameSession.h"
-#include "../Game/PlayerMath.h"
-#include "../Game/ShooterConfig.h"
+#include "Core/Framework.h"
+#include "3D/CameraManager.h"
+#include "Core/WinApp.h"
+#include "DebugTools/DebugDraw.h"
+#include "Input/Input.h"
+#include "Game/FeedbackSpec.h"
+#include "Game/GameAudio.h"
+#include "Game/GameInput.h"
+#include "Game/GameParams.h"
+#include "Game/GameSession.h"
+#include "Game/PlayerMath.h"
+#include "Game/ShooterConfig.h"
 
-#ifdef USE_IMGUI
-#include "External/imgui/imgui.h"
-#endif
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 using namespace Engine;
 

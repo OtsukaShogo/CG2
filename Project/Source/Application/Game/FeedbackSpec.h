@@ -1,7 +1,7 @@
 #pragma once
 #include "AudioTable.h"
 #include "FeedbackEvent.h"
-#include "../../Engine/3D/ParticleEffectMath.h"
+#include "3D/ParticleEffectMath.h"
 
 namespace Shooter {
 

@@ -1,21 +1,11 @@
 #include "WinApp.h"
-
-#ifdef USE_IMGUI
-#include"External/imgui/imgui.h"
-#include"External/imgui/imgui_impl_win32.h"
-#endif
+#include "ImGuiManager.h"
 
 #include"DebugUtil.h"
 
 #include <timeapi.h>
 
 #pragma comment(lib,"winmm.lib")
-
-#ifdef USE_IMGUI
-
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
-
-#endif
 
 namespace Engine {
 
@@ -33,13 +23,10 @@ namespace Engine {
 	/// <param name="lparam">メッセージの追加情報</param>
 	/// <returns>メッセージ処理結果</returns>
 	LRESULT CALLBACK WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-#ifdef USE_IMGUI
-
-		if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam)) {
+		// ImGui用ウィンドウプロシージャ呼び出し（ImGuiが処理したメッセージは、ゲーム側に渡さない）
+		if (ImGuiManager::WndProcHandler(hwnd, msg, wparam, lparam)) {
 			return true;
 		}
-
-#endif
 
 		// メッセージに応じてゲーム固有の処理を行う
 		switch (msg) {
@@ -93,7 +80,7 @@ namespace Engine {
 		// ウィンドウの生成
 		hwnd_ = CreateWindow(
 			wc.lpszClassName,          // 利用するクラス名
-			L"LE2B_02_オオツカ_ショウゴ_リバウンド", // タイトルバーの文字 (何でも良い)
+			L"LE2B_02_オオツカ_ショウゴ", // タイトルバーの文字 (何でも良い)
 			kWindowStyle,              // ウィンドウスタイル（サイズ変更・最大化は不可）
 			CW_USEDEFAULT,             // 表示X座標 (WindowsOSに任せる)
 			CW_USEDEFAULT,             // 表示Y座標 (WindowsOSに任せる)

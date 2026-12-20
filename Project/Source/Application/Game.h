@@ -1,5 +1,5 @@
 #pragma once
-#include "../Engine/Core/Framework.h"
+#include "Core/Framework.h"
 #include "Game/GameParamsEditor.h"
 
 /// <summary>

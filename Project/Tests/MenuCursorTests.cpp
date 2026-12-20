@@ -1,5 +1,5 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/MenuCursor.h"
+#include "Game/MenuCursor.h"
 
 using namespace Shooter;
 

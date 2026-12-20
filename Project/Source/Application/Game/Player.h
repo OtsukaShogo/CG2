@@ -3,10 +3,10 @@
 #include <vector>
 #include "CombatMath.h"
 #include "GameParams.h"
-#include "../../Engine/Collision/Collision3D.h"
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Math/Matrix4x4.h"
-#include "../../Engine/Math/Vector3.h"
+#include "Collision/Collision3D.h"
+#include "Asset/AssetFactory.h"
+#include "Math/Matrix4x4.h"
+#include "Math/Vector3.h"
 
 namespace Engine { class DebugDraw; }
 

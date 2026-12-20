@@ -12,7 +12,7 @@
 #include "SwapChain.h"
 #include "FrameSync.h"
 #include "FrameContext.h"
-#include "../Graphics/ConstantBufferAllocator.h"
+#include "Graphics/ConstantBufferAllocator.h"
 
 namespace Engine {
 
@@ -22,8 +22,6 @@ namespace Engine {
 /// </summary>
 class DirectXCommon {
 public:
-    static constexpr uint32_t kSrvHeapSize = 128; // SRVヒープのディスクリプタ数（0番はImGui用）
-
     DirectXCommon() = default;
     ~DirectXCommon() = default;
 
@@ -89,16 +87,10 @@ public:
     ID3D12GraphicsCommandList* GetCommandList() const { return commandContext_->GetCommandList(); }
 
     /// <summary>
-    /// SRV用ディスクリプタヒープを取得する
+    /// コマンドキューを取得する
     /// </summary>
-    /// <returns>SRV用ディスクリプタヒープ</returns>
-    ID3D12DescriptorHeap* GetSrvDescriptorHeap() const { return srvDescriptorHeap_.Get(); }
-
-    /// <summary>
-    /// SRVディスクリプタ1個分のサイズを取得する
-    /// </summary>
-    /// <returns>SRVディスクリプタ1個分のサイズ</returns>
-    uint32_t GetDescriptorSizeSRV() const { return descriptorSizeSRV_; }
+    /// <returns>コマンドキュー</returns>
+    ID3D12CommandQueue* GetCommandQueue() const { return commandContext_->GetCommandQueue(); }
 
     /// <summary>
     /// RTVディスクリプタ1個分のサイズを取得する
@@ -121,7 +113,7 @@ public:
 
 private:
     /// <summary>
-    /// 汎用SRVヒープと深度ステンシルリソース・DSVヒープを生成する
+    /// 深度ステンシルリソース・DSVヒープを生成する（SRVヒープは SrvManager が持つ）
     /// </summary>
     /// <param name="width">深度ステンシルテクスチャの幅</param>
     /// <param name="height">深度ステンシルテクスチャの高さ</param>
@@ -151,11 +143,9 @@ private:
     std::shared_ptr<FrameContext> frameContext_;
     std::unique_ptr<ConstantBufferAllocator> constantBufferAllocator_;
 
-    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> srvDescriptorHeap_;
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvDescriptorHeap_;
     Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource_;
 
-    uint32_t descriptorSizeSRV_ = 0;
     uint32_t descriptorSizeRTV_ = 0;
     uint32_t descriptorSizeDSV_ = 0;
 

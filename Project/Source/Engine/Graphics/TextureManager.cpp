@@ -1,9 +1,10 @@
 #include "TextureManager.h"
 #include "AssetPath.h"
-#include "../Core/D3D12Util.h"
-#include "../Core/ConvertString.h"
-#include "../Core/DebugUtil.h"
-#include "External/DirectXTex/DirectXTex.h"
+#include "SrvManager.h"
+#include "Core/D3D12Util.h"
+#include "Core/ConvertString.h"
+#include "Core/DebugUtil.h"
+#include "Core/DirectXCommon.h"
 #include <cassert>
 #include <cstring>
 
@@ -14,110 +15,96 @@ TextureManager* TextureManager::GetInstance() {
     return &instance;
 }
 
-void TextureManager::Initialize(uint32_t heapCapacity) {
-    allocator_.Initialize(heapCapacity, 1); // 0 は ImGui が使うので 1 から
-    cache_.clear();
+void TextureManager::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager) {
+    assert(dxCommon != nullptr && srvManager != nullptr);
+    dxCommon_ = dxCommon;
+    srvManager_ = srvManager;
+    textureDatas_.clear();
     pendingUploadBuffers_.clear();
     whiteTexture_ = {};
+    whiteHandle_ = {};
 }
 
 void TextureManager::Finalize() {
-    cache_.clear();
+    // SRVの番号は返却しない（このあと SrvManager ごとヒープを破棄するため）
+    textureDatas_.clear();
     pendingUploadBuffers_.clear();
     whiteTexture_ = {};
-}
-
-SrvSlot TextureManager::AllocateSrv() {
-    uint32_t* index = new uint32_t(allocator_.Allocate());
-    // 最後の所有者が破棄されたらスロットをアロケータへ返す（アロケータはシングルトンの一部なので破棄時にも有効）
-    return SrvSlot(index, [this](const uint32_t* p) {
-        allocator_.Free(*p);
-        delete p;
-    });
+    whiteHandle_ = {};
 }
 
 void TextureManager::ReleaseUploadBuffers() {
     pendingUploadBuffers_.clear();
 }
 
-TextureHandle TextureManager::CreateFromImage(
-    const void* scratchImage,
-    ID3D12Device* device,
-    ID3D12GraphicsCommandList* commandList,
-    ID3D12DescriptorHeap* srvHeap,
-    uint32_t descriptorSizeSRV) {
-    const DirectX::ScratchImage& mipImages = *static_cast<const DirectX::ScratchImage*>(scratchImage);
-    const DirectX::TexMetadata& metadata = mipImages.GetMetadata();
+std::string TextureManager::MakeKey(const std::string& filePath) {
+    return ConvertString(MakeAssetKey(filePath));
+}
 
-    TextureHandle handle{};
-
-    // テクスチャリソース作成
-    handle.texture = CreateTextureResource(device, metadata);
-
-    // アップロード（中間バッファは、GPUの転送完了後に ReleaseUploadBuffers で解放する）
-    pendingUploadBuffers_.push_back(UploadTextureData(handle.texture.Get(), mipImages, device, commandList));
-
-    // SRV の空きスロットを自動割り当て
-    handle.srvSlot = AllocateSrv();
-    uint32_t index = *handle.srvSlot;
-
-    handle.cpuHandle = GetCPUDescriptorHandle(srvHeap, descriptorSizeSRV, index);
-    handle.gpuHandle = GetGPUDescriptorHandle(srvHeap, descriptorSizeSRV, index);
-
-    // SRV 作成
-    D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
-    srvDesc.Format = metadata.format;
-    srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-    srvDesc.Texture2D.MipLevels = UINT(metadata.mipLevels);
-
-    device->CreateShaderResourceView(handle.texture.Get(), &srvDesc, handle.cpuHandle);
-
+TextureHandle TextureManager::MakeHandle(const TextureData& textureData) {
+    TextureHandle handle;
+    handle.srvIndex = textureData.srvIndex;
+    handle.gpuHandle = textureData.srvHandleGPU;
+    handle.width = static_cast<uint32_t>(textureData.metadata.width);
+    handle.height = static_cast<uint32_t>(textureData.metadata.height);
     return handle;
 }
 
-void TextureManager::CreateDefaultTextures(
-    ID3D12Device* device,
-    ID3D12GraphicsCommandList* commandList,
-    ID3D12DescriptorHeap* srvHeap,
-    uint32_t descriptorSizeSRV) {
+void TextureManager::CreateTextureData(TextureData& textureData, const DirectX::ScratchImage& image) {
+    ID3D12Device* device = dxCommon_->GetDevice();
+    ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
+
+    textureData.metadata = image.GetMetadata();
+
+    // テクスチャリソース作成
+    textureData.resource = CreateTextureResource(device, textureData.metadata);
+
+    // アップロード（中間バッファは、GPUの転送完了後に ReleaseUploadBuffers で解放する）
+    pendingUploadBuffers_.push_back(UploadTextureData(textureData.resource.Get(), image, device, commandList));
+
+    // SRV確保
+    textureData.srvIndex = srvManager_->Allocate();
+    textureData.srvHandleCPU = srvManager_->GetCPUDescriptorHandle(textureData.srvIndex);
+    textureData.srvHandleGPU = srvManager_->GetGPUDescriptorHandle(textureData.srvIndex);
+
+    // SRV作成
+    srvManager_->CreateSRVforTexture2D(
+        textureData.srvIndex, textureData.resource.Get(),
+        textureData.metadata.format, static_cast<UINT>(textureData.metadata.mipLevels));
+}
+
+void TextureManager::CreateDefaultTextures() {
     DirectX::ScratchImage white{};
     HRESULT hr = white.Initialize2D(DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, 1, 1, 1, 1);
     assert(SUCCEEDED(hr));
     std::memset(white.GetPixels(), 0xFF, white.GetPixelsSize());
 
-    whiteTexture_ = CreateFromImage(&white, device, commandList, srvHeap, descriptorSizeSRV);
+    // テクスチャ枚数上限チェック
+    assert(srvManager_->CanAllocate());
+    CreateTextureData(whiteTexture_, white);
+    whiteHandle_ = MakeHandle(whiteTexture_);
 }
 
-TextureHandle TextureManager::LoadTexture(
-    const std::string& filePath,
-    ID3D12Device* device,
-    ID3D12GraphicsCommandList* commandList,
-    ID3D12DescriptorHeap* srvHeap,
-    uint32_t descriptorSizeSRV) {
-    // UTF-8 のパスをワイド文字へ変換（日本語パス対応）。キャッシュのキーは表記ゆれ・大文字小文字をそろえる（ModelManagerと共通）
-    std::wstring pathW = ConvertString(filePath);
-    std::wstring key = MakeAssetKey(filePath);
+TextureHandle TextureManager::LoadTexture(const std::string& filePath) {
+    const std::string key = MakeKey(filePath);
 
-    // 読み込み済みで、まだどこかで使われているテクスチャなら共有する
-    if (auto it = cache_.find(key); it != cache_.end()) {
-        if (SrvSlot slot = it->second.slot.lock()) {
-            TextureHandle handle{};
-            handle.srvSlot = std::move(slot);
-            handle.texture = it->second.texture;
-            handle.cpuHandle = it->second.cpuHandle;
-            handle.gpuHandle = it->second.gpuHandle;
-            return handle;
-        }
-        cache_.erase(it); // 失効したエントリは捨てる
+    // 読み込み済みテクスチャを検索
+    if (textureDatas_.contains(key)) {
+        return MakeHandle(textureDatas_.at(key));
     }
 
-    // 画像読み込み
+    // テクスチャ枚数上限チェック
+    assert(srvManager_->CanAllocate());
+
+    // 画像読み込み（UTF-8 のパスをワイド文字へ変換して、日本語パスにも対応する）
+    const std::wstring pathW = ConvertString(filePath);
     DirectX::ScratchImage image{};
     HRESULT hr = DirectX::LoadFromWICFile(pathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
     if (FAILED(hr)) {
         DebugUtil::Log("[TextureManager] テクスチャの読み込みに失敗しました: " + filePath + "\n");
-        return whiteTexture_;
+        // 同じパスを何度も読み直さないよう、白テクスチャとして登録しておく
+        textureDatas_[key] = whiteTexture_;
+        return whiteHandle_;
     }
 
     // ミップマップ生成（失敗した場合はミップなしのまま使う）
@@ -127,16 +114,33 @@ TextureHandle TextureManager::LoadTexture(
         DirectX::TEX_FILTER_SRGB, 0, mipImages);
     const DirectX::ScratchImage& source = SUCCEEDED(hr) ? mipImages : image;
 
-    TextureHandle handle = CreateFromImage(&source, device, commandList, srvHeap, descriptorSizeSRV);
+    // テクスチャデータを追加して書き込む
+    TextureData& textureData = textureDatas_[key];
+    CreateTextureData(textureData, source);
 
-    CacheEntry entry;
-    entry.slot = handle.srvSlot;
-    entry.texture = handle.texture.Get();
-    entry.cpuHandle = handle.cpuHandle;
-    entry.gpuHandle = handle.gpuHandle;
-    cache_[key] = entry;
+    return MakeHandle(textureData);
+}
 
-    return handle;
+const TextureManager::TextureData& TextureManager::FindTextureData(const std::string& filePath) const {
+    const std::string key = MakeKey(filePath);
+    assert(textureDatas_.contains(key) && "LoadTexture で読み込んでいないテクスチャです");
+    return textureDatas_.at(key);
+}
+
+TextureHandle TextureManager::GetTextureHandle(const std::string& filePath) const {
+    return MakeHandle(FindTextureData(filePath));
+}
+
+const DirectX::TexMetadata& TextureManager::GetMetaData(const std::string& filePath) const {
+    return FindTextureData(filePath).metadata;
+}
+
+uint32_t TextureManager::GetSrvIndex(const std::string& filePath) const {
+    return FindTextureData(filePath).srvIndex;
+}
+
+D3D12_GPU_DESCRIPTOR_HANDLE TextureManager::GetSrvHandleGPU(const std::string& filePath) const {
+    return FindTextureData(filePath).srvHandleGPU;
 }
 
 } // namespace Engine

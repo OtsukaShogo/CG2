@@ -1,9 +1,9 @@
 #include "Sprite.h"
 #include <cassert>
 #include "SpriteCommon.h"
-#include "../Math/TransformMatrix.h"
-#include "../Core/PipelineStateManager.h"
-#include "../Graphics/ConstantBufferAllocator.h"
+#include "Math/TransformMatrix.h"
+#include "Core/PipelineStateManager.h"
+#include "Graphics/ConstantBufferAllocator.h"
 
 namespace Engine {
 
@@ -47,11 +47,10 @@ void Sprite::AdjustTextureSize() {
 }
 
 Vector2 Sprite::GetTextureResourceSize() const {
-	if (!texture_.texture) {
+	if (!texture_.IsValid()) {
 		return { 1.0f, 1.0f };
 	}
-	const D3D12_RESOURCE_DESC desc = texture_.texture->GetDesc();
-	return { static_cast<float>(desc.Width), static_cast<float>(desc.Height) };
+	return { static_cast<float>(texture_.width), static_cast<float>(texture_.height) };
 }
 
 Matrix4x4 Sprite::MakeWorldMatrix() const {

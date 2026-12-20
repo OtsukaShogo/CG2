@@ -47,12 +47,6 @@
     <Filter Include="Source\Engine\Audio">
       <UniqueIdentifier>{6b2a1c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="External">
-      <UniqueIdentifier>{3b24fcc7-ee7b-4c90-a24b-fb37d02148c4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="External\Imgui">
-      <UniqueIdentifier>{29ed65fb-6b59-48c5-bcdf-fa469d5302cd}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Source\Engine\2D">
       <UniqueIdentifier>{565ad5b1-1a62-4581-bfdc-8f1117b9a57a}</UniqueIdentifier>
     </Filter>
@@ -75,27 +69,6 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\Math\TransformMatrix.cpp">
       <Filter>Source\Engine\Math</Filter>
-    </ClCompile>
-    <ClCompile Include="External\imgui\imgui.cpp">
-      <Filter>External\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="External\imgui\imgui_demo.cpp">
-      <Filter>External\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="External\imgui\imgui_draw.cpp">
-      <Filter>External\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="External\imgui\imgui_impl_dx12.cpp">
-      <Filter>External\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="External\imgui\imgui_impl_win32.cpp">
-      <Filter>External\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="External\imgui\imgui_tables.cpp">
-      <Filter>External\Imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="External\imgui\imgui_widgets.cpp">
-      <Filter>External\Imgui</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\Core\WinApp.cpp">
       <Filter>Source\Engine\Core</Filter>
@@ -343,6 +316,9 @@
     <ClCompile Include="Source\Engine\2D\SpriteCommon.cpp">
       <Filter>Source\Engine\2D</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Engine\Graphics\SrvManager.cpp">
+      <Filter>Source\Engine\Graphics</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Engine\Math\MathUtil.h">
@@ -368,30 +344,6 @@
     </ClInclude>
     <ClInclude Include="Source\Engine\Math\TransformMatrix.h">
       <Filter>Source\Engine\Math</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imconfig.h">
-      <Filter>External\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imgui.h">
-      <Filter>External\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imgui_impl_dx12.h">
-      <Filter>External\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imgui_impl_win32.h">
-      <Filter>External\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imgui_internal.h">
-      <Filter>External\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imstb_rectpack.h">
-      <Filter>External\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imstb_textedit.h">
-      <Filter>External\Imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="External\imgui\imstb_truetype.h">
-      <Filter>External\Imgui</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\Math\Vector2.h">
       <Filter>Source\Engine\Math</Filter>
@@ -663,6 +615,9 @@
     <ClInclude Include="Source\Engine\2D\SpriteCommon.h">
       <Filter>Source\Engine\2D</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\Graphics\SrvManager.h">
+      <Filter>Source\Engine\Graphics</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resource\Shader\Object3d.VS.hlsl">
@@ -686,11 +641,6 @@
     <FxCompile Include="Resource\Shader\Particle.PS.hlsl">
       <Filter>Resource\Shaders</Filter>
     </FxCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <Text Include="External\imgui\LICENSE.txt">
-      <Filter>External\Imgui</Filter>
-    </Text>
   </ItemGroup>
   <ItemGroup>
     <None Include="Resource\Shader\Object3d.hlsli">

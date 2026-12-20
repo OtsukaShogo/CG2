@@ -1,16 +1,13 @@
 #include "Model.h"
 
-#include "../Core/DebugUtil.h"
+#include "Core/DebugUtil.h"
 
 namespace Engine {
 
 std::shared_ptr<Model> Model::CreateFromObj(
     const std::string& directoryPath,
     const std::string& filename,
-    ID3D12Device* device,
-    ID3D12GraphicsCommandList* commandList,
-    ID3D12DescriptorHeap* srvHeap,
-    uint32_t descriptorSizeSRV) {
+    ID3D12Device* device) {
     auto model = std::make_shared<Model>();
 
     // Mesh生成（OBJファイル読み込み）。読み込めなかった場合は、見た目で気付けるよう球で代用する
@@ -21,13 +18,11 @@ std::shared_ptr<Model> Model::CreateFromObj(
     model->mesh_.Upload(device);
 
     // OBJのmtlで指定されたテクスチャを読み込む。指定がない場合は白テクスチャを使う
-    // （GPUへのアップロードが完了するまでtextureを生かしておく必要があるため、Model側で保持する）
     const std::string& texturePath = model->mesh_.GetTextureFilePath();
     if (texturePath.empty()) {
         model->texture_ = TextureManager::GetInstance()->GetWhiteTexture();
     } else {
-        model->texture_ = TextureManager::GetInstance()->LoadTexture(
-            texturePath, device, commandList, srvHeap, descriptorSizeSRV);
+        model->texture_ = TextureManager::GetInstance()->LoadTexture(texturePath);
     }
 
     return model;

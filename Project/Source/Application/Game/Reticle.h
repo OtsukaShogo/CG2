@@ -1,9 +1,9 @@
 #pragma once
 #include <array>
 #include <memory>
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Math/Matrix4x4.h"
-#include "../../Engine/Math/Vector3.h"
+#include "Asset/AssetFactory.h"
+#include "Math/Matrix4x4.h"
+#include "Math/Vector3.h"
 
 namespace Shooter {
 

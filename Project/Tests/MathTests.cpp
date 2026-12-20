@@ -1,10 +1,10 @@
 #include "TestFramework.h"
-#include "Source/Engine/Math/MathUtil.h"
-#include "Source/Engine/Math/Matrix4x4.h"
-#include "Source/Engine/Math/Quaternion.h"
-#include "Source/Engine/Math/TransformMatrix.h"
-#include "Source/Engine/Math/Vector2.h"
-#include "Source/Engine/Math/Vector3.h"
+#include "Math/MathUtil.h"
+#include "Math/Matrix4x4.h"
+#include "Math/Quaternion.h"
+#include "Math/TransformMatrix.h"
+#include "Math/Vector2.h"
+#include "Math/Vector3.h"
 
 using namespace Engine;
 

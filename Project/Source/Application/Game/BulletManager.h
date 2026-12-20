@@ -5,9 +5,9 @@
 #include "FeedbackEvent.h"
 #include "GameParams.h"
 #include "ShootingMath.h"
-#include "../../Engine/Containers/ObjectPool.h"
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Math/Matrix4x4.h"
+#include "Containers/ObjectPool.h"
+#include "Asset/AssetFactory.h"
+#include "Math/Matrix4x4.h"
 
 namespace Engine { class DebugDraw; }
 

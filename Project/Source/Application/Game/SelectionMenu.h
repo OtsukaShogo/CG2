@@ -2,9 +2,9 @@
 #include <memory>
 #include <vector>
 #include "MenuCursor.h"
-#include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Input/Input.h"
+#include "2D/Sprite.h"
+#include "Asset/AssetFactory.h"
+#include "Input/Input.h"
 
 namespace Shooter {
 

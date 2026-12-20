@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <string>
 
-#include "../Core/DebugUtil.h"
+#include "Core/DebugUtil.h"
 
 namespace Engine {
 
@@ -12,15 +12,16 @@ void DescriptorAllocator::Initialize(uint32_t capacity, uint32_t firstIndex) {
 	firstIndex_ = firstIndex;
 	nextIndex_ = firstIndex;
 	usedCount_ = 0;
-	freeList_.clear();
+	freeList_ = {}; // std::queue には clear() がないので、空のキューで置き換える
 	inUse_.assign(capacity, false);
 }
 
 uint32_t DescriptorAllocator::Allocate() {
 	uint32_t index;
 	if (!freeList_.empty()) {
-		index = freeList_.back();
-		freeList_.pop_back();
+		// 空きリストから、先に解放された番号を取り出す
+		index = freeList_.front();
+		freeList_.pop();
 	} else if (nextIndex_ < capacity_) {
 		index = nextIndex_++;
 	} else {
@@ -43,7 +44,7 @@ void DescriptorAllocator::Free(uint32_t index) {
 	}
 	inUse_[index] = false;
 	--usedCount_;
-	freeList_.push_back(index);
+	freeList_.push(index); // 空きリストに追加する
 }
 
 } // namespace Engine

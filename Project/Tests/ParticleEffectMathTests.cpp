@@ -1,6 +1,6 @@
 #include "TestFramework.h"
-#include "Source/Engine/3D/ParticleEffectMath.h"
-#include "Source/Engine/Math/MathUtil.h"
+#include "3D/ParticleEffectMath.h"
+#include "Math/MathUtil.h"
 
 #include <cmath>
 #include <random>

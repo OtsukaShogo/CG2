@@ -1,5 +1,5 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/TutorialDirector.h"
+#include "Game/TutorialDirector.h"
 
 using namespace Shooter;
 

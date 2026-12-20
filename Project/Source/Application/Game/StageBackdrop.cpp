@@ -1,6 +1,6 @@
 #include "StageBackdrop.h"
-#include "../../Engine/Core/Framework.h"
-#include "../../Engine/3D/CameraManager.h"
+#include "Core/Framework.h"
+#include "3D/CameraManager.h"
 
 using namespace Engine;
 

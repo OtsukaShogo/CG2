@@ -2,7 +2,7 @@
 #include <cmath>
 #include "GameAudio.h"
 #include "GameInput.h"
-#include "../../Engine/Core/WinApp.h"
+#include "Core/WinApp.h"
 
 using namespace Engine;
 

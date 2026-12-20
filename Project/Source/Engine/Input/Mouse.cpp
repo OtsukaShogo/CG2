@@ -2,7 +2,7 @@
 #include <cassert>
 #include <cstring>
 
-#include "../Core/WinApp.h"
+#include "Core/WinApp.h"
 
 namespace Engine {
 

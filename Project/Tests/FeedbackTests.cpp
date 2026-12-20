@@ -1,8 +1,8 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/AudioTable.h"
-#include "Source/Application/Game/FeedbackEvent.h"
-#include "Source/Application/Game/FeedbackSpec.h"
-#include "Source/Engine/Math/MathUtil.h"
+#include "Game/AudioTable.h"
+#include "Game/FeedbackEvent.h"
+#include "Game/FeedbackSpec.h"
+#include "Math/MathUtil.h"
 
 #include <cmath>
 #include <cstdio>

@@ -3,8 +3,8 @@
 #include <memory>
 #include <string>
 
-#include "../Graphics/Mesh.h"
-#include "../Graphics/TextureManager.h"
+#include "Graphics/Mesh.h"
+#include "Graphics/TextureManager.h"
 
 namespace Engine {
 
@@ -27,18 +27,12 @@ public:
     /// </summary>
     /// <param name="directoryPath">objファイルが存在するディレクトリパス</param>
     /// <param name="filename">読み込むobjファイル名</param>
-    /// <param name="device">D3D12デバイス</param>
-    /// <param name="commandList">テクスチャアップロードに使うコマンドリスト</param>
-    /// <param name="srvHeap">SRV用ディスクリプタヒープ</param>
-    /// <param name="descriptorSizeSRV">SRVディスクリプタ1個分のサイズ</param>
+    /// <param name="device">D3D12デバイス（メッシュの頂点バッファ作成に使う）</param>
     /// <returns>生成したモデルデータ</returns>
     [[nodiscard]] static std::shared_ptr<Model> CreateFromObj(
         const std::string& directoryPath,
         const std::string& filename,
-        ID3D12Device* device,
-        ID3D12GraphicsCommandList* commandList,
-        ID3D12DescriptorHeap* srvHeap,
-        uint32_t descriptorSizeSRV);
+        ID3D12Device* device);
 
     /// <summary>
     /// 球メッシュのモデルデータを生成する（白テクスチャ）

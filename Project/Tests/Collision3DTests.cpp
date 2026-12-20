@@ -1,7 +1,7 @@
 #include "TestFramework.h"
-#include "Source/Engine/Collision/Collision3D.h"
-#include "Source/Engine/Math/MathUtil.h"
-#include "Source/Engine/Math/TransformMatrix.h"
+#include "Collision/Collision3D.h"
+#include "Math/MathUtil.h"
+#include "Math/TransformMatrix.h"
 
 #include <cmath>
 #include <cstdint>

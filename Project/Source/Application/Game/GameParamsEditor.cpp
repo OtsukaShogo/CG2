@@ -1,9 +1,7 @@
 #include "GameParamsEditor.h"
 #include <algorithm>
 
-#ifdef USE_IMGUI
-#include "External/imgui/imgui.h"
-#endif
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 namespace Shooter {
 

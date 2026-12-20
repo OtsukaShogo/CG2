@@ -1,11 +1,11 @@
 #pragma once
 #include <d3d12.h>
 #include <memory>
-#include "../Math/Matrix4x4.h"
-#include "../Graphics/Mesh.h"
-#include "../Graphics/TextureManager.h"
-#include "../Core/FrameContext.h"
-#include "../Core/PipelineStateManager.h"
+#include "Math/Matrix4x4.h"
+#include "Graphics/Mesh.h"
+#include "Graphics/TextureManager.h"
+#include "Core/FrameContext.h"
+#include "Core/PipelineStateManager.h"
 
 namespace Engine {
 

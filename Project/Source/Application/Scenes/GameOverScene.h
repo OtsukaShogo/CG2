@@ -1,10 +1,10 @@
 #pragma once
 #include <memory>
-#include "../../Engine/Scene/Scene.h"
-#include "../../Engine/2D/Sprite.h"
-#include "../Game/FadeOverlay.h"
-#include "../Game/SelectionMenu.h"
-#include "../Game/StageBackdrop.h"
+#include "Scene/Scene.h"
+#include "2D/Sprite.h"
+#include "Game/FadeOverlay.h"
+#include "Game/SelectionMenu.h"
+#include "Game/StageBackdrop.h"
 
 /// <summary>
 /// 結果の画面。クリアしたとき（"Clear"）と、倒れたとき（"GameOver"）の2つのシーンに使う。

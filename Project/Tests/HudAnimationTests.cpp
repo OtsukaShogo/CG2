@@ -1,5 +1,5 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/HudAnimation.h"
+#include "Game/HudAnimation.h"
 #include <algorithm>
 
 using namespace Shooter;

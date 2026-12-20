@@ -7,30 +7,33 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 
-#include "DescriptorAllocator.h"
+#include "External/DirectXTex/DirectXTex.h"
 
 namespace Engine {
 
-/// <summary>
-/// 確保したSRVスロットの所有権。最後のコピーが破棄されると、スロットが自動でヒープへ返却される
-/// （返却のタイミングでGPUが使用中でないことは、呼び出し側が保証する）
-/// </summary>
-using SrvSlot = std::shared_ptr<const uint32_t>;
+class DirectXCommon;
+class SrvManager;
 
 /// <summary>
-/// 読み込み済みテクスチャのリソースとSRVハンドルをまとめた構造体。
-/// コピーするとリソースとSRVスロットを共有し、すべてのコピーが破棄されたときに解放される
+/// 読み込み済みテクスチャを描画で使うための情報（値として気軽にコピーしてよい）。
+/// テクスチャ本体は TextureManager が終了まで持ち続けるので、これ自体は所有権を持たない
 /// </summary>
 struct TextureHandle {
-    SrvSlot srvSlot;                                     // SRV スロットの所有権（解放用）
-    Microsoft::WRL::ComPtr<ID3D12Resource> texture;      // 実テクスチャ
-    D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle{};             // SRV の CPU ハンドル
-    D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle{};             // SRV の GPU ハンドル
+    uint32_t srvIndex = 0;                  // SRVマネージャ内の番号
+    D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle{}; // SRV の GPU ハンドル（描画で使う）
+    uint32_t width = 0;                      // テクスチャの幅（ピクセル）
+    uint32_t height = 0;                     // テクスチャの高さ（ピクセル）
+
+    /// <summary>
+    /// テクスチャが設定されているか
+    /// </summary>
+    [[nodiscard]] bool IsValid() const { return gpuHandle.ptr != 0; }
 };
 
 /// <summary>
-/// テクスチャファイルの読み込みとSRV生成を行うクラス。
-/// 同じファイルは読み込み済みのものを共有し、デフォルトテクスチャ（白）も提供する
+/// テクスチャファイルの読み込みと、GPUへの転送を行うクラス。
+/// 読み込んだテクスチャはファイルパスをキーに保持し、同じファイルは1枚を共有する（終了まで解放しない）。
+/// SRVの番号は SrvManager から確保する。デフォルトテクスチャ（白）も提供する
 /// </summary>
 class TextureManager {
 public:
@@ -45,48 +48,36 @@ public:
     TextureManager& operator=(const TextureManager&) = delete;
 
     /// <summary>
-    /// SRVスロット管理を初期化する（SRVヒープ作成後、他のSRVを確保する前に呼ぶ）
+    /// 初期化する（SrvManagerの初期化後に呼ぶ）
     /// </summary>
-    /// <param name="heapCapacity">SRVヒープ全体のディスクリプタ数</param>
-    void Initialize(uint32_t heapCapacity);
+    /// <param name="dxCommon">デバイス・コマンドリストの取得元</param>
+    /// <param name="srvManager">SRVの番号の確保に使うSRVマネージャ</param>
+    void Initialize(DirectXCommon* dxCommon, SrvManager* srvManager);
 
     /// <summary>
-    /// 保持しているテクスチャ（デフォルトテクスチャ・キャッシュ）を解放する。デバイス解放前に呼ぶ
+    /// 保持しているテクスチャをすべて解放する。デバイス解放前に呼ぶ
     /// </summary>
     void Finalize();
 
     /// <summary>
-    /// テクスチャファイルを読み込み、GPUへ転送してSRVを作成しハンドルを返す。
-    /// 同じファイルが読み込み済み（かつどこかで使用中）なら、それを共有して返す。
-    /// 読み込みに失敗した場合はログを出し、白テクスチャを返す。
-    /// 読み込み時にミップマップも生成する
+    /// テクスチャファイルを読み込み、GPUへ転送してSRVを作成する（ミップマップも生成する）。
+    /// 読み込み済みのファイルなら、読み込み直さずにそれを返す。
+    /// 読み込みに失敗した場合はログを出し、白テクスチャを返す（以降、同じパスは白として扱う）。
+    /// コマンドリストが開いている間（初期化中・シーンの読み込み中）に呼ぶこと
     /// </summary>
     /// <param name="filePath">読み込むテクスチャファイルのパス（UTF-8）</param>
-    /// <param name="device">D3D12デバイス</param>
-    /// <param name="commandList">アップロードに使うコマンドリスト</param>
-    /// <param name="srvHeap">SRV用ディスクリプタヒープ</param>
-    /// <param name="descriptorSizeSRV">SRVディスクリプタ1個分のサイズ</param>
     /// <returns>読み込んだテクスチャのハンドル</returns>
-    [[nodiscard]] TextureHandle LoadTexture(
-        const std::string& filePath,
-        ID3D12Device* device,
-        ID3D12GraphicsCommandList* commandList,
-        ID3D12DescriptorHeap* srvHeap,
-        uint32_t descriptorSizeSRV);
+    TextureHandle LoadTexture(const std::string& filePath);
 
     /// <summary>
     /// デフォルトテクスチャ（1x1の白）を作成する。Framework初期化時に1度だけ呼ぶ
     /// </summary>
-    void CreateDefaultTextures(
-        ID3D12Device* device,
-        ID3D12GraphicsCommandList* commandList,
-        ID3D12DescriptorHeap* srvHeap,
-        uint32_t descriptorSizeSRV);
+    void CreateDefaultTextures();
 
     /// <summary>
     /// 白い1x1のテクスチャを取得する（テクスチャなしで色だけで描画したいときに使う）
     /// </summary>
-    [[nodiscard]] const TextureHandle& GetWhiteTexture() const { return whiteTexture_; }
+    [[nodiscard]] const TextureHandle& GetWhiteTexture() const { return whiteHandle_; }
 
     /// <summary>
     /// アップロード用の中間バッファを解放する。
@@ -95,44 +86,66 @@ public:
     void ReleaseUploadBuffers();
 
     /// <summary>
-    /// SRV用ディスクリプタヒープ内の空きスロットを1つ確保する
-    /// （テクスチャ以外のSRV・StructuredBufferなどでも、ヒープ内でインデックスが重複しないよう共通で利用する）。
-    /// 返したSlotの最後のコピーが破棄されるとスロットは自動で解放される
+    /// 読み込み済みテクスチャのハンドルを取得する
     /// </summary>
-    /// <returns>確保したスロット。*slot がヒープ内のインデックス</returns>
-    [[nodiscard]] SrvSlot AllocateSrv();
+    /// <param name="filePath">LoadTexture で読み込んだファイルのパス</param>
+    [[nodiscard]] TextureHandle GetTextureHandle(const std::string& filePath) const;
 
     /// <summary>
-    /// 現在確保中のSRVスロット数を取得する（リーク確認用）
+    /// メタデータ（幅・高さ・フォーマット・ミップ段数）を取得する
     /// </summary>
-    [[nodiscard]] uint32_t GetUsedSrvCount() const { return allocator_.GetUsedCount(); }
+    /// <param name="filePath">LoadTexture で読み込んだファイルのパス</param>
+    [[nodiscard]] const DirectX::TexMetadata& GetMetaData(const std::string& filePath) const;
+
+    /// <summary>
+    /// SRVインデックスを取得する
+    /// </summary>
+    /// <param name="filePath">LoadTexture で読み込んだファイルのパス</param>
+    [[nodiscard]] uint32_t GetSrvIndex(const std::string& filePath) const;
+
+    /// <summary>
+    /// SRVのGPUハンドルを取得する
+    /// </summary>
+    /// <param name="filePath">LoadTexture で読み込んだファイルのパス</param>
+    [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandleGPU(const std::string& filePath) const;
 
 private:
     TextureManager() = default;
     ~TextureManager() = default;
 
-    // 読み込み済みテクスチャをキャッシュするための情報。
-    // 所有はしない（所有しているのはTextureHandleのコピー）ので、誰も使わなくなれば自動的に失効する
-    struct CacheEntry {
-        std::weak_ptr<const uint32_t> slot; // 失効していたら使われていない
-        ID3D12Resource* texture = nullptr;  // slotが有効な間は、どこかのTextureHandleが生かしている
-        D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle{};
-        D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle{};
+    // テクスチャ1枚分のデータ
+    struct TextureData {
+        DirectX::TexMetadata metadata{};
+        Microsoft::WRL::ComPtr<ID3D12Resource> resource;
+        uint32_t srvIndex = 0;
+        D3D12_CPU_DESCRIPTOR_HANDLE srvHandleCPU{};
+        D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU{};
     };
 
-    // 画像データ（DirectX::ScratchImage）からテクスチャ・SRVを作成する（キャッシュには登録しない）
-    TextureHandle CreateFromImage(
-        const void* scratchImage,
-        ID3D12Device* device,
-        ID3D12GraphicsCommandList* commandList,
-        ID3D12DescriptorHeap* srvHeap,
-        uint32_t descriptorSizeSRV);
+    // 画像データからテクスチャリソースを作ってアップロードし、SRVを作成して textureData に書き込む
+    void CreateTextureData(TextureData& textureData, const DirectX::ScratchImage& image);
+
+    // 読み込み済みテクスチャのデータを取得する（読み込んでいなければ停止する）
+    [[nodiscard]] const TextureData& FindTextureData(const std::string& filePath) const;
+
+    // ファイルパスから、テクスチャデータのキーを作る（表記ゆれ・大文字小文字をそろえる。ModelManagerと共通）
+    [[nodiscard]] static std::string MakeKey(const std::string& filePath);
+
+    // テクスチャデータから、描画用のハンドルを作る
+    [[nodiscard]] static TextureHandle MakeHandle(const TextureData& textureData);
 
 private:
-    DescriptorAllocator allocator_;
-    std::unordered_map<std::wstring, CacheEntry> cache_;
+    DirectXCommon* dxCommon_ = nullptr;
+    SrvManager* srvManager_ = nullptr;
+
+    // テクスチャデータ（キー: そろえたファイルパス）
+    std::unordered_map<std::string, TextureData> textureDatas_;
+    // 白テクスチャ（ファイルから読まないので、textureDatas_ とは別に持つ）
+    TextureData whiteTexture_;
+    TextureHandle whiteHandle_;
+
+    // GPUへの転送が終わるまで生かしておく、アップロード用の中間バッファ
     std::vector<Microsoft::WRL::ComPtr<ID3D12Resource>> pendingUploadBuffers_;
-    TextureHandle whiteTexture_;
 };
 
 } // namespace Engine

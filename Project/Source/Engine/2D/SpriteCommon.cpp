@@ -1,6 +1,6 @@
 #include "SpriteCommon.h"
 #include <cassert>
-#include "../Math/TransformMatrix.h"
+#include "Math/TransformMatrix.h"
 
 namespace Engine {
 

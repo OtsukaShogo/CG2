@@ -3,7 +3,7 @@
 #include "Camera.h"
 #include "DebugCamera.h"
 #include "CameraController.h"
-#include "../Math/Matrix4x4.h"
+#include "Math/Matrix4x4.h"
 
 namespace Engine {
 

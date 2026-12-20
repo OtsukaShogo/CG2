@@ -6,12 +6,12 @@
 #include "DirectXCommon.h"
 #include "ShaderManager.h"
 #include "PipelineStateManager.h"
-#include "../Asset/AssetFactory.h"
-#include "../Asset/ModelManager.h"
-#include "../Scene/SceneManager.h"
-#include "../DebugTools/DebugDraw.h"
-#include "../2D/SpriteCommon.h"
-#include "../3D/Object3dCommon.h"
+#include "Asset/AssetFactory.h"
+#include "Asset/ModelManager.h"
+#include "Scene/SceneManager.h"
+#include "DebugTools/DebugDraw.h"
+#include "2D/SpriteCommon.h"
+#include "3D/Object3dCommon.h"
 
 namespace Engine {
 
@@ -19,6 +19,7 @@ class WinApp;
 class Input;
 class AudioManager;
 class CameraManager;
+class SrvManager;
 class ImGuiManager;
 
 /// <summary>
@@ -76,6 +77,7 @@ protected:
 public:
 	//サブシステムへのアクセサ（シーンからも利用する）
 	[[nodiscard]] DirectXCommon* GetDirectX() const { return dx_.get(); }
+	[[nodiscard]] SrvManager* GetSrvManager() const { return srvMgr_.get(); }
 	[[nodiscard]] PipelineStateManager* GetPipelineStateManager() const { return psoMgr_.get(); }
 	[[nodiscard]] AssetFactory* GetAssetFactory() { return &assetFactory_; }
 	[[nodiscard]] ModelManager* GetModelManager() const { return ModelManager::GetInstance(); }
@@ -119,11 +121,10 @@ private:
 	Input* input_ = nullptr;
 	AudioManager* audio_ = nullptr;
 	CameraManager* cameraMgr_ = nullptr;
-#ifdef USE_IMGUI
 	ImGuiManager* imgui_ = nullptr;
-#endif
 
 	std::unique_ptr<DirectXCommon> dx_;
+	std::unique_ptr<SrvManager> srvMgr_; // dx_ より後に宣言する（DirectXCommon より先に破棄されるように）
 	std::unique_ptr<ShaderManager> shaderMgr_;
 	std::unique_ptr<PipelineStateManager> psoMgr_;
 	DebugDraw debugDraw_;

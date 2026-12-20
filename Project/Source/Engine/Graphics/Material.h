@@ -4,8 +4,8 @@
 #include <d3d12.h>
 #include <wrl/client.h>
 #include<string>
-#include "../Math/Vector4.h"
-#include "../Math/Matrix4x4.h"
+#include "Math/Vector4.h"
+#include "Math/Matrix4x4.h"
 #include "TextureManager.h"
 #include "ConstantBufferAllocator.h"
 
@@ -139,9 +139,9 @@ public:
     void SetTextureHandle(D3D12_GPU_DESCRIPTOR_HANDLE handle) { textureSrvHandleGPU_ = handle; }
 
     /// <summary>
-    /// テクスチャを保持する（GPUへのアップロードが完了するまでtexture_を生かしておく必要があるため）
+    /// テクスチャを設定する
     /// </summary>
-    /// <param name="texture">保持するテクスチャハンドル</param>
+    /// <param name="texture">設定するテクスチャハンドル</param>
     void SetTexture(const TextureHandle& texture) {
         texture_ = texture;
         textureSrvHandleGPU_ = texture.gpuHandle;

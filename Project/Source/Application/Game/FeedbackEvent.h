@@ -1,7 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <vector>
-#include "../../Engine/Math/Vector3.h"
+#include "Math/Vector3.h"
 
 namespace Shooter {
 

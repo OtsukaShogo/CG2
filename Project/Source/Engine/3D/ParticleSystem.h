@@ -4,15 +4,16 @@
 #include <cstdint>
 #include <list>
 #include <memory>
-#include "../Math/TransformMatrix.h"
-#include "../Math/WorldTransform.h"
-#include "../Graphics/Material.h"
-#include "../Core/FrameContext.h"
+#include "Math/TransformMatrix.h"
+#include "Math/WorldTransform.h"
+#include "Graphics/Material.h"
+#include "Core/FrameContext.h"
 #include "Wind.h"
 
 namespace Engine {
 
 class Model;
+class SrvManager;
 
 struct Particle {
 	WorldTransform transform;
@@ -60,9 +61,8 @@ public:
 	/// インスタンシング用のTransformationMatrixリソースを生成し、単位行列で初期化した上でSRVを作成する
 	/// </summary>
 	/// <param name="device">D3D12デバイス</param>
-	/// <param name="srvHeap">SRV用ディスクリプタヒープ</param>
-	/// <param name="descriptorSizeSRV">SRVディスクリプタ1個分のサイズ</param>
-	void CreateInstancingResource(ID3D12Device* device, ID3D12DescriptorHeap* srvHeap, uint32_t descriptorSizeSRV);
+	/// <param name="srvManager">SRVの番号の確保に使うSRVマネージャ（破棄時に返却する）</param>
+	void CreateInstancingResource(ID3D12Device* device, SrvManager* srvManager);
 
 	/// <summary>
 	/// インスタンシング用SRVのGPUディスクリプタハンドルを取得する
@@ -131,7 +131,8 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12Resource> instancingResource_;
 	ParticleForGPU* instancingData_ = nullptr;
 	D3D12_GPU_DESCRIPTOR_HANDLE instancingSrvHandleGPU_[kFrameCount] = {}; // フレームスロットごとのSRV（同じリソースの別の範囲を指す）
-	SrvSlot instancingSrvSlot_[kFrameCount]; // instancing用SRVスロットの所有権（破棄時にヒープへ返却される）
+	SrvManager* srvManager_ = nullptr;                // instancing用SRVの番号の確保元（nullptr なら未確保）
+	uint32_t instancingSrvIndex_[kFrameCount] = {};   // フレームスロットごとのSRVの番号（破棄時に返却する）
 	uint32_t currentFrame_ = 0; // Update()で書き込んだフレームスロット。Draw()で同じ範囲を読む
 	uint32_t numInstance = 0;
 	bool useBillboard_ = true;

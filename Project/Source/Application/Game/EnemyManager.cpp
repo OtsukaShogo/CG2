@@ -4,10 +4,10 @@
 #include "PlayerMath.h"
 #include "CombatMath.h"
 #include "ShooterConfig.h"
-#include "../../Engine/DebugTools/DebugDraw.h"
+#include "DebugTools/DebugDraw.h"
 #include <algorithm>
 #include <cmath>
-#include "../../Engine/Asset/ModelManager.h"
+#include "Asset/ModelManager.h"
 
 using namespace Engine;
 

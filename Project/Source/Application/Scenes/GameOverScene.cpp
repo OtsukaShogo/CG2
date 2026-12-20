@@ -2,18 +2,16 @@
 
 #include <cmath>
 
-#include "../../Engine/Core/Framework.h"
-#include "../../Engine/Core/WinApp.h"
-#include "../../Engine/Input/Input.h"
-#include "../Game/GameAudio.h"
-#include "../Game/GameParams.h"
-#include "../Game/GameInput.h"
-#include "../Game/GameSession.h"
-#include "../Game/ShooterConfig.h"
+#include "Core/Framework.h"
+#include "Core/WinApp.h"
+#include "Input/Input.h"
+#include "Game/GameAudio.h"
+#include "Game/GameParams.h"
+#include "Game/GameInput.h"
+#include "Game/GameSession.h"
+#include "Game/ShooterConfig.h"
 
-#ifdef USE_IMGUI
-#include "External/imgui/imgui.h"
-#endif
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 using namespace Engine;
 

@@ -4,13 +4,13 @@
 #include <memory>
 #include <string>
 
-#include "../Core/FrameContext.h"
-#include "../3D/Object3d.h"
-#include "../3D/Model.h"
-#include "../3D/Object3dCommon.h"
-#include "../2D/Sprite.h"
-#include "../2D/SpriteCommon.h"
-#include "../Graphics/TextureManager.h"
+#include "Core/FrameContext.h"
+#include "3D/Object3d.h"
+#include "3D/Model.h"
+#include "3D/Object3dCommon.h"
+#include "2D/Sprite.h"
+#include "2D/SpriteCommon.h"
+#include "Graphics/TextureManager.h"
 
 namespace Engine {
 
@@ -95,9 +95,6 @@ public:
 
 private:
     ID3D12Device* device_ = nullptr;
-    ID3D12DescriptorHeap* srvHeap_ = nullptr;
-    uint32_t descriptorSizeSRV_ = 0;
-    std::shared_ptr<const FrameContext> frameContext_;
     SpriteCommon* spriteCommon_ = nullptr;
     Object3dCommon* object3dCommon_ = nullptr;
 };

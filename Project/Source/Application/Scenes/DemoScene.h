@@ -1,14 +1,14 @@
 #pragma once
 #include <memory>
 
-#include "../../Engine/Scene/Scene.h"
-#include "../../Engine/Core/PipelineStateManager.h"
-#include "../../Engine/Graphics/TextureManager.h"
-#include "../../Engine/3D/Object3d.h"
-#include "../../Engine/3D/Model.h"
-#include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Audio/AudioManager.h"
-#include "../../Engine/Math/WorldTransform.h"
+#include "Scene/Scene.h"
+#include "Core/PipelineStateManager.h"
+#include "Graphics/TextureManager.h"
+#include "3D/Object3d.h"
+#include "3D/Model.h"
+#include "2D/Sprite.h"
+#include "Audio/AudioManager.h"
+#include "Math/WorldTransform.h"
 
 /// <summary>
 /// 動作確認用のデモシーン（現在は球を描画して鏡面反射を確認する）

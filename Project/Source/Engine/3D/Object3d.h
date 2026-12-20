@@ -1,9 +1,9 @@
 #pragma once
 #include <d3d12.h>
 #include <memory>
-#include "../Math/TransformMatrix.h"
-#include "../Math/WorldTransform.h"
-#include "../Graphics/Material.h"
+#include "Math/TransformMatrix.h"
+#include "Math/WorldTransform.h"
+#include "Graphics/Material.h"
 
 namespace Engine {
 

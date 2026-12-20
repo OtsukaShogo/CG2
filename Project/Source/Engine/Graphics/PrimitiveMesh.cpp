@@ -1,5 +1,5 @@
 #include "PrimitiveMesh.h"
-#include "../Math/MathUtil.h"
+#include "Math/MathUtil.h"
 #include <algorithm>
 #include <cmath>
 

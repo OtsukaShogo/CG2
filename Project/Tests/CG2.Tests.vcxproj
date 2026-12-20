@@ -49,8 +49,8 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <SDLCheck>true</SDLCheck>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <!-- ソースは「Source/Engine/...」の形で、Projectフォルダを基点にインクルードする -->
-      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- 本体と同じく「Core/Framework.h」「Game/Arena.h」の形で、Source/Engine・Source/Application を基点にインクルードする -->
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)..;$(MSBuildThisFileDirectory)..\Source\Engine;$(MSBuildThisFileDirectory)..\Source\Application;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

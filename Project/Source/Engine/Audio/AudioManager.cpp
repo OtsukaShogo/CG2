@@ -11,8 +11,8 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 
-#include "../Core/ConvertString.h"
-#include "../Core/DebugUtil.h"
+#include "Core/ConvertString.h"
+#include "Core/DebugUtil.h"
 
 #pragma comment(lib,"xaudio2.lib")
 #pragma comment(lib,"mfplat.lib")

@@ -1,6 +1,6 @@
 #include "DebugShapes.h"
-#include "../Math/MathUtil.h"
-#include "../Math/TransformMatrix.h"
+#include "Math/MathUtil.h"
+#include "Math/TransformMatrix.h"
 #include <algorithm>
 #include <cmath>
 

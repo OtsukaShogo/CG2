@@ -1,11 +1,11 @@
 #pragma once
 #include <memory>
-#include "../../Engine/Scene/Scene.h"
-#include "../../Engine/2D/Sprite.h"
-#include "../Game/FadeOverlay.h"
-#include "../Game/SelectionMenu.h"
-#include "../Game/Player.h"
-#include "../Game/StageBackdrop.h"
+#include "Scene/Scene.h"
+#include "2D/Sprite.h"
+#include "Game/FadeOverlay.h"
+#include "Game/SelectionMenu.h"
+#include "Game/Player.h"
+#include "Game/StageBackdrop.h"
 
 /// <summary>
 /// タイトル画面。上にタイトル「リバウンド」、中央に大きく映した自機（ゆっくり回る）、その下に START・EXIT の選択肢を出す。

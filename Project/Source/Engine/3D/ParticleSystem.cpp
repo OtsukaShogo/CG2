@@ -1,10 +1,10 @@
 #include "ParticleSystem.h"
-#include "../Core/D3D12Util.h"
-#include "../Math/Matrix4x4.h"
-#include "../Graphics/TextureManager.h"
+#include "Core/D3D12Util.h"
+#include "Math/Matrix4x4.h"
+#include "Graphics/SrvManager.h"
 #include "Model.h"
-#include "../Core/PipelineStateManager.h"
-#include "../Math/Random.h"
+#include "Core/PipelineStateManager.h"
+#include "Math/Random.h"
 #include <algorithm>
 #include <numbers>
 #include <random>
@@ -93,10 +93,16 @@ ParticleSystem::~ParticleSystem() {
 	if (instancingResource_) {
 		instancingResource_->Unmap(0, nullptr);
 	}
+	// 確保したSRVの番号を返却する
+	if (srvManager_) {
+		for (uint32_t frame = 0; frame < kFrameCount; ++frame) {
+			srvManager_->Free(instancingSrvIndex_[frame]);
+		}
+	}
 }
 
 // Instancing用のParticleForGPUリソースを作り、単位行列を書き込んだ上でSRVを作成する
-void ParticleSystem::CreateInstancingResource(ID3D12Device* device, ID3D12DescriptorHeap* srvHeap, uint32_t descriptorSizeSRV) {
+void ParticleSystem::CreateInstancingResource(ID3D12Device* device, SrvManager* srvManager) {
 	// GPUが前のフレームの範囲を読んでいる間もCPUが書き込めるよう、フレームスロット分の範囲を1つのバッファに確保する
 	constexpr uint32_t kTotalInstance = kNumMaxInstance * kFrameCount;
 	instancingResource_ = CreateBufferResource(device, sizeof(ParticleForGPU) * kTotalInstance);
@@ -111,25 +117,23 @@ void ParticleSystem::CreateInstancingResource(ID3D12Device* device, ID3D12Descri
 		instancingData_[index].color = { 1.0f, 1.0f, 1.0f, 1.0f };
 	}
 
+	// 作り直す場合は、前に確保した番号を先に返却する
+	if (srvManager_) {
+		for (uint32_t frame = 0; frame < kFrameCount; ++frame) {
+			srvManager_->Free(instancingSrvIndex_[frame]);
+		}
+	}
+	srvManager_ = srvManager;
+
 	for (uint32_t frame = 0; frame < kFrameCount; ++frame) {
-		// SRV の空きスロットを自動割り当て（テクスチャと同じヒープ・同じカウンタを共有する）
-		instancingSrvSlot_[frame] = TextureManager::GetInstance()->AllocateSrv();
-		uint32_t index = *instancingSrvSlot_[frame];
+		// SRVマネージャから番号を確保する（テクスチャと同じヒープを共有する）
+		instancingSrvIndex_[frame] = srvManager_->Allocate();
+		instancingSrvHandleGPU_[frame] = srvManager_->GetGPUDescriptorHandle(instancingSrvIndex_[frame]);
 
-		D3D12_CPU_DESCRIPTOR_HANDLE instancingSrvHandleCPU = GetCPUDescriptorHandle(srvHeap, descriptorSizeSRV, index);
-		instancingSrvHandleGPU_[frame] = GetGPUDescriptorHandle(srvHeap, descriptorSizeSRV, index);
-
-		// StructuredBuffer として参照するためのSRVを作成する（このフレームスロットの範囲だけを指す）
-		D3D12_SHADER_RESOURCE_VIEW_DESC instancingSrvDesc{};
-		instancingSrvDesc.Format = DXGI_FORMAT_UNKNOWN;                        // 構造体のレイアウトは自由なので不明
-		instancingSrvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		instancingSrvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;          // TextureではなくBufferとして利用する
-		instancingSrvDesc.Buffer.FirstElement = static_cast<UINT64>(frame) * kNumMaxInstance;
-		instancingSrvDesc.Buffer.NumElements = kNumMaxInstance;
-		instancingSrvDesc.Buffer.StructureByteStride = sizeof(ParticleForGPU); // Alignmentルールはsizeofのままで良い
-		instancingSrvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-
-		device->CreateShaderResourceView(instancingResource_.Get(), &instancingSrvDesc, instancingSrvHandleCPU);
+		// StructuredBuffer として参照するためのSRVを作成する（このフレームスロットの範囲だけを指す。Alignmentルールはsizeofのままで良い）
+		srvManager_->CreateSRVforStructuredBuffer(
+			instancingSrvIndex_[frame], instancingResource_.Get(),
+			kNumMaxInstance, sizeof(ParticleForGPU), static_cast<UINT64>(frame) * kNumMaxInstance);
 	}
 
 	// パーティクルはライティングしない

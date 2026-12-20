@@ -2,9 +2,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include "../../Engine/Collision/Collision3D.h"
-#include "../../Engine/Math/Vector2.h"
-#include "../../Engine/Math/Vector3.h"
+#include "Collision/Collision3D.h"
+#include "Math/Vector2.h"
+#include "Math/Vector3.h"
 
 // 射撃まわりの計算（D3D12に依存しない、単体テストできる部分）。
 namespace Shooter {

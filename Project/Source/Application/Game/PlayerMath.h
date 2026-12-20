@@ -1,6 +1,6 @@
 #pragma once
-#include "../../Engine/Math/Vector2.h"
-#include "../../Engine/Math/Vector3.h"
+#include "Math/Vector2.h"
+#include "Math/Vector3.h"
 
 // 自機の移動まわりの計算（D3D12に依存しない、単体テストできる部分）。
 // 水平面は XZ 平面。Vector2 の x がワールドの X、y がワールドの Z に対応する。

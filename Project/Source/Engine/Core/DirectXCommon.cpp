@@ -30,7 +30,7 @@ namespace Engine {
 		swapChain_ = std::make_unique<SwapChain>();
 		swapChain_->Initialize(device_->GetFactory(), device_->Get(), commandContext_->GetCommandQueue(), hwnd, width, height);
 
-		// SRVヒープ / 深度ステンシル
+		// 深度ステンシル
 		InitializeHeapsAndDepthStencil(width, height);
 
 		frameSync_ = std::make_unique<FrameSync>();
@@ -53,10 +53,8 @@ namespace Engine {
 	void DirectXCommon::InitializeHeapsAndDepthStencil(uint32_t width, uint32_t height) {
 		ID3D12Device* device = device_->Get();
 
-		srvDescriptorHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, kSrvHeapSize, true);
 		dsvDescriptorHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
 
-		descriptorSizeSRV_ = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
 		descriptorSizeRTV_ = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 		descriptorSizeDSV_ = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
 
@@ -201,7 +199,6 @@ namespace Engine {
 		// シングルトンの ComPtr は main() 返却後まで破棄されないため、明示的に解放してからリークチェックを行う
 		depthStencilResource_.Reset();
 		dsvDescriptorHeap_.Reset();
-		srvDescriptorHeap_.Reset();
 		swapChain_->Finalize();
 		commandContext_->Finalize();
 		device_->Finalize();

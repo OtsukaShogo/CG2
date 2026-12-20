@@ -1,7 +1,7 @@
 #include "TestFramework.h"
-#include "Source/Engine/DebugTools/DebugShapes.h"
-#include "Source/Engine/Math/MathUtil.h"
-#include "Source/Engine/Math/TransformMatrix.h"
+#include "DebugTools/DebugShapes.h"
+#include "Math/MathUtil.h"
+#include "Math/TransformMatrix.h"
 
 #include <algorithm>
 #include <cmath>

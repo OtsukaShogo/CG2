@@ -3,15 +3,13 @@
 #include "Game/GameAudio.h"
 #include "Game/GameParams.h"
 #include "Game/ShooterConfig.h"
-#include "../Engine/Core/DebugUtil.h"
+#include "Core/DebugUtil.h"
 #include "Scenes/DemoScene.h"
 #include "Scenes/GameOverScene.h"
 #include "Scenes/GameScene.h"
 #include "Scenes/TitleScene.h"
 
-#ifdef USE_IMGUI
-#include "External/imgui/imgui.h"
-#endif
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 using namespace Engine;
 

@@ -1,8 +1,8 @@
 #pragma once
 #include <memory>
 #include "ScreenFade.h"
-#include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Asset/AssetFactory.h"
+#include "2D/Sprite.h"
+#include "Asset/AssetFactory.h"
 
 namespace Shooter {
 

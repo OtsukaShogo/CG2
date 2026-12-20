@@ -1,6 +1,6 @@
 #pragma once
 #include "Camera.h"
-#include "../Math/Matrix4x4.h"
+#include "Math/Matrix4x4.h"
 
 namespace Engine {
 

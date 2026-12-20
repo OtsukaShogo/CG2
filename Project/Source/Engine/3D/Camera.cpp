@@ -1,6 +1,6 @@
 #include "Camera.h"
-#include "../Math/TransformMatrix.h"
-#include "../Core/WinApp.h"
+#include "Math/TransformMatrix.h"
+#include "Core/WinApp.h"
 #include <cmath>
 
 namespace Engine {

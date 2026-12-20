@@ -1,10 +1,10 @@
 #pragma once
 #include <memory>
 #include "MenuCursor.h"
-#include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Input/Input.h"
-#include "../../Engine/Math/Vector4.h"
+#include "2D/Sprite.h"
+#include "Asset/AssetFactory.h"
+#include "Input/Input.h"
+#include "Math/Vector4.h"
 
 namespace Shooter {
 

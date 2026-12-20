@@ -2,9 +2,9 @@
 #include <algorithm>
 #include <cmath>
 #include "ShooterConfig.h"
-#include "../../Engine/DebugTools/DebugDraw.h"
-#include "../../Engine/Math/TransformMatrix.h"
-#include "../../Engine/Asset/ModelManager.h"
+#include "DebugTools/DebugDraw.h"
+#include "Math/TransformMatrix.h"
+#include "Asset/ModelManager.h"
 
 using namespace Engine;
 

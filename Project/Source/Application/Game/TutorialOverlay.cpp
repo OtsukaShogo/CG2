@@ -2,7 +2,7 @@
 #include <algorithm>
 #include "GameInput.h"
 #include "HudAnimation.h"
-#include "../../Engine/Core/WinApp.h"
+#include "Core/WinApp.h"
 
 using namespace Engine;
 

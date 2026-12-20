@@ -1,5 +1,5 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/EnemyMath.h"
+#include "Game/EnemyMath.h"
 
 #include <cmath>
 #include <set>

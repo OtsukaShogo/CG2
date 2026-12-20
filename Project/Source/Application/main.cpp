@@ -1,7 +1,7 @@
 #include <Windows.h>
 
-#include "../Engine/Core/DebugUtil.h"
-#include "../Engine/Core/D3DResourceLeakChecker.h"
+#include "Core/DebugUtil.h"
+#include "Core/D3DResourceLeakChecker.h"
 #include "Game.h"
 
 using namespace Engine;

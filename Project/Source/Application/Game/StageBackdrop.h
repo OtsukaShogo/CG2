@@ -1,8 +1,8 @@
 #pragma once
 #include "Arena.h"
 #include "GameParams.h"
-#include "../../Engine/3D/Camera.h"
-#include "../../Engine/Math/Vector3.h"
+#include "3D/Camera.h"
+#include "Math/Vector3.h"
 
 namespace Engine { class Framework; }
 

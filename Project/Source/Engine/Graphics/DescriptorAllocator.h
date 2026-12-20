@@ -1,12 +1,14 @@
 #pragma once
 #include <cstdint>
+#include <queue>
 #include <vector>
 
 namespace Engine {
 
 /// <summary>
 /// ディスクリプタヒープ内のインデックスを確保・解放するアロケータ。
-/// 解放されたインデックスは再利用される（シーンの再読み込みなどでヒープが枯渇しないようにする）
+/// 解放されたインデックスは再利用される（シーンの再読み込みなどでヒープが枯渇しないようにする）。
+/// 再利用は解放した順（先に解放したものから）なので、解放したばかりのインデックスはすぐには使われない
 /// </summary>
 class DescriptorAllocator {
 public:
@@ -43,7 +45,7 @@ private:
 	uint32_t firstIndex_ = 0;
 	uint32_t nextIndex_ = 0;          // まだ一度も使っていない最小のインデックス
 	uint32_t usedCount_ = 0;
-	std::vector<uint32_t> freeList_;  // 解放済みで再利用待ちのインデックス
+	std::queue<uint32_t> freeList_;   // 解放済みで再利用待ちのインデックス（空いているSRVインデックスのリスト）
 	std::vector<bool> inUse_;         // 二重解放の検出用
 };
 

@@ -1,6 +1,6 @@
 #pragma once
 #include <random>
-#include "../../Engine/Math/Vector3.h"
+#include "Math/Vector3.h"
 
 // 敵まわりの計算（D3D12に依存しない、単体テストできる部分）。水平面は XZ 平面。
 namespace Shooter {

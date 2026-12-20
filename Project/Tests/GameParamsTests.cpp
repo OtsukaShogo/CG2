@@ -1,7 +1,7 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/GameParams.h"
-#include "Source/Application/Game/ShooterConfig.h"
-#include "Source/Engine/Serialization/Json.h"
+#include "Game/GameParams.h"
+#include "Game/ShooterConfig.h"
+#include "Serialization/Json.h"
 
 #include <cmath>
 #include <cstdio>

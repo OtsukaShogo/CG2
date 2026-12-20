@@ -1,8 +1,8 @@
 #include "EnemyShotManager.h"
 #include <cmath>
 #include "CombatMath.h"
-#include "../../Engine/DebugTools/DebugDraw.h"
-#include "../../Engine/Asset/ModelManager.h"
+#include "DebugTools/DebugDraw.h"
+#include "Asset/ModelManager.h"
 
 using namespace Engine;
 

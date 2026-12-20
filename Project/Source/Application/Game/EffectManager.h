@@ -2,9 +2,9 @@
 #include <d3d12.h>
 #include <memory>
 #include "FeedbackEvent.h"
-#include "../../Engine/3D/ParticleEffectSystem.h"
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Graphics/TextureManager.h"
+#include "3D/ParticleEffectSystem.h"
+#include "Asset/AssetFactory.h"
+#include "Graphics/TextureManager.h"
 
 namespace Engine {
 class ConstantBufferAllocator;

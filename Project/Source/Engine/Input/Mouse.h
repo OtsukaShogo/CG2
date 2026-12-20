@@ -4,7 +4,7 @@
 #include <Windows.h>
 #include <wrl/client.h>
 
-#include "../Math/Vector2.h"
+#include "Math/Vector2.h"
 
 namespace Engine {
 

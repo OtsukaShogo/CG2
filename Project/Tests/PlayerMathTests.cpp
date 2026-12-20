@@ -1,6 +1,6 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/PlayerMath.h"
-#include "Source/Engine/Math/MathUtil.h"
+#include "Game/PlayerMath.h"
+#include "Math/MathUtil.h"
 
 #include <cmath>
 

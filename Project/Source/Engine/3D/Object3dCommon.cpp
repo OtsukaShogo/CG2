@@ -2,7 +2,7 @@
 #include <cassert>
 #include "CameraManager.h"
 #include "Camera.h"
-#include "../Graphics/ConstantBufferAllocator.h"
+#include "Graphics/ConstantBufferAllocator.h"
 
 namespace Engine {
 

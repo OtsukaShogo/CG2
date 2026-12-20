@@ -3,7 +3,7 @@
 #include <Xinput.h>
 #include <cstdint>
 
-#include "../Math/Vector2.h"
+#include "Math/Vector2.h"
 
 namespace Engine {
 

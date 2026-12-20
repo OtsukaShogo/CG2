@@ -2,9 +2,9 @@
 #include <array>
 #include <memory>
 #include "TutorialDirector.h"
-#include "../../Engine/2D/Sprite.h"
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Math/Vector2.h"
+#include "2D/Sprite.h"
+#include "Asset/AssetFactory.h"
+#include "Math/Vector2.h"
 
 namespace Shooter {
 

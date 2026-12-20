@@ -5,9 +5,9 @@
 #include <string>
 #include <unordered_map>
 
-#include "../Graphics/PrimitiveMesh.h"
-#include "../3D/Model.h"
-#include "../3D/Object3d.h"
+#include "Graphics/PrimitiveMesh.h"
+#include "3D/Model.h"
+#include "3D/Object3d.h"
 
 namespace Engine {
 

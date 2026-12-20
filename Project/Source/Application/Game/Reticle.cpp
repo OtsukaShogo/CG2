@@ -2,7 +2,7 @@
 #include <cmath>
 #include "ShooterConfig.h"
 #include "ShootingMath.h"
-#include "../../Engine/Asset/ModelManager.h"
+#include "Asset/ModelManager.h"
 
 using namespace Engine;
 

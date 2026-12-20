@@ -1,10 +1,10 @@
 #pragma once
 #include <cstdint>
 #include <vector>
-#include "../Collision/Collision3D.h"
-#include "../Math/Matrix4x4.h"
-#include "../Math/Vector2.h"
-#include "../Math/Vector3.h"
+#include "Collision/Collision3D.h"
+#include "Math/Matrix4x4.h"
+#include "Math/Vector2.h"
+#include "Math/Vector3.h"
 
 namespace Engine {
 

@@ -2,8 +2,8 @@
 #include <cassert>
 
 #include "AssetFactory.h"
-#include "../Graphics/AssetPath.h"
-#include "../Core/DebugUtil.h"
+#include "Graphics/AssetPath.h"
+#include "Core/DebugUtil.h"
 
 namespace Engine {
 

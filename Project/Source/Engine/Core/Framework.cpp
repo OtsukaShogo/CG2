@@ -3,9 +3,10 @@
 #include "WinApp.h"
 #include "DebugUtil.h"
 #include "ImGuiManager.h"
-#include "../Input/Input.h"
-#include "../Audio/AudioManager.h"
-#include "../3D/CameraManager.h"
+#include "Graphics/SrvManager.h"
+#include "Input/Input.h"
+#include "Audio/AudioManager.h"
+#include "3D/CameraManager.h"
 
 namespace Engine {
 
@@ -36,12 +37,16 @@ void Framework::Initialize() {
 	dx_ = std::make_unique<DirectXCommon>();
 	dx_->Initialize(winApp_->GetHwnd(), WinApp::kClientWidth, WinApp::kClientHeight);
 
-	TextureManager::GetInstance()->Initialize(DirectXCommon::kSrvHeapSize);
+	// === SRV ===（SRVを使うすべての機能より先に初期化する）
+	srvMgr_ = std::make_unique<SrvManager>();
+	srvMgr_->Initialize(dx_.get());
+
+	// === Texture ===
+	TextureManager::GetInstance()->Initialize(dx_.get(), srvMgr_.get());
 	assetFactory_.Initialize(dx_.get());
 
 	// デフォルトテクスチャ（白）を作成する。初期化直後でコマンドリストが開いているのでそのままアップロードできる
-	TextureManager::GetInstance()->CreateDefaultTextures(
-		dx_->GetDevice(), dx_->GetFrameContext()->commandList, dx_->GetSrvDescriptorHeap(), dx_->GetDescriptorSizeSRV());
+	TextureManager::GetInstance()->CreateDefaultTextures();
 
 	// === Input ===
 	input_ = Input::GetInstance();
@@ -68,10 +73,8 @@ void Framework::Initialize() {
 	assetFactory_.SetSpriteCommon(&spriteCommon_);
 
 	// === ImGui ===
-#ifdef USE_IMGUI
 	imgui_ = ImGuiManager::GetInstance();
-	imgui_->Initialize(winApp_->GetHwnd(), dx_->GetDevice(), dx_->GetSrvDescriptorHeap());
-#endif
+	imgui_->Initialize(winApp_, dx_.get(), srvMgr_.get());
 
 	// === Audio ===
 	audio_ = AudioManager::GetInstance();
@@ -140,12 +143,10 @@ void Framework::Update() {
 		lastFrameTime_ = std::chrono::steady_clock::now();
 	}
 
-#ifdef USE_IMGUI
-	imgui_->BeginFrame();
+	imgui_->Begin();
 	// ImGuiが入力を使っている間（入力欄への文字入力・ウィンドウ操作など）は、ゲームへ入力を渡さない
 	input_->SetKeyboardBlocked(imgui_->WantCaptureKeyboard());
 	input_->SetMouseBlocked(imgui_->WantCaptureMouse());
-#endif
 
 	input_->Update();
 	audio_->Update(); // 再生が終わった音声の後始末
@@ -155,6 +156,9 @@ void Framework::Update() {
 
 	OnUpdate();
 	sceneMgr_.Update();
+
+	// ImGuiの受付終了（シーンの更新でImGuiのウィンドウを作り終えた後）
+	imgui_->End();
 }
 
 void Framework::Draw() {
@@ -162,8 +166,7 @@ void Framework::Draw() {
 
 	// DescriptorHeapのセット
 	auto* commandList = dx_->GetCommandList();
-	ID3D12DescriptorHeap* heaps[] = { dx_->GetSrvDescriptorHeap() };
-	commandList->SetDescriptorHeaps(1, heaps);
+	srvMgr_->PreDraw();
 
 	OnDraw(commandList);
 	sceneMgr_.Draw(commandList);
@@ -171,9 +174,7 @@ void Framework::Draw() {
 	// シーンの描画後に、デバッグ線をまとめて描く（ImGuiの前）
 	debugDraw_.Render(commandList, *dx_->GetFrameContext()->constantBuffers, cameraMgr_->GetViewProjection());
 
-#ifdef USE_IMGUI
-	imgui_->EndFrame(commandList);
-#endif
+	imgui_->Draw();
 
 	dx_->EndFrame();
 }
@@ -186,9 +187,7 @@ void Framework::Finalize() {
 	// 以降で解放するリソースを、GPUが使用中でないようにする（描画を2フレーム先行させているため）
 	dx_->WaitIdle();
 
-#ifdef USE_IMGUI
 	imgui_->Finalize();
-#endif
 
 	// D3D12リソースをデバイス解放より前に明示的に解放する
 	// これらが生きていると device の参照カウントが残り LIVE_DEVICE 警告でクラッシュする
@@ -202,6 +201,7 @@ void Framework::Finalize() {
 	audio_->Finalize();
 	input_->Finalize();
 	psoMgr_.reset();       // ID3D12PipelineState + ID3D12RootSignature
+	srvMgr_.reset();       // SRV用ディスクリプタヒープ（SRVを使う機能をすべて解放した後）
 
 	dx_->Finalize();
 	winApp_->Finalize();

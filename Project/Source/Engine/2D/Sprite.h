@@ -1,10 +1,10 @@
 #pragma once
 #include <memory>
-#include "../Math/Vector2.h"
-#include "../Math/Vector4.h"
-#include "../Math/Matrix4x4.h"
-#include "../Graphics/Material.h"
-#include "../Graphics/TextureManager.h"
+#include "Math/Vector2.h"
+#include "Math/Vector4.h"
+#include "Math/Matrix4x4.h"
+#include "Graphics/Material.h"
+#include "Graphics/TextureManager.h"
 
 namespace Engine {
 
@@ -163,7 +163,7 @@ private:
 	bool    isVisible_ = true;
 
 	// テクスチャ
-	TextureHandle texture_;                       // GPUへのアップロードが終わるまで生かしておくため、コピーを持つ
+	TextureHandle texture_;                       // 貼るテクスチャ（本体は TextureManager が持つ）
 	Vector2   textureLeftTop_ = { 0.0f, 0.0f };
 	Vector2   textureSize_    = { 1.0f, 1.0f };
 	Matrix4x4 uvTransform_{};

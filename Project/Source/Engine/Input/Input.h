@@ -4,7 +4,7 @@
 #include <Windows.h>
 #include <wrl/client.h>
 
-#include "../Core/WinApp.h"
+#include "Core/WinApp.h"
 #include "Keyboard.h"
 #include "Mouse.h"
 #include "Gamepad.h"

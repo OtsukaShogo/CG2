@@ -1,7 +1,7 @@
 #include "DebugDraw.h"
-#include "../Core/DebugUtil.h"
-#include "../Core/PipelineStateManager.h"
-#include "../Graphics/ConstantBufferAllocator.h"
+#include "Core/DebugUtil.h"
+#include "Core/PipelineStateManager.h"
+#include "Graphics/ConstantBufferAllocator.h"
 #include <algorithm>
 #include <cstring>
 

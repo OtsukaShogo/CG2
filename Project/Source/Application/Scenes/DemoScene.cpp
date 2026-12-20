@@ -1,14 +1,12 @@
 #include "DemoScene.h"
 
-#include "../../Engine/Core/Framework.h"
-#include "../../Engine/3D/CameraManager.h"
-#include "../../Engine/Input/Input.h"
-#include "../../Engine/Math/TransformMatrix.h"
-#include "../../Engine/Asset/ModelManager.h"
+#include "Core/Framework.h"
+#include "3D/CameraManager.h"
+#include "Input/Input.h"
+#include "Math/TransformMatrix.h"
+#include "Asset/ModelManager.h"
 
-#ifdef USE_IMGUI
-#include "External/imgui/imgui.h"
-#endif
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 using namespace Engine;
 

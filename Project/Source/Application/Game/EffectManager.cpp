@@ -1,8 +1,8 @@
 #include "EffectManager.h"
 #include "FeedbackSpec.h"
-#include "../../Engine/3D/CameraManager.h"
-#include "../../Engine/Core/Framework.h"
-#include "../../Engine/Asset/ModelManager.h"
+#include "3D/CameraManager.h"
+#include "Core/Framework.h"
+#include "Asset/ModelManager.h"
 
 using namespace Engine;
 
@@ -22,7 +22,7 @@ void EffectManager::Initialize(Framework* framework) {
 	quad_ = ModelManager::GetInstance()->LoadModel("Resource/plane.obj");
 	texture_ = assetFactory->LoadTexture("Resource/circle.png");
 
-	particles_.Initialize(dx->GetDevice(), dx->GetSrvDescriptorHeap(), dx->GetDescriptorSizeSRV(), kParticleCapacity);
+	particles_.Initialize(dx->GetDevice(), framework->GetSrvManager(), kParticleCapacity);
 	particles_.SetModel(quad_);
 	particles_.SetTextureHandle(texture_.gpuHandle);
 }

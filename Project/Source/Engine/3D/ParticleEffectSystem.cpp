@@ -1,11 +1,12 @@
 #include "ParticleEffectSystem.h"
 #include "Model.h"
 #include "ParticleSystem.h" // ParticleForGPU（炎のパーティクルと、同じシェーダーを使うので、同じ構造）
-#include "../Core/D3D12Util.h"
-#include "../Core/PipelineStateManager.h"
-#include "../Graphics/ConstantBufferAllocator.h"
-#include "../Math/Matrix4x4.h"
-#include "../Math/TransformMatrix.h"
+#include "Core/D3D12Util.h"
+#include "Core/PipelineStateManager.h"
+#include "Graphics/ConstantBufferAllocator.h"
+#include "Graphics/SrvManager.h"
+#include "Math/Matrix4x4.h"
+#include "Math/TransformMatrix.h"
 #include <algorithm>
 #include <numbers>
 
@@ -15,9 +16,20 @@ ParticleEffectSystem::~ParticleEffectSystem() {
 	if (instancingResource_) {
 		instancingResource_->Unmap(0, nullptr);
 	}
+	ReleaseSrv();
 }
 
-void ParticleEffectSystem::Initialize(ID3D12Device* device, ID3D12DescriptorHeap* srvHeap, uint32_t descriptorSizeSRV, uint32_t capacity) {
+void ParticleEffectSystem::ReleaseSrv() {
+	if (!srvManager_) {
+		return;
+	}
+	for (uint32_t frame = 0; frame < kFrameCount; ++frame) {
+		srvManager_->Free(srvIndex_[frame]);
+	}
+	srvManager_ = nullptr;
+}
+
+void ParticleEffectSystem::Initialize(ID3D12Device* device, SrvManager* srvManager, uint32_t capacity) {
 	capacity_ = capacity;
 	particles_.clear();
 	particles_.reserve(capacity);
@@ -32,22 +44,17 @@ void ParticleEffectSystem::Initialize(ID3D12Device* device, ID3D12DescriptorHeap
 		instancingData_[i].color = { 1.0f, 1.0f, 1.0f, 1.0f };
 	}
 
+	// 作り直す場合は、前に確保した番号を先に返却する
+	ReleaseSrv();
+	srvManager_ = srvManager;
+
 	for (uint32_t frame = 0; frame < kFrameCount; ++frame) {
-		srvSlot_[frame] = TextureManager::GetInstance()->AllocateSrv();
-		const uint32_t index = *srvSlot_[frame];
-
-		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = GetCPUDescriptorHandle(srvHeap, descriptorSizeSRV, index);
-		srvHandleGPU_[frame] = GetGPUDescriptorHandle(srvHeap, descriptorSizeSRV, index);
-
-		D3D12_SHADER_RESOURCE_VIEW_DESC desc{};
-		desc.Format = DXGI_FORMAT_UNKNOWN;
-		desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-		desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-		desc.Buffer.FirstElement = static_cast<UINT64>(frame) * capacity;
-		desc.Buffer.NumElements = capacity;
-		desc.Buffer.StructureByteStride = sizeof(ParticleForGPU);
-		desc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_NONE;
-		device->CreateShaderResourceView(instancingResource_.Get(), &desc, cpuHandle);
+		// SRVマネージャから番号を確保し、このフレームスロットの範囲だけを指す StructuredBuffer のSRVを作る
+		srvIndex_[frame] = srvManager_->Allocate();
+		srvHandleGPU_[frame] = srvManager_->GetGPUDescriptorHandle(srvIndex_[frame]);
+		srvManager_->CreateSRVforStructuredBuffer(
+			srvIndex_[frame], instancingResource_.Get(),
+			capacity, sizeof(ParticleForGPU), static_cast<UINT64>(frame) * capacity);
 	}
 
 	material_.SetEnableLighting(false); // 粒は、光を受けない

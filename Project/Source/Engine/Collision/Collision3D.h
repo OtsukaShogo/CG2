@@ -1,9 +1,9 @@
 #pragma once
 #include <limits>
-#include "../Math/AABB.h"
-#include "../Math/Quaternion.h"
-#include "../Math/Ray.h"
-#include "../Math/Vector3.h"
+#include "Math/AABB.h"
+#include "Math/Quaternion.h"
+#include "Math/Ray.h"
+#include "Math/Vector3.h"
 
 namespace Engine {
 

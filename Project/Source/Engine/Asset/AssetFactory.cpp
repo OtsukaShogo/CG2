@@ -1,18 +1,15 @@
 #include "AssetFactory.h"
-#include "../Core/DirectXCommon.h"
+#include "Core/DirectXCommon.h"
 #include <cassert>
 
 namespace Engine {
 
 void AssetFactory::Initialize(DirectXCommon* dx) {
     device_ = dx->GetDevice();
-    srvHeap_ = dx->GetSrvDescriptorHeap();
-    descriptorSizeSRV_ = dx->GetDescriptorSizeSRV();
-    frameContext_ = dx->GetFrameContext();
 }
 
 std::shared_ptr<Model> AssetFactory::CreateModel(const std::string& directoryPath, const std::string& filename) {
-    return Model::CreateFromObj(directoryPath, filename, device_, frameContext_->commandList, srvHeap_, descriptorSizeSRV_);
+    return Model::CreateFromObj(directoryPath, filename, device_);
 }
 
 std::shared_ptr<Model> AssetFactory::CreatePrimitiveModel(PrimitiveType type) {
@@ -35,7 +32,7 @@ std::unique_ptr<Sprite> AssetFactory::CreateSprite(const TextureHandle& texture)
 }
 
 TextureHandle AssetFactory::LoadTexture(const std::string& filePath) {
-    return TextureManager::GetInstance()->LoadTexture(filePath, device_, frameContext_->commandList, srvHeap_, descriptorSizeSRV_);
+    return TextureManager::GetInstance()->LoadTexture(filePath);
 }
 
 } // namespace Engine

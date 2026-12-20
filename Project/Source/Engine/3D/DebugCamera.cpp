@@ -1,5 +1,5 @@
 #include "DebugCamera.h"
-#include "../Input/Input.h"
+#include "Input/Input.h"
 
 namespace Engine {
 

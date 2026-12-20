@@ -1,7 +1,7 @@
 #pragma once
 #include <d3d12.h>
-#include "../Math/Vector4.h"
-#include "../Math/Vector3.h"
+#include "Math/Vector4.h"
+#include "Math/Vector3.h"
 #include "ConstantBufferAllocator.h"
 
 namespace Engine {

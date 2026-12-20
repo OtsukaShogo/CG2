@@ -1,7 +1,7 @@
 #include "TestFramework.h"
-#include "Source/Engine/Graphics/PrimitiveMesh.h"
-#include "Source/Engine/Math/MathUtil.h"
-#include "Source/Engine/Math/Vector3.h"
+#include "Graphics/PrimitiveMesh.h"
+#include "Math/MathUtil.h"
+#include "Math/Vector3.h"
 
 #include <algorithm>
 #include <cmath>

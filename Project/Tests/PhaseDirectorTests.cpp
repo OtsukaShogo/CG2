@@ -1,5 +1,5 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/PhaseDirector.h"
+#include "Game/PhaseDirector.h"
 
 using namespace Shooter;
 

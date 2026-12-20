@@ -1,10 +1,10 @@
 #include "Material.h"
-#include "../Core/D3D12Util.h"
-#include "../Math/Matrix4x4.h"
-#include "../Core/PipelineStateManager.h"
+#include "Core/D3D12Util.h"
+#include "Math/Matrix4x4.h"
+#include "Core/PipelineStateManager.h"
 
-#include "../Core/ConvertString.h"
-#include "../Core/DebugUtil.h"
+#include "Core/ConvertString.h"
+#include "Core/DebugUtil.h"
 
 #include<cassert>
 #include <filesystem>

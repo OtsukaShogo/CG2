@@ -1,5 +1,5 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/CombatMath.h"
+#include "Game/CombatMath.h"
 
 #include <cmath>
 

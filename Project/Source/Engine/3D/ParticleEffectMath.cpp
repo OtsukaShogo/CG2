@@ -1,5 +1,5 @@
 #include "ParticleEffectMath.h"
-#include "../Math/MathUtil.h"
+#include "Math/MathUtil.h"
 #include <algorithm>
 #include <cmath>
 

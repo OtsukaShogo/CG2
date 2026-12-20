@@ -2,9 +2,9 @@
 #include <cassert>
 #include "Model.h"
 #include "Object3dCommon.h"
-#include "../Math/TransformMatrix.h"
-#include "../Core/PipelineStateManager.h"
-#include "../Graphics/ConstantBufferAllocator.h"
+#include "Math/TransformMatrix.h"
+#include "Core/PipelineStateManager.h"
+#include "Graphics/ConstantBufferAllocator.h"
 
 namespace Engine {
 

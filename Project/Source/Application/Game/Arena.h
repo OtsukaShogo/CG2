@@ -2,11 +2,11 @@
 #include <array>
 #include <memory>
 #include "GameParams.h"
-#include "../../Engine/Collision/Collision3D.h"
-#include "../../Engine/Asset/AssetFactory.h"
-#include "../../Engine/Graphics/TextureManager.h"
-#include "../../Engine/Math/Matrix4x4.h"
-#include "../../Engine/Math/Vector2.h"
+#include "Collision/Collision3D.h"
+#include "Asset/AssetFactory.h"
+#include "Graphics/TextureManager.h"
+#include "Math/Matrix4x4.h"
+#include "Math/Vector2.h"
 
 namespace Engine { class DebugDraw; }
 

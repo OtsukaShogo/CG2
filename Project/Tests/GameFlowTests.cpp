@@ -1,6 +1,6 @@
 #include "TestFramework.h"
-#include "Source/Application/Game/GameSession.h"
-#include "Source/Application/Game/ScreenFade.h"
+#include "Game/GameSession.h"
+#include "Game/ScreenFade.h"
 
 using namespace Shooter;
 

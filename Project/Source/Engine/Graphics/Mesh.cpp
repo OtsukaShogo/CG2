@@ -7,9 +7,9 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
-#include "../Core/ConvertString.h"
-#include "../Core/DebugUtil.h"
-#include "../Core/D3D12Util.h"
+#include "Core/ConvertString.h"
+#include "Core/DebugUtil.h"
+#include "Core/D3D12Util.h"
 #include"Material.h"
 #include "PrimitiveMesh.h"
 
