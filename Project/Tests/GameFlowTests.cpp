@@ -190,7 +190,3 @@ TEST_CASE(GameSession_ClearResetsEverything) {
 	CHECK(session.Record(Result(1, 1.0f)));       // 消したあとの最初の記録は、またベスト
 }
 
-TEST_CASE(GameSession_GetReturnsSharedInstance) {
-	// アプリ全体で、同じ記録を共有する（ここでは、状態を壊さないよう、読むだけ）
-	CHECK(&GameSession::Get() == &GameSession::Get());
-}

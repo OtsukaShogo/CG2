@@ -10,11 +10,6 @@
 
 namespace Engine {
 
-TextureManager* TextureManager::GetInstance() {
-    static TextureManager instance;
-    return &instance;
-}
-
 void TextureManager::Initialize(DirectXCommon* dxCommon, SrvManager* srvManager) {
     assert(dxCommon != nullptr && srvManager != nullptr);
     dxCommon_ = dxCommon;

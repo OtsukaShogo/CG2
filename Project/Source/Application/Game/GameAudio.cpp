@@ -4,11 +4,6 @@ using namespace Engine;
 
 namespace Shooter {
 
-GameAudio& GameAudio::Get() {
-	static GameAudio instance;
-	return instance;
-}
-
 Sound GameAudio::GetSound(const std::string& path) {
 	auto it = sounds_.find(path);
 	if (it != sounds_.end()) {

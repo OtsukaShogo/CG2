@@ -280,6 +280,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Application\Game\FadeOverlay.h" />
     <ClInclude Include="Source\Application\Game\GameInput.h" />
     <ClInclude Include="Source\Application\Game\GameSession.h" />
+    <ClInclude Include="Source\Application\Game\GameContext.h" />
     <ClInclude Include="Source\Application\Game\GameParams.h" />
     <ClInclude Include="Source\Application\Game\GameParamsEditor.h" />
     <ClInclude Include="Source\Application\Game\PhaseDirector.h" />

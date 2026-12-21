@@ -196,7 +196,7 @@ namespace Engine {
 		frameContext_->constantBuffers = nullptr;
 		constantBufferAllocator_.reset();
 
-		// シングルトンの ComPtr は main() 返却後まで破棄されないため、明示的に解放してからリークチェックを行う
+		// デバイスより先に解放が必要な ComPtr を、ここで明示的に解放する（デバイスの解放は最後）
 		depthStencilResource_.Reset();
 		dsvDescriptorHeap_.Reset();
 		swapChain_->Finalize();

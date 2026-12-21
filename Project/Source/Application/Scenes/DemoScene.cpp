@@ -29,7 +29,7 @@ void DemoScene::Initialize() {
 	sprite_->SetVisible(false);                // 球の確認の邪魔にならないよう、ImGuiで表示を切り替える
 
 	// === 球（鏡面反射の確認用） ===
-	sphereModel_ = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
+	sphereModel_ = framework->GetModelManager()->GetPrimitive(PrimitiveType::kSphere);
 	sphere_ = assetFactory->CreateObject3d(sphereModel_);
 	sphere_->SetTextureHandle(sphereTex_.gpuHandle);
 	sphere_->GetMaterial().SetEnableLighting(true);

@@ -21,12 +21,10 @@ class AssetFactory;
 /// </summary>
 class ModelManager {
 public:
-	/// <summary>
-	/// シングルトンインスタンスを取得する
-	/// </summary>
-	[[nodiscard]] static ModelManager* GetInstance();
+	ModelManager() = default;
+	~ModelManager() = default;
 
-	// コピー禁止（インスタンスは GetInstance() の1つだけ）
+	// コピー禁止
 	ModelManager(const ModelManager&) = delete;
 	ModelManager& operator=(const ModelManager&) = delete;
 
@@ -83,9 +81,6 @@ public:
 	[[nodiscard]] size_t GetLoadedModelCount() const { return models_.size(); }
 
 private:
-	ModelManager() = default;
-	~ModelManager() = default;
-
 	// PrimitiveType の数（PrimitiveType の最後の要素 + 1。種類を増やしたらここも合わせる）
 	static constexpr size_t kPrimitiveTypeCount = static_cast<size_t>(PrimitiveType::kCone) + 1;
 

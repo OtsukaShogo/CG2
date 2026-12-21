@@ -33,11 +33,13 @@ public:
 	/// <param name="psoMgr">スプライト用のPSOを作成済みのPipelineStateManager</param>
 	/// <param name="screenWidth">画面の幅（ピクセル）</param>
 	/// <param name="screenHeight">画面の高さ（ピクセル）</param>
+	/// <param name="defaultTexture">テクスチャを指定しなかったスプライトに使う、白い1x1テクスチャ</param>
 	void Initialize(
 		ID3D12Device* device,
 		std::shared_ptr<const FrameContext> frameContext,
 		PipelineStateManager* psoMgr,
-		float screenWidth, float screenHeight);
+		float screenWidth, float screenHeight,
+		const TextureHandle& defaultTexture);
 
 	/// <summary>
 	/// 共有リソース（四角形メッシュ）を解放する。GPUの処理が完了した後（終了時）に呼ぶ
@@ -65,7 +67,7 @@ public:
 	/// <summary>
 	/// テクスチャを指定しなかったスプライトに使う、白い1x1テクスチャを取得する
 	/// </summary>
-	[[nodiscard]] const TextureHandle& GetDefaultTexture() const { return TextureManager::GetInstance()->GetWhiteTexture(); }
+	[[nodiscard]] const TextureHandle& GetDefaultTexture() const { return defaultTexture_; }
 
 	/// <summary>
 	/// 今フレームのコマンドリストを取得する
@@ -82,6 +84,7 @@ private:
 	PipelineStateManager* psoMgr_ = nullptr;
 	std::unique_ptr<Mesh> quad_;                       // 1x1の四角形（左上原点）。大きさは各スプライトの行列で反映する
 	Matrix4x4 viewProjection_{};                       // 画面サイズだけで決まるので、カメラではなくここで持つ
+	TextureHandle defaultTexture_;                     // 白い1x1テクスチャ（本体は TextureManager が持つ）
 };
 
 } // namespace Engine

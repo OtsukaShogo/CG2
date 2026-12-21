@@ -35,10 +35,10 @@ constexpr SceneButton kSceneButtons[] = {
 
 void Game::OnInitialize() {
 	// 効果音と BGM を、あらかじめ読み込む（シーンをまたいで使うので、ここで1度だけ）
-	Shooter::GameAudio::Get().Initialize(GetAudio());
+	gameAudio_.Initialize(GetAudio());
 
 	// 調整値を、ファイルから読む（ファイルがない・壊れている場合は、既定値で遊べる。調整の画面から保存し直せる）
-	Shooter::GameParamsStore& params = Shooter::GameParamsStore::Get();
+	Shooter::GameParamsStore& params = gameParams_;
 	if (params.Load(Shooter::Config::kGameParamsPath)) {
 		DebugUtil::Log(std::string("GameParams: loaded ") + Shooter::Config::kGameParamsPath + "\n");
 	} else {
@@ -48,11 +48,12 @@ void Game::OnInitialize() {
 	// シーン登録。流れは、Title →（START）→ Tutorial →（終える）→ Game →（クリア）→ Clear / （倒れる）→ GameOver
 	// → Clear・GameOver から（RETRY）→ Game / （TITLE）→ Title
 	SceneManager* sceneMgr = GetSceneManager();
-	sceneMgr->Register<TitleScene>("Title");
-	sceneMgr->Register("Tutorial", []() { return std::make_unique<GameScene>(GameScene::Mode::kTutorial); });
-	sceneMgr->Register<GameScene>("Game");
-	sceneMgr->Register("GameOver", []() { return std::make_unique<GameOverScene>(GameOverScene::Mode::kGameOver); });
-	sceneMgr->Register("Clear", []() { return std::make_unique<GameOverScene>(GameOverScene::Mode::kClear); });
+	// （シーンには、ゲーム全体のもの context_ を渡す）
+	sceneMgr->Register("Title", [this]() { return std::make_unique<TitleScene>(context_); });
+	sceneMgr->Register("Tutorial", [this]() { return std::make_unique<GameScene>(context_, GameScene::Mode::kTutorial); });
+	sceneMgr->Register("Game", [this]() { return std::make_unique<GameScene>(context_, GameScene::Mode::kGame); });
+	sceneMgr->Register("GameOver", [this]() { return std::make_unique<GameOverScene>(context_, GameOverScene::Mode::kGameOver); });
+	sceneMgr->Register("Clear", [this]() { return std::make_unique<GameOverScene>(context_, GameOverScene::Mode::kClear); });
 	sceneMgr->Register<DemoScene>("Demo"); // エンジンの動作確認用（炎のパーティクル）
 
 	// 最初のシーン
@@ -60,10 +61,10 @@ void Game::OnInitialize() {
 }
 
 void Game::OnUpdate() {
-	Shooter::GameAudio::Get().Update(GetDeltaTime());
+	gameAudio_.Update(GetDeltaTime());
 
 	// 開発用の画面: 調整値の変更・保存と、シーンの切り替え（どのシーンでも出す。ImGui のないビルドでは、何も出さない）
-	(void)paramsEditor_.Draw(Shooter::GameParamsStore::Get(), Shooter::Config::kGameParamsPath, GetDeltaTime());
+	(void)paramsEditor_.Draw(gameParams_, Shooter::Config::kGameParamsPath, GetDeltaTime());
 	DrawSceneSwitcher();
 }
 
@@ -96,5 +97,5 @@ void Game::DrawSceneSwitcher() {
 
 void Game::OnFinalize() {
 	// オーディオの終了より前に、BGM を止めて、読み込んだ音を手放す
-	Shooter::GameAudio::Get().Shutdown();
+	gameAudio_.Shutdown();
 }

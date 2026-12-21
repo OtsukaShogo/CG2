@@ -3,14 +3,14 @@
 
 namespace Engine {
 
-void DebugCamera::Initialize() {
+void DebugCamera::Initialize(const Input* input) {
+	input_ = input;
 	camera_.Initialize();
 }
 
 void DebugCamera::Update() {
-	Input* input = Input::GetInstance();
-	const Keyboard& keyboard = input->GetKeyboard();
-	const Mouse& mouse = input->GetMouse();
+	const Keyboard& keyboard = input_->GetKeyboard();
+	const Mouse& mouse = input_->GetMouse();
 	Vector3& translate = camera_.GetTranslate();
 
 	bool rightButtonPushed = mouse.PushButton(MouseButton::kRight);

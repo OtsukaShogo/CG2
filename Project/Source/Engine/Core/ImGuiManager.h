@@ -24,11 +24,8 @@ class SrvManager;
 /// </summary>
 class ImGuiManager {
 public:
-    /// <summary>
-    /// シングルトンインスタンスを取得する
-    /// </summary>
-    /// <returns>ImGuiManagerのインスタンス</returns>
-    [[nodiscard]] static ImGuiManager* GetInstance();
+    ImGuiManager() = default;
+    ~ImGuiManager() = default;
 
     //コピー禁止
     ImGuiManager(const ImGuiManager&) = delete;
@@ -77,10 +74,6 @@ public:
     /// </summary>
     /// <returns>ImGuiがメッセージを処理した場合は true（ゲーム側には渡さない）</returns>
     [[nodiscard]] static bool WndProcHandler(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
-
-private:
-    ImGuiManager() = default;
-    ~ImGuiManager() = default;
 
 private:
     bool initialized_ = false;

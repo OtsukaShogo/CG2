@@ -19,7 +19,7 @@ void EffectManager::Initialize(Framework* framework) {
 	AssetFactory* assetFactory = framework->GetAssetFactory();
 	DirectXCommon* dx = framework->GetDirectX();
 
-	quad_ = ModelManager::GetInstance()->LoadModel("Resource/plane.obj");
+	quad_ = framework->GetModelManager()->LoadModel("Resource/plane.obj");
 	texture_ = assetFactory->LoadTexture("Resource/circle.png");
 
 	particles_.Initialize(dx->GetDevice(), framework->GetSrvManager(), kParticleCapacity);

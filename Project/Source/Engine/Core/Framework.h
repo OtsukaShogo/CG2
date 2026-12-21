@@ -80,11 +80,12 @@ public:
 	[[nodiscard]] SrvManager* GetSrvManager() const { return srvMgr_.get(); }
 	[[nodiscard]] PipelineStateManager* GetPipelineStateManager() const { return psoMgr_.get(); }
 	[[nodiscard]] AssetFactory* GetAssetFactory() { return &assetFactory_; }
-	[[nodiscard]] ModelManager* GetModelManager() const { return ModelManager::GetInstance(); }
-	[[nodiscard]] WinApp* GetWinApp() const { return winApp_; }
-	[[nodiscard]] Input* GetInput() const { return input_; }
-	[[nodiscard]] AudioManager* GetAudio() const { return audio_; }
-	[[nodiscard]] CameraManager* GetCameraManager() const { return cameraMgr_; }
+	[[nodiscard]] TextureManager* GetTextureManager() const { return textureMgr_.get(); }
+	[[nodiscard]] ModelManager* GetModelManager() const { return modelMgr_.get(); }
+	[[nodiscard]] WinApp* GetWinApp() const { return winApp_.get(); }
+	[[nodiscard]] Input* GetInput() const { return input_.get(); }
+	[[nodiscard]] AudioManager* GetAudio() const { return audio_.get(); }
+	[[nodiscard]] CameraManager* GetCameraManager() const { return cameraMgr_.get(); }
 	[[nodiscard]] SceneManager* GetSceneManager() { return &sceneMgr_; }
 
 	/// <summary>
@@ -117,14 +118,17 @@ private:
 	// 1フレームの経過時間の上限（デバッグ停止やウィンドウ移動後の大ジャンプ防止）
 	static constexpr float kMaxDeltaTime = 0.1f;
 
-	WinApp* winApp_ = nullptr;
-	Input* input_ = nullptr;
-	AudioManager* audio_ = nullptr;
-	CameraManager* cameraMgr_ = nullptr;
-	ImGuiManager* imgui_ = nullptr;
+	// Framework が持つサブシステム（メンバーは宣言と逆の順に破棄されるので、他が依存するものほど先に宣言する）
+	std::unique_ptr<WinApp> winApp_;
+	std::unique_ptr<Input> input_;
+	std::unique_ptr<AudioManager> audio_;
+	std::unique_ptr<CameraManager> cameraMgr_;
+	std::unique_ptr<ImGuiManager> imgui_;
 
 	std::unique_ptr<DirectXCommon> dx_;
 	std::unique_ptr<SrvManager> srvMgr_; // dx_ より後に宣言する（DirectXCommon より先に破棄されるように）
+	std::unique_ptr<TextureManager> textureMgr_;
+	std::unique_ptr<ModelManager> modelMgr_;
 	std::unique_ptr<ShaderManager> shaderMgr_;
 	std::unique_ptr<PipelineStateManager> psoMgr_;
 	DebugDraw debugDraw_;

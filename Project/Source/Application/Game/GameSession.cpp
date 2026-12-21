@@ -15,11 +15,6 @@ bool IsBetterResult(const GameResult& a, const GameResult& b) {
 	return a.survivalTime > b.survivalTime;
 }
 
-GameSession& GameSession::Get() {
-	static GameSession instance;
-	return instance;
-}
-
 void GameSession::BeginPlay() {
 	last_ = GameResult{};
 	lastWasNewBest_ = false;

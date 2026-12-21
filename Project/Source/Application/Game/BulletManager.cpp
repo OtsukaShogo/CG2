@@ -54,7 +54,7 @@ Vector3 LegDirection(const BulletLeg& leg, const Vector3& velocity) {
 
 void BulletManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
 	params_ = params;
-	auto sphere = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
+	auto sphere = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kSphere);
 	pool_ = std::make_unique<ObjectPool<Bullet>>(capacity, [&](size_t) {
 		Bullet bullet;
 		bullet.model = assetFactory->CreateObject3d(sphere);

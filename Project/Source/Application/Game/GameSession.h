@@ -21,19 +21,13 @@ struct GameResult {
 /// <summary>
 /// シーンをまたいで残る、ゲーム全体の記録（直近の結果と、ベスト）。
 /// シーンの作り直しでは消えないので、ゲームシーンで結果を書き込み、ゲームオーバーのシーンで読む。
-/// ファイルへは保存しない（アプリを終了すると消える）
+/// ファイルへは保存しない（アプリを終了すると消える）。実体は Game（アプリ）が持つ
 /// </summary>
 class GameSession {
 public:
-	/// <summary>
-	/// アプリ全体で共有する記録を取得する
-	/// </summary>
-	[[nodiscard]] static GameSession& Get();
-
-	// テストで単体の記録を作れるよう、生成は公開しておく（ゲーム中は Get() の1つだけを使う）
 	GameSession() = default;
 
-	// コピー禁止（auto s = GameSession::Get(); のようにコピーすると、書き込みが共有の記録に残らないため）
+	// コピー禁止（コピーすると、書き込みが共有の記録に残らないため）
 	GameSession(const GameSession&) = delete;
 	GameSession& operator=(const GameSession&) = delete;
 

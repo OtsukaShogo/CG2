@@ -15,6 +15,7 @@
 namespace Engine {
 
 class DirectXCommon;
+class ModelManager;
 
 /// <summary>
 /// DirectXCommonからdevice/commandList等を1度だけ受け取って保持し、
@@ -29,7 +30,24 @@ public:
     /// 生成に必要な device / commandList 等を DirectXCommon から取得して保持する
     /// </summary>
     /// <param name="dx">描画基盤を保持するDirectXCommon</param>
-    void Initialize(DirectXCommon* dx);
+    /// <param name="textureManager">テクスチャの読み込みに使うTextureManager（Frameworkが持つ）</param>
+    void Initialize(DirectXCommon* dx, TextureManager* textureManager);
+
+    /// <summary>
+    /// モデルを共有するModelManagerを設定する（Frameworkが、ModelManagerの初期化後に1度だけ呼ぶ）
+    /// </summary>
+    /// <param name="modelManager">モデルを、パス・図形の種類ごとに1つにまとめて共有するクラス</param>
+    void SetModelManager(ModelManager* modelManager) { modelManager_ = modelManager; }
+
+    /// <summary>
+    /// モデルを共有するModelManagerを取得する（同じモデル・図形を、何度も作らずに使い回すときに使う）
+    /// </summary>
+    [[nodiscard]] ModelManager* GetModelManager() const { return modelManager_; }
+
+    /// <summary>
+    /// テクスチャを管理するTextureManagerを取得する
+    /// </summary>
+    [[nodiscard]] TextureManager* GetTextureManager() const { return textureManager_; }
 
     /// <summary>
     /// objファイルを読み込んで、複数の3Dオブジェクトで共有するモデルを生成する。
@@ -91,10 +109,12 @@ public:
     /// <summary>
     /// 白い1x1のデフォルトテクスチャを取得する（テクスチャなしで色だけで描画したいときに使う）
     /// </summary>
-    [[nodiscard]] const TextureHandle& GetWhiteTexture() const { return TextureManager::GetInstance()->GetWhiteTexture(); }
+    [[nodiscard]] const TextureHandle& GetWhiteTexture() const { return textureManager_->GetWhiteTexture(); }
 
 private:
     ID3D12Device* device_ = nullptr;
+    TextureManager* textureManager_ = nullptr;
+    ModelManager* modelManager_ = nullptr;
     SpriteCommon* spriteCommon_ = nullptr;
     Object3dCommon* object3dCommon_ = nullptr;
 };

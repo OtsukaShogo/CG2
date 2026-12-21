@@ -5,12 +5,9 @@
 
 namespace Engine {
 
-CameraManager* CameraManager::GetInstance() {
-	static CameraManager instance;
-	return &instance;
-}
+void CameraManager::Initialize(const Input* input) {
+	input_ = input;
 
-void CameraManager::Initialize() {
 	camera_ = std::make_unique<Camera>();
 	camera_->Update();
 
@@ -18,14 +15,12 @@ void CameraManager::Initialize() {
 	controller_->Initialize(camera_.get());
 
 	debugCamera_ = std::make_unique<DebugCamera>();
-	debugCamera_->Initialize();
+	debugCamera_->Initialize(input);
 }
 
 void CameraManager::Update() {
-	Input* input = Input::GetInstance();
-
 	// F1キーで通常カメラ/デバッグカメラを切り替える
-	if (input->GetKeyboard().TriggerKey(DIK_F1)) {
+	if (input_->GetKeyboard().TriggerKey(DIK_F1)) {
 		isDebugCamera_ = !isDebugCamera_;
 	}
 

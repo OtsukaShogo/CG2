@@ -6,6 +6,7 @@
 #include "Game/SelectionMenu.h"
 #include "Game/Player.h"
 #include "Game/StageBackdrop.h"
+#include "Game/GameContext.h"
 
 /// <summary>
 /// タイトル画面。上にタイトル「リバウンド」、中央に大きく映した自機（ゆっくり回る）、その下に START・EXIT の選択肢を出す。
@@ -14,18 +15,24 @@
 /// </summary>
 class TitleScene : public Engine::Scene {
 public:
+	explicit TitleScene(const Shooter::GameContext& context) : context_(context) {}
+
 	void Initialize() override;
 	void Update() override;
 	void Draw(ID3D12GraphicsCommandList* commandList) override;
 	void Finalize() override;
 
 private:
+	// 調整値（アプリ全体で1つ。起動時に、ファイルから読んである）
+	[[nodiscard]] const Shooter::GameParams& Params() const;
+
 	// タイトルの選択肢（上から並ぶ順）
 	enum MenuItem {
 		kMenuStart, // チュートリアルから、ゲームを始める
 		kMenuExit,  // アプリを終える
 	};
 
+	Shooter::GameContext context_; // ゲーム全体のもの（効果音・調整値・記録）。実体は Game が持つ
 	Shooter::FadeOverlay fade_;
 	Shooter::StageBackdrop backdrop_; // 背景: ゲームと同じステージ（自機を大きく映すカメラ）
 	Shooter::Player ship_;  // 中央に大きく映す自機（動かさず、回して見せる）

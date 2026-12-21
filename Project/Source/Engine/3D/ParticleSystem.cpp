@@ -4,7 +4,6 @@
 #include "Graphics/SrvManager.h"
 #include "Model.h"
 #include "Core/PipelineStateManager.h"
-#include "Math/Random.h"
 #include <algorithm>
 #include <numbers>
 #include <random>
@@ -213,7 +212,7 @@ void ParticleSystem::Draw(ID3D12GraphicsCommandList* commandList, ConstantBuffer
 
 // エミッタの設定に従って、パーティクルを emitter.count 個生成する
 void ParticleSystem::EmitParticles() {
-	particles_.splice(particles_.end(), Emit(emitter_, Random::GetInstance()->GetEngine()));
+	particles_.splice(particles_.end(), Emit(emitter_, random_.GetEngine()));
 }
 
 } // namespace Engine

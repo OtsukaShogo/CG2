@@ -19,6 +19,7 @@
 #include "Game/ShootingMath.h"
 #include "Game/TutorialDirector.h"
 #include "Game/TutorialOverlay.h"
+#include "Game/GameContext.h"
 
 /// <summary>
 /// ゲーム本体のシーン。壁で囲まれたアリーナで、自機を動かし、狙って弾を撃つ。
@@ -36,7 +37,7 @@ public:
 		kTutorial, //!< チュートリアル（終えたら、ゲーム本体へ）
 	};
 
-	explicit GameScene(Mode mode = Mode::kGame) : mode_(mode) {}
+	explicit GameScene(const Shooter::GameContext& context, Mode mode = Mode::kGame) : context_(context), mode_(mode) {}
 
 	void Initialize() override;
 	void Update() override;
@@ -103,6 +104,9 @@ private:
 	void DrawPhaseAnnounce();
 
 	[[nodiscard]] bool IsTutorial() const { return mode_ == Mode::kTutorial; }
+
+	// 調整値（アプリ全体で1つ。起動時に、ファイルから読んである）
+	[[nodiscard]] const Shooter::GameParams& Params() const;
 
 	/// <summary>
 	/// このシーンの登録名（やり直すときに、同じシーンを作り直すため）
@@ -225,6 +229,7 @@ private:
 	Shooter::CountdownView countView_;
 
 	// チュートリアル（Mode::kTutorial のときだけ使う）
+	Shooter::GameContext context_; // ゲーム全体のもの（効果音・調整値・記録）。実体は Game が持つ
 	Mode mode_ = Mode::kGame;
 	Shooter::TutorialDirector tutorial_;
 	Shooter::TutorialOverlay tutorialOverlay_;

@@ -5,6 +5,7 @@
 #include "Game/FadeOverlay.h"
 #include "Game/SelectionMenu.h"
 #include "Game/StageBackdrop.h"
+#include "Game/GameContext.h"
 
 /// <summary>
 /// 結果の画面。クリアしたとき（"Clear"）と、倒れたとき（"GameOver"）の2つのシーンに使う。
@@ -22,7 +23,7 @@ public:
 		kClear,    //!< 最後のフェーズを生き残った
 	};
 
-	explicit GameOverScene(Mode mode = Mode::kGameOver) : mode_(mode) {}
+	explicit GameOverScene(const Shooter::GameContext& context, Mode mode = Mode::kGameOver) : context_(context), mode_(mode) {}
 
 	void Initialize() override;
 	void Update() override;
@@ -36,6 +37,7 @@ private:
 		kMenuTitle, // タイトルへ戻る
 	};
 
+	Shooter::GameContext context_; // ゲーム全体のもの（効果音・調整値・記録）。実体は Game が持つ
 	Mode mode_ = Mode::kGameOver;
 	Shooter::FadeOverlay fade_;
 	Shooter::StageBackdrop backdrop_;             // 背景のステージ

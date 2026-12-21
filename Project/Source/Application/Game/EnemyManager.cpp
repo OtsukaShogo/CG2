@@ -85,8 +85,8 @@ std::unique_ptr<Object3d> CreateGlowModel(AssetFactory* assetFactory, const std:
 
 void EnemyManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
 	params_ = params;
-	auto box = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
-	auto cylinder = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kCylinder);
+	auto box = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kBox);
+	auto cylinder = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kCylinder);
 	pool_ = std::make_unique<ObjectPool<Enemy>>(capacity, [&](size_t) {
 		// ネオンの見た目: どれも光を受けず、色のまま明るく見せる
 		Enemy enemy;

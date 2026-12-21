@@ -7,11 +7,6 @@
 
 namespace Engine {
 
-ModelManager* ModelManager::GetInstance() {
-	static ModelManager instance;
-	return &instance;
-}
-
 void ModelManager::Initialize(AssetFactory* factory) {
 	assert(factory != nullptr);
 	factory_ = factory;

@@ -399,6 +399,9 @@
     <ClInclude Include="Source\Application\Game\GameSession.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Application\Game\GameContext.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Application\Game\GameParams.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>

@@ -44,11 +44,8 @@ struct PlayParams {
 /// </summary>
 class AudioManager {
 public:
-	/// <summary>
-	/// シングルトンインスタンスを取得する
-	/// </summary>
-	/// <returns>AudioManagerのインスタンス</returns>
-	[[nodiscard]] static AudioManager* GetInstance();
+	AudioManager() = default;
+	~AudioManager() = default;
 
 	AudioManager(const AudioManager&) = delete;
 	AudioManager& operator=(const AudioManager&) = delete;
@@ -122,9 +119,6 @@ public:
 	void SetMasterVolume(float volume);
 
 private:
-	AudioManager() = default;
-	~AudioManager() = default;
-
 	// 再生中のボイス1つ分の情報
 	struct ActiveVoice {
 		VoiceId id = kInvalidVoiceId;

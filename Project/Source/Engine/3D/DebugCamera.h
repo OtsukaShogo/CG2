@@ -4,6 +4,8 @@
 
 namespace Engine {
 
+class Input;
+
 /// <summary>
 /// マウス・キーボード操作でカメラを自由に動かせるデバッグ用カメラクラス
 /// </summary>
@@ -15,7 +17,8 @@ public:
 	/// <summary>
 	/// デバッグカメラを初期化する
 	/// </summary>
-	void Initialize();
+	/// <param name="input">カメラ操作に使う入力</param>
+	void Initialize(const Input* input);
 
 	/// <summary>
 	/// 入力に応じてカメラの移動・回転・ズームを更新する
@@ -41,6 +44,7 @@ public:
 	const Camera& GetCamera() const { return camera_; }
 
 private:
+	const Input* input_ = nullptr;
 	Camera camera_;
 
 	static constexpr float kRotateSpeed = 0.005f;

@@ -19,7 +19,8 @@ const Vector4 kUnselectedColor = { 0.55f, 0.57f, 0.65f, 1.0f }; // 選んでい�
 
 } // namespace
 
-void SelectionMenu::Initialize(AssetFactory* assetFactory, const std::vector<const char*>& itemPaths, float top, float spacing) {
+void SelectionMenu::Initialize(AssetFactory* assetFactory, GameAudio* audio, const std::vector<const char*>& itemPaths, float top, float spacing) {
+	audio_ = audio;
 	const float screenWidth = static_cast<float>(WinApp::kClientWidth);
 	const float screenHeight = static_cast<float>(WinApp::kClientHeight);
 	items_.clear();
@@ -47,10 +48,10 @@ int SelectionMenu::Update(float deltaTime, Input* input, bool acceptInput) {
 	int decided = -1;
 	if (acceptInput && !items_.empty()) {
 		if (cursor_->Update(ReadMenuNav(input), deltaTime)) {
-			GameAudio::Get().PlaySe(SeId::kCursor);
+			audio_->PlaySe(SeId::kCursor);
 		}
 		if (IsMenuConfirmPressed(input)) {
-			GameAudio::Get().PlaySe(SeId::kConfirm);
+			audio_->PlaySe(SeId::kConfirm);
 			decided = cursor_->GetIndex();
 		}
 	}

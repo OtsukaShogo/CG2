@@ -22,7 +22,7 @@ constexpr float kPulseAmount = 0.12f; // 明滅で、大きさが変わる割合
 
 void EnemyShotManager::Initialize(AssetFactory* assetFactory, size_t capacity, const GameParams* params) {
 	params_ = params;
-	auto sphere = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
+	auto sphere = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kSphere);
 	pool_ = std::make_unique<ObjectPool<Shot>>(capacity, [&](size_t) {
 		Shot shot;
 		shot.model = assetFactory->CreateObject3d(sphere);

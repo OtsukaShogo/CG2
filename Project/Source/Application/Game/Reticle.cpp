@@ -32,7 +32,7 @@ std::unique_ptr<Object3d> CreateGlowBox(AssetFactory* assetFactory, const std::s
 } // namespace
 
 void Reticle::Initialize(AssetFactory* assetFactory) {
-	auto box = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
+	auto box = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kBox);
 	for (auto& segment : ring_) {
 		segment = CreateGlowBox(assetFactory, box, kReticleColor);
 	}

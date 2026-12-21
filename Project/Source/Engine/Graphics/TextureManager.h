@@ -37,13 +37,10 @@ struct TextureHandle {
 /// </summary>
 class TextureManager {
 public:
-    /// <summary>
-    /// シングルトンインスタンスを取得する
-    /// </summary>
-    /// <returns>TextureManagerのインスタンス</returns>
-    [[nodiscard]] static TextureManager* GetInstance();
+    TextureManager() = default;
+    ~TextureManager() = default;
 
-    // コピー禁止（インスタンスは GetInstance() の1つだけ）
+    // コピー禁止
     TextureManager(const TextureManager&) = delete;
     TextureManager& operator=(const TextureManager&) = delete;
 
@@ -110,9 +107,6 @@ public:
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandleGPU(const std::string& filePath) const;
 
 private:
-    TextureManager() = default;
-    ~TextureManager() = default;
-
     // テクスチャ1枚分のデータ
     struct TextureData {
         DirectX::TexMetadata metadata{};

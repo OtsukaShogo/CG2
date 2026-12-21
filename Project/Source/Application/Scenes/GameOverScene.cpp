@@ -37,7 +37,7 @@ void GameOverScene::Initialize() {
 	const bool cleared = mode_ == Mode::kClear;
 
 	// 背景: ゲームと同じステージ（自機は置かない）。その上に、半透明の色を重ねる（クリアは紺、ゲームオーバーは暗い赤）
-	backdrop_.Initialize(GetFramework(), Shooter::GameParamsStore::Get().Current().arena, Vector3{ 0.0f, 0.0f, 0.0f }, kCameraPitch, kCameraDistance);
+	backdrop_.Initialize(GetFramework(), context_.params->Current().arena, Vector3{ 0.0f, 0.0f, 0.0f }, kCameraPitch, kCameraDistance);
 	background_ = Shooter::CreateColorBox(assetFactory, 0.0f, 0.0f, w, h,
 		cleared ? Vector4{ 0.02f, 0.04f, 0.12f, 0.45f } : Vector4{ 0.14f, 0.0f, 0.03f, 0.5f });
 
@@ -48,9 +48,9 @@ void GameOverScene::Initialize() {
 	headline_->SetPosition(Vector2{ w * 0.5f, kHeadlineCenterY });
 
 	// 選択肢: RETRY・TITLE（見た目と操作は、タイトル画面と同じ）
-	menu_.Initialize(assetFactory, { "Resource/UI/menu_retry.png", "Resource/UI/menu_title.png" }, kMenuTop, kMenuSpacing);
+	menu_.Initialize(assetFactory, context_.audio, { "Resource/UI/menu_retry.png", "Resource/UI/menu_title.png" }, kMenuTop, kMenuSpacing);
 
-	Shooter::GameAudio::Get().PlayBgm(cleared ? Shooter::BgmId::kClear : Shooter::BgmId::kGameOver);
+	context_.audio->PlayBgm(cleared ? Shooter::BgmId::kClear : Shooter::BgmId::kGameOver);
 	fade_.Initialize(assetFactory);
 }
 
@@ -60,7 +60,7 @@ void GameOverScene::Update() {
 	elapsed_ += deltaTime;
 
 #ifdef USE_IMGUI
-	const Shooter::GameSession& session = Shooter::GameSession::Get();
+	const Shooter::GameSession& session = *context_.session;
 	const Shooter::GameResult& last = session.GetLast();
 	const Shooter::GameResult& best = session.GetBest();
 	ImGui::Begin("Result");

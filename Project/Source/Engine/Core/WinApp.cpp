@@ -9,11 +9,6 @@
 
 namespace Engine {
 
-	WinApp* WinApp::GetInstance() {
-		static WinApp instance;
-		return &instance;
-	}
-
 	/// <summary>
 	/// ウィンドウメッセージを処理するウィンドウプロシージャ
 	/// </summary>

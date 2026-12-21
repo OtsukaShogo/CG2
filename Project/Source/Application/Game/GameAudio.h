@@ -14,7 +14,8 @@ namespace Shooter {
 /// </summary>
 class GameAudio {
 public:
-	[[nodiscard]] static GameAudio& Get();
+	GameAudio() = default;
+	~GameAudio() = default;
 
 	GameAudio(const GameAudio&) = delete;
 	GameAudio& operator=(const GameAudio&) = delete;
@@ -53,9 +54,6 @@ public:
 	void StopBgm();
 
 private:
-	GameAudio() = default;
-	~GameAudio() = default;
-
 	/// <summary>
 	/// ファイルを読み込む（同じファイルは、1度だけ読んで、使い回す）
 	/// </summary>

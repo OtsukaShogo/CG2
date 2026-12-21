@@ -13,12 +13,8 @@ public://静的メンバ関数
 	static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 public:
-
-	/// <summary>
-	/// シングルトンインスタンスを取得する
-	/// </summary>
-	/// <returns>WinAppのインスタンス</returns>
-	[[nodiscard]] static WinApp* GetInstance();
+	WinApp() = default;
+	~WinApp() = default;
 
 	//コピー禁止
 	WinApp(const WinApp&) = delete;
@@ -57,9 +53,6 @@ public:
 	HINSTANCE GetHInstance() const { return hInstance_; }
 
 private:
-
-	WinApp() = default;
-	~WinApp() = default;
 
 	// ウィンドウクラス名（登録と登録解除で同じ名前を使う）
 	static constexpr const wchar_t* kWindowClassName = L"CG2WindowClass";

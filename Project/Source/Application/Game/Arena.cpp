@@ -33,13 +33,13 @@ std::unique_ptr<Object3d> CreateGlowBox(AssetFactory* assetFactory, const std::s
 void Arena::Initialize(AssetFactory* assetFactory, const ArenaParams& size) {
 	// 地面: 水平な板に、暗い紺に青い格子の画像を繰り返して貼る（光を受けず、画像の色のまま）
 	groundTexture_ = assetFactory->LoadTexture("Resource/neon_grid.png");
-	ground_ = assetFactory->CreateObject3d(ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kPlane));
+	ground_ = assetFactory->CreateObject3d(assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kPlane));
 	ground_->SetTextureHandle(groundTexture_.gpuHandle);
 	ground_->SetColor(Vector4{ 1.0f, 1.0f, 1.0f, 1.0f });
 	ground_->GetMaterial().SetEnableLighting(false);
 
 	// 壁: 判定の大きさに合わせた、暗い箱。内側の上の縁と、床との境目に、光る線を引く
-	auto boxData = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
+	auto boxData = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kBox);
 	for (int i = 0; i < kWallCount; ++i) {
 		wallModels_[i] = CreateGlowBox(assetFactory, boxData, kWallColor);
 		topRims_[i] = CreateGlowBox(assetFactory, boxData, kRimColor);

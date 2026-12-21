@@ -395,11 +395,6 @@ bool LoadGameParamsFile(const std::string& path, GameParams& params, std::string
 	return true;
 }
 
-GameParamsStore& GameParamsStore::Get() {
-	static GameParamsStore instance;
-	return instance;
-}
-
 GameParamsStore::GameParamsStore() : params_(MakeDefaultGameParams()) {}
 
 bool GameParamsStore::Load(const std::string& path) {

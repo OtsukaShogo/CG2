@@ -2,11 +2,6 @@
 
 namespace Engine {
 
-Random* Random::GetInstance() {
-	static Random instance;
-	return &instance;
-}
-
 // 実行の度に異なる結果になるよう、random_deviceで種を取得して初期化する
 Random::Random() {
 	std::random_device seedGenerator;

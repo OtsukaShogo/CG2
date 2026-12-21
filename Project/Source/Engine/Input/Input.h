@@ -22,11 +22,8 @@ public:
 	/// </summary>
 	static constexpr int kMaxGamepads = XUSER_MAX_COUNT;
 
-	/// <summary>
-	/// シングルトンインスタンスを取得する
-	/// </summary>
-	/// <returns>Inputのインスタンス</returns>
-	[[nodiscard]] static Input* GetInstance();
+	Input() = default;
+	~Input() = default;
 
 	Input(const Input&) = delete;
 	Input& operator=(const Input&) = delete;
@@ -89,10 +86,6 @@ public:
 	/// マウス入力をブロックする（ImGuiのウィンドウ上にカーソルがあるときなど）
 	/// </summary>
 	void SetMouseBlocked(bool blocked) { mouse_.SetBlocked(blocked); }
-
-private:
-	Input() = default;
-	~Input() = default;
 
 private:
 	Microsoft::WRL::ComPtr<IDirectInput8> directInput_;

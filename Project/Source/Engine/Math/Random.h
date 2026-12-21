@@ -5,17 +5,14 @@
 namespace Engine {
 
 /// <summary>
-/// 乱数生成を行うクラス
+/// 乱数生成を行うクラス。使う側がメンバーとして持つ（作るたびに random_device で種を決める）
 /// </summary>
 class Random {
 public:
-	/// <summary>
-	/// シングルトンインスタンスを取得する
-	/// </summary>
-	/// <returns>Randomのインスタンス</returns>
-	[[nodiscard]] static Random* GetInstance();
+	Random();
+	~Random() = default;
 
-	// コピー禁止（インスタンスは GetInstance() の1つだけ）
+	// コピー禁止（コピーすると、同じ乱数列が2つできてしまうため）
 	Random(const Random&) = delete;
 	Random& operator=(const Random&) = delete;
 
@@ -40,10 +37,6 @@ public:
 	/// </summary>
 	/// <returns>乱数エンジン</returns>
 	[[nodiscard]] std::mt19937& GetEngine() { return engine_; }
-
-private:
-	Random();
-	~Random() = default;
 
 private:
 	std::mt19937 engine_;

@@ -23,11 +23,6 @@ using namespace Engine;
 
 namespace {
 
-// 調整値（アプリ全体で1つ。起動時に、ファイルから読んである）
-const Shooter::GameParams& Params() {
-	return Shooter::GameParamsStore::Get().Current();
-}
-
 // ポーズのメニューの項目（上から並ぶ順）
 enum PauseItem {
 	kPauseResume, // 続ける
@@ -113,6 +108,10 @@ void PlaceCentered(Sprite& sprite, float top) {
 }
 
 } // namespace
+
+const Shooter::GameParams& GameScene::Params() const {
+	return context_.params->Current();
+}
 
 void GameScene::Initialize() {
 	Framework* framework = GetFramework();
@@ -213,9 +212,9 @@ void GameScene::Initialize() {
 	SetupCamera();
 
 	// ゲームの流れ: 新しいプレイの開始（直近の結果を消し、ベストは残す）。暗転から明るくしながら始める
-	Shooter::GameSession::Get().BeginPlay();
+	context_.session->BeginPlay();
 	// BGM: 始めるたびに、最初から（やり直したときも、同じ曲を最初に戻す）
-	Shooter::GameAudio::Get().PlayBgm(IsTutorial() ? Shooter::BgmId::kTutorial : Shooter::BgmId::kGame, true);
+	context_.audio->PlayBgm(IsTutorial() ? Shooter::BgmId::kTutorial : Shooter::BgmId::kGame, true);
 	fade_.Initialize(assetFactory);
 }
 
@@ -394,7 +393,7 @@ void GameScene::UpdateTutorial(float deltaTime, const Shooter::TutorialInput& in
 void GameScene::HandleTutorialResult(const Shooter::TutorialUpdateResult& result) {
 	if (result.stepCompleted && Shooter::TutorialDirector::ShowsAchievement(tutorial_.GetStep())) {
 		// 達成: 音と、控えめな緑の光で知らせる（「OK!」は、表示が出す）。反射で強化の説明は、知らせずに次へ進む
-		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kPhaseClear);
+		context_.audio->PlaySe(Shooter::SeId::kPhaseClear);
 		StartFlash(Vector4{ 0.4f, 1.0f, 0.55f, 0.2f });
 	}
 	if (result.stepStarted && tutorial_.GetStep() == Shooter::TutorialStep::kDefeat) {
@@ -425,7 +424,7 @@ void GameScene::FinishPlay(bool cleared) {
 	result.cleared = cleared;
 	result.phasesCleared = phases_.GetClearedCount();
 	result.phaseCount = static_cast<int>(Params().flow.phases.size());
-	Shooter::GameSession::Get().Record(result); // 結果の画面が読む結果を、ここで確定する
+	context_.session->Record(result); // 結果の画面が読む結果を、ここで確定する
 	LeaveTo(cleared ? "Clear" : "GameOver");
 }
 
@@ -450,7 +449,7 @@ void GameScene::UpdatePause(float deltaTime) {
 			paused_ = true;
 			pauseCursor_.Reset(kPauseResume); // 開くたびに、一番上（Resume）から
 			pauseTime_ = 0.0f;
-			Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+			context_.audio->PlaySe(Shooter::SeId::kConfirm);
 		}
 		return;
 	}
@@ -461,14 +460,14 @@ void GameScene::UpdatePause(float deltaTime) {
 	pauseTime_ += deltaTime;
 	if (Shooter::IsPausePressed(input)) {
 		paused_ = false; // 開いたときと同じ操作で、閉じる（Resume と同じ）
-		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+		context_.audio->PlaySe(Shooter::SeId::kConfirm);
 		return;
 	}
 	if (pauseCursor_.Update(Shooter::ReadMenuNav(input), deltaTime)) {
-		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kCursor);
+		context_.audio->PlaySe(Shooter::SeId::kCursor);
 	}
 	if (Shooter::IsMenuConfirmPressed(input)) {
-		Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+		context_.audio->PlaySe(Shooter::SeId::kConfirm);
 		switch (pauseCursor_.GetIndex()) {
 		case kPauseResume:
 			paused_ = false;
@@ -760,7 +759,7 @@ void GameScene::Update() {
 		}
 		const Shooter::SeId se = Shooter::GetFeedbackSpec(event.type).se;
 		if (se != Shooter::SeId::kNone) {
-			Shooter::GameAudio::Get().PlaySe(se);
+			context_.audio->PlaySe(se);
 		}
 		effects_.Handle(event);
 	}
@@ -885,7 +884,7 @@ void GameScene::UpdateGameplay(float deltaTime) {
 		const bool skip = clearTimer_ > Shooter::Config::kDeathSkipLockTime && Shooter::IsConfirmPressed(framework->GetInput());
 		if (!leaving_ && (clearTimer_ >= Shooter::Config::kClearToResultDelay || skip)) {
 			if (skip) {
-				Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+				context_.audio->PlaySe(Shooter::SeId::kConfirm);
 			}
 			FinishPlay(true);
 		}
@@ -896,7 +895,7 @@ void GameScene::UpdateGameplay(float deltaTime) {
 		const bool skip = deathTimer_ > Shooter::Config::kDeathSkipLockTime && Shooter::IsConfirmPressed(framework->GetInput());
 		if (!leaving_ && (deathTimer_ >= Shooter::Config::kDeathToResultDelay || skip)) {
 			if (skip) {
-				Shooter::GameAudio::Get().PlaySe(Shooter::SeId::kConfirm);
+				context_.audio->PlaySe(Shooter::SeId::kConfirm);
 			}
 			FinishPlay(false);
 		}

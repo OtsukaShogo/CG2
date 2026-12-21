@@ -28,18 +28,21 @@ public:
     /// <param name="directoryPath">objファイルが存在するディレクトリパス</param>
     /// <param name="filename">読み込むobjファイル名</param>
     /// <param name="device">D3D12デバイス（メッシュの頂点バッファ作成に使う）</param>
+    /// <param name="textureManager">mtlで指定されたテクスチャの読み込みに使う</param>
     /// <returns>生成したモデルデータ</returns>
     [[nodiscard]] static std::shared_ptr<Model> CreateFromObj(
         const std::string& directoryPath,
         const std::string& filename,
-        ID3D12Device* device);
+        ID3D12Device* device,
+        TextureManager* textureManager);
 
     /// <summary>
     /// 球メッシュのモデルデータを生成する（白テクスチャ）
     /// </summary>
     /// <param name="device">D3D12デバイス</param>
+    /// <param name="textureManager">白テクスチャの取得に使う</param>
     /// <returns>生成したモデルデータ</returns>
-    [[nodiscard]] static std::shared_ptr<Model> CreateSphere(ID3D12Device* device);
+    [[nodiscard]] static std::shared_ptr<Model> CreateSphere(ID3D12Device* device, const TextureManager* textureManager);
 
     /// <summary>
     /// 基本図形（立方体・板・円柱など）のモデルデータを生成する（基準サイズ。白テクスチャ）。
@@ -47,7 +50,8 @@ public:
     /// </summary>
     /// <param name="type">図形の種類</param>
     /// <param name="device">D3D12デバイス</param>
-    [[nodiscard]] static std::shared_ptr<Model> CreatePrimitive(PrimitiveType type, ID3D12Device* device);
+    /// <param name="textureManager">白テクスチャの取得に使う</param>
+    [[nodiscard]] static std::shared_ptr<Model> CreatePrimitive(PrimitiveType type, ID3D12Device* device, const TextureManager* textureManager);
 
     /// <summary>
     /// メッシュを取得する

@@ -60,9 +60,9 @@ void Player::Initialize(AssetFactory* assetFactory, const Vector3& startPosition
 	health_ = MakeHealth(params_->player.maxHp);
 
 	// フォーク型の宇宙船: 箱と球を組み合わせ、弾の高さに浮かべる（弾は、2本の胴の間から撃ち出す）
-	auto box = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kBox);
-	auto sphere = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kSphere);
-	auto cylinder = ModelManager::GetInstance()->GetPrimitive(PrimitiveType::kCylinder);
+	auto box = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kBox);
+	auto sphere = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kSphere);
+	auto cylinder = assetFactory->GetModelManager()->GetPrimitive(PrimitiveType::kCylinder);
 	const float y = Config::kBulletHeight;
 	const float boomLength = kBoomFront - kBoomBack;
 	const float boomCenter = (kBoomFront + kBoomBack) * 0.5f;

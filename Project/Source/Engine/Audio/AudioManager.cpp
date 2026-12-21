@@ -200,11 +200,6 @@ namespace {
 
 } // namespace
 
-AudioManager* AudioManager::GetInstance() {
-	static AudioManager instance;
-	return &instance;
-}
-
 void AudioManager::Initialize() {
 
 	HRESULT result;

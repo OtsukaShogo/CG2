@@ -8,6 +8,7 @@
 #include "Math/WorldTransform.h"
 #include "Graphics/Material.h"
 #include "Core/FrameContext.h"
+#include "Math/Random.h"
 #include "Wind.h"
 
 namespace Engine {
@@ -127,6 +128,7 @@ public:
 	void SetWind(const Wind* wind) { wind_ = wind; }
 
 private:
+	Random random_; // パーティクルの発生に使う乱数
 	const Wind* wind_ = nullptr;
 	Microsoft::WRL::ComPtr<ID3D12Resource> instancingResource_;
 	ParticleForGPU* instancingData_ = nullptr;

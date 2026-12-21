@@ -7,16 +7,15 @@
 
 namespace Engine {
 
+class Input;
+
 /// <summary>
 /// 通常カメラとデバッグカメラの切り替え・管理を行うクラス
 /// </summary>
 class CameraManager {
 public:
-	/// <summary>
-	/// シングルトンインスタンスを取得する
-	/// </summary>
-	/// <returns>CameraManagerのインスタンス</returns>
-	[[nodiscard]] static CameraManager* GetInstance();
+	CameraManager() = default;
+	~CameraManager() = default;
 
 	CameraManager(const CameraManager&) = delete;
 	CameraManager& operator=(const CameraManager&) = delete;
@@ -24,7 +23,8 @@ public:
 	/// <summary>
 	/// 通常カメラ・デバッグカメラを初期化する
 	/// </summary>
-	void Initialize();
+	/// <param name="input">デバッグカメラの切り替え・操作に使う入力</param>
+	void Initialize(const Input* input);
 
 	/// <summary>
 	/// 入力に応じてデバッグカメラの切り替えと更新を行う
@@ -77,9 +77,7 @@ public:
 #endif
 
 private:
-	CameraManager() = default;
-	~CameraManager() = default;
-
+	const Input* input_ = nullptr;
 	std::unique_ptr<Camera> camera_;
 	std::unique_ptr<DebugCamera> debugCamera_;
 	std::unique_ptr<CameraController> controller_;

@@ -40,12 +40,11 @@ void PlaceCentered(Sprite& sprite, float top) {
 	sprite.SetPosition(Vector2{ (static_cast<float>(WinApp::kClientWidth) - sprite.GetSize().x) * 0.5f, top });
 }
 
-// 調整値（アプリ全体で1つ。起動時に、ファイルから読んである）
-const Shooter::GameParams& Params() {
-	return Shooter::GameParamsStore::Get().Current();
-}
-
 } // namespace
+
+const Shooter::GameParams& TitleScene::Params() const {
+	return context_.params->Current();
+}
 
 void TitleScene::Initialize() {
 	Framework* framework = GetFramework();
@@ -61,9 +60,9 @@ void TitleScene::Initialize() {
 	// タイトルと、選択肢（文字は、画像）
 	logo_ = CreateLabel(assetFactory, "Resource/UI/title_logo.png");
 	PlaceCentered(*logo_, kLogoCenterY - logo_->GetSize().y * 0.5f);
-	menu_.Initialize(assetFactory, { "Resource/UI/title_start.png", "Resource/UI/title_exit.png" }, kMenuTop, kMenuSpacing);
+	menu_.Initialize(assetFactory, context_.audio, { "Resource/UI/title_start.png", "Resource/UI/title_exit.png" }, kMenuTop, kMenuSpacing);
 
-	Shooter::GameAudio::Get().PlayBgm(Shooter::BgmId::kTitle);
+	context_.audio->PlayBgm(Shooter::BgmId::kTitle);
 	fade_.Initialize(assetFactory);
 }
 

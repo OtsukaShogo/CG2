@@ -4,16 +4,18 @@
 
 namespace Engine {
 
-void AssetFactory::Initialize(DirectXCommon* dx) {
+void AssetFactory::Initialize(DirectXCommon* dx, TextureManager* textureManager) {
+    assert(textureManager != nullptr);
     device_ = dx->GetDevice();
+    textureManager_ = textureManager;
 }
 
 std::shared_ptr<Model> AssetFactory::CreateModel(const std::string& directoryPath, const std::string& filename) {
-    return Model::CreateFromObj(directoryPath, filename, device_);
+    return Model::CreateFromObj(directoryPath, filename, device_, textureManager_);
 }
 
 std::shared_ptr<Model> AssetFactory::CreatePrimitiveModel(PrimitiveType type) {
-    return Model::CreatePrimitive(type, device_);
+    return Model::CreatePrimitive(type, device_, textureManager_);
 }
 
 std::unique_ptr<Object3d> AssetFactory::CreateObject3d(std::shared_ptr<const Model> model) {
@@ -32,7 +34,7 @@ std::unique_ptr<Sprite> AssetFactory::CreateSprite(const TextureHandle& texture)
 }
 
 TextureHandle AssetFactory::LoadTexture(const std::string& filePath) {
-    return TextureManager::GetInstance()->LoadTexture(filePath);
+    return textureManager_->LoadTexture(filePath);
 }
 
 } // namespace Engine

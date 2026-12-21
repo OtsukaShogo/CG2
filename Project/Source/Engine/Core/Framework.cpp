@@ -30,7 +30,7 @@ void Framework::Run() {
 
 void Framework::Initialize() {
 	// === WinApp ===
-	winApp_ = WinApp::GetInstance();
+	winApp_ = std::make_unique<WinApp>();
 	winApp_->Initialize();
 
 	// === DirectX ===
@@ -42,15 +42,16 @@ void Framework::Initialize() {
 	srvMgr_->Initialize(dx_.get());
 
 	// === Texture ===
-	TextureManager::GetInstance()->Initialize(dx_.get(), srvMgr_.get());
-	assetFactory_.Initialize(dx_.get());
+	textureMgr_ = std::make_unique<TextureManager>();
+	textureMgr_->Initialize(dx_.get(), srvMgr_.get());
+	assetFactory_.Initialize(dx_.get(), textureMgr_.get());
 
 	// デフォルトテクスチャ（白）を作成する。初期化直後でコマンドリストが開いているのでそのままアップロードできる
-	TextureManager::GetInstance()->CreateDefaultTextures();
+	textureMgr_->CreateDefaultTextures();
 
 	// === Input ===
-	input_ = Input::GetInstance();
-	input_->Initialize(winApp_);
+	input_ = std::make_unique<Input>();
+	input_->Initialize(winApp_.get());
 
 	// === Shader / PSO ===
 	shaderMgr_ = std::make_unique<ShaderManager>();
@@ -69,27 +70,30 @@ void Framework::Initialize() {
 
 	// === Sprite ===
 	spriteCommon_.Initialize(device, dx_->GetFrameContext(), psoMgr_.get(),
-		static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight));
+		static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight),
+		textureMgr_->GetWhiteTexture());
 	assetFactory_.SetSpriteCommon(&spriteCommon_);
 
 	// === ImGui ===
-	imgui_ = ImGuiManager::GetInstance();
-	imgui_->Initialize(winApp_, dx_.get(), srvMgr_.get());
+	imgui_ = std::make_unique<ImGuiManager>();
+	imgui_->Initialize(winApp_.get(), dx_.get(), srvMgr_.get());
 
 	// === Audio ===
-	audio_ = AudioManager::GetInstance();
+	audio_ = std::make_unique<AudioManager>();
 	audio_->Initialize();
 
 	// === Camera ===
-	cameraMgr_ = CameraManager::GetInstance();
-	cameraMgr_->Initialize();
+	cameraMgr_ = std::make_unique<CameraManager>();
+	cameraMgr_->Initialize(input_.get());
 
 	// === Object3d ===
-	object3dCommon_.Initialize(dx_->GetFrameContext(), psoMgr_.get(), cameraMgr_);
+	object3dCommon_.Initialize(dx_->GetFrameContext(), psoMgr_.get(), cameraMgr_.get());
 	assetFactory_.SetObject3dCommon(&object3dCommon_);
 
 	// === Asset ===
-	ModelManager::GetInstance()->Initialize(&assetFactory_);
+	modelMgr_ = std::make_unique<ModelManager>();
+	modelMgr_->Initialize(&assetFactory_);
+	assetFactory_.SetModelManager(modelMgr_.get());
 
 	sceneMgr_.Initialize(this);
 
@@ -103,7 +107,7 @@ void Framework::Initialize() {
 
 	// 初期化中に積まれたアップロード等のコマンドをGPUに送信し完了を待つ
 	dx_->FlushCommands();
-	TextureManager::GetInstance()->ReleaseUploadBuffers(); // 転送完了後なのでアップロード用バッファを解放できる
+	textureMgr_->ReleaseUploadBuffers(); // 転送完了後なのでアップロード用バッファを解放できる
 
 	// 最初のフレームの dt が初期化時間を含まないようにする
 	lastFrameTime_ = std::chrono::steady_clock::now();
@@ -137,7 +141,7 @@ void Framework::Update() {
 		object3dCommon_.ResetLight(); // 前のシーンのライト設定を引き継がない
 		sceneMgr_.ApplyPendingChange();
 		dx_->FlushCommands();
-		TextureManager::GetInstance()->ReleaseUploadBuffers();
+		textureMgr_->ReleaseUploadBuffers();
 
 		// 読み込み時間が次フレームのdtに混ざらないようにする
 		lastFrameTime_ = std::chrono::steady_clock::now();
@@ -196,8 +200,8 @@ void Framework::Finalize() {
 
 	spriteCommon_.Finalize(); // スプライト共有の四角形メッシュ
 	object3dCommon_.Finalize();
-	ModelManager::GetInstance()->Finalize(); // Model（メッシュ・テクスチャ）を解放（TextureManagerより先）
-	TextureManager::GetInstance()->Finalize(); // デフォルトテクスチャ・キャッシュを解放
+	modelMgr_->Finalize();   // Model（メッシュ・テクスチャ）を解放（TextureManagerより先）
+	textureMgr_->Finalize(); // デフォルトテクスチャ・キャッシュを解放
 	audio_->Finalize();
 	input_->Finalize();
 	psoMgr_.reset();       // ID3D12PipelineState + ID3D12RootSignature

@@ -164,12 +164,10 @@ bool LoadGameParamsFile(const std::string& path, GameParams& params, std::string
 
 /// <summary>
 /// アプリ全体で使う、今の調整値。起動時にファイルから読み、調整の画面で書き換え、保存する。
-/// 各システムは、毎フレーム、ここの値を読むので、書き換えると、すぐに効く
+/// 各システムは、毎フレーム、ここの値を読むので、書き換えると、すぐに効く。実体は Game（アプリ）が持つ
 /// </summary>
 class GameParamsStore {
 public:
-	[[nodiscard]] static GameParamsStore& Get();
-
 	GameParamsStore();
 	GameParamsStore(const GameParamsStore&) = delete;
 	GameParamsStore& operator=(const GameParamsStore&) = delete;

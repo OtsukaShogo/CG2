@@ -6,11 +6,6 @@
 
 namespace Engine {
 
-Input* Input::GetInstance() {
-	static Input instance;
-	return &instance;
-}
-
 void Input::Initialize(WinApp* winApp) {
 	HRESULT result = DirectInput8Create(
 		winApp->GetHInstance(), DIRECTINPUT_VERSION, IID_IDirectInput8,
