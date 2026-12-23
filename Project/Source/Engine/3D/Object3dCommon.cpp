@@ -32,19 +32,36 @@ void Object3dCommon::PreDraw(BlendMode blendMode) {
 
 	psoMgr_->SetPipeline(commandList, PipelineStateManager::kObject3D, blendMode);
 
-	// ライト(b1)とカメラ(b2)は全オブジェクトで同じなので、ここで1度だけセットする
+	// ライト(b1)とデフォルトカメラ(b2)は、ほとんどのオブジェクトで同じなので、ここで1度だけセットする
+	// （別のカメラを設定した Object3d は、描くときだけ差し替える）
 	commandList->SetGraphicsRootConstantBufferView(
 		static_cast<UINT>(PipelineStateManager::RootParameter::kDirectionalLight), light_.GetDirectionalLightAddress(constantBuffers));
+	defaultCameraAddress_ = GetDefaultCamera()->GetCameraAddress(constantBuffers);
 	commandList->SetGraphicsRootConstantBufferView(
-		static_cast<UINT>(PipelineStateManager::RootParameter::kCamera), cameraMgr_->GetActiveCamera()->GetCameraAddress(constantBuffers));
+		static_cast<UINT>(PipelineStateManager::RootParameter::kCamera), defaultCameraAddress_);
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS Object3dCommon::GetLightAddress() const {
 	return light_.GetDirectionalLightAddress(*frameContext_->constantBuffers);
 }
 
-const Matrix4x4& Object3dCommon::GetViewProjection() const {
-	return cameraMgr_->GetViewProjection();
+const Camera* Object3dCommon::GetDefaultCamera() const {
+	return cameraMgr_->GetActiveCamera();
+}
+
+const Camera* Object3dCommon::GetDrawCamera(bool followActiveCamera, const CameraHandle& camera) const {
+	if (followActiveCamera) {
+		return GetDefaultCamera();
+	}
+	if (!camera.IsValid()) {
+		return nullptr; // カメラなし
+	}
+	// デバッグカメラ使用中は、カメラを固定したオブジェクトも、デバッグカメラで写す（シーンを自由な視点から確認するため）
+	if (cameraMgr_->IsDebugCamera()) {
+		return GetDefaultCamera();
+	}
+	const Camera* fixed = cameraMgr_->GetCamera(camera);
+	return fixed ? fixed : GetDefaultCamera(); // 削除済みなら、今のカメラで写す
 }
 
 } // namespace Engine

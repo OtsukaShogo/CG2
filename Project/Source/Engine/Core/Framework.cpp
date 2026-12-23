@@ -4,6 +4,7 @@
 #include "DebugUtil.h"
 #include "ImGuiManager.h"
 #include "Graphics/SrvManager.h"
+#include "3D/ParticleManager.h"
 #include "Input/Input.h"
 #include "Audio/AudioManager.h"
 #include "3D/CameraManager.h"
@@ -94,6 +95,10 @@ void Framework::Initialize() {
 	modelMgr_ = std::make_unique<ModelManager>();
 	modelMgr_->Initialize(&assetFactory_);
 	assetFactory_.SetModelManager(modelMgr_.get());
+
+	// === Particle ===（Update / Draw はシーンが呼ぶ）
+	particleMgr_ = std::make_unique<ParticleManager>();
+	particleMgr_->Initialize(dx_.get(), srvMgr_.get(), textureMgr_.get(), modelMgr_.get(), psoMgr_.get(), &object3dCommon_, cameraMgr_.get());
 
 	sceneMgr_.Initialize(this);
 
@@ -198,6 +203,7 @@ void Framework::Finalize() {
 	sceneMgr_.Finalize();
 	OnFinalize();
 
+	particleMgr_.reset();     // パーティクルグループ（インスタンシング用リソース・SRV）と既定の板
 	spriteCommon_.Finalize(); // スプライト共有の四角形メッシュ
 	object3dCommon_.Finalize();
 	modelMgr_->Finalize();   // Model（メッシュ・テクスチャ）を解放（TextureManagerより先）

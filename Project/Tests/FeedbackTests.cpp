@@ -104,7 +104,7 @@ TEST_CASE(FeedbackSpec_EveryEventDoesSomething) {
 TEST_CASE(FeedbackSpec_BurstsAreValid) {
 	for (EffectId id : kAllEffects) {
 		for (int level = 0; level <= 3; ++level) { // 跳弾の段階が上がっても、正しい設定のまま
-			const EffectBurst b = MakeBurst(id, V3(0, 0, 1), level);
+			const EmitSettings b = MakeBurst(id, V3(0, 0, 1), level);
 			CHECK(b.count > 0);
 			CHECK(b.speedMin >= 0.0f && b.speedMin <= b.speedMax);
 			CHECK(b.lifetimeMin > 0.0f && b.lifetimeMin <= b.lifetimeMax);
@@ -137,7 +137,7 @@ TEST_CASE(FeedbackSpec_RecallHasSoundsAndEffects) {
 	// 止まった光は、跳弾の色（段階で変わる）
 	CHECK(MakeBurst(EffectId::kStopPuff, V3(0, 0, 0), 4).startColor.z == GetRicochetColor(4).z);
 	// 呼び戻した瞬間の光は、自機へ向かう向きに飛ぶ
-	const EffectBurst spark = MakeBurst(EffectId::kRecallSpark, V3(1, 0, 0), 2);
+	const EmitSettings spark = MakeBurst(EffectId::kRecallSpark, V3(1, 0, 0), 2);
 	CHECK(NearlyEqual(spark.direction, V3(1, 0, 0)));
 	CHECK(spark.spreadAngle < kPi * 0.5f);
 }
@@ -148,7 +148,7 @@ TEST_CASE(FeedbackSpec_BounceHasSoundAndSpark) {
 	CHECK(spec.effect == EffectId::kBounceSpark);
 	CHECK(std::strlen(GetSePath(SeId::kBounce)) > 0);
 	// 跳ね返りの火花は、壁の面の向きへ飛ぶ
-	const EffectBurst spark = MakeBurst(EffectId::kBounceSpark, V3(-1, 0, 0), 1);
+	const EmitSettings spark = MakeBurst(EffectId::kBounceSpark, V3(-1, 0, 0), 1);
 	CHECK(NearlyEqual(spark.direction, V3(-1, 0, 0)));
 	CHECK(spark.spreadAngle < kPi * 0.5f);
 }
@@ -156,7 +156,7 @@ TEST_CASE(FeedbackSpec_BounceHasSoundAndSpark) {
 TEST_CASE(FeedbackSpec_BulletGlowStaysCloseToTheBullet) {
 	// 弾の周りの光は、半径1の弾に対する大きさ。弾の直径（2）の 1.7 倍以内に収め、球の輪郭を隠さない
 	for (int level = 0; level <= 4; ++level) {
-		const EffectBurst glow = MakeBurst(EffectId::kBulletGlow, V3(0, 0, 0), level);
+		const EmitSettings glow = MakeBurst(EffectId::kBulletGlow, V3(0, 0, 0), level);
 		CHECK(glow.sizeMax <= 2.0f * 1.7f);
 		CHECK(glow.sizeMin >= 2.0f);          // 弾より小さいと、光が見えない
 		CHECK(glow.startColor.w <= 0.3f);     // 薄く重ねる
@@ -207,20 +207,20 @@ TEST_CASE(FeedbackSpec_NoneProducesNothing) {
 TEST_CASE(FeedbackSpec_DirectionalBurstsFollowDirection) {
 	// 銃口の閃光: 撃つ向きへ。壁の火花: 壁の面の向きへ
 	const Vector3 forward = V3(1, 0, 0);
-	const EffectBurst muzzle = MakeBurst(EffectId::kMuzzleFlash, forward);
+	const EmitSettings muzzle = MakeBurst(EffectId::kMuzzleFlash, forward);
 	CHECK(NearlyEqual(muzzle.direction, forward));
 	CHECK(muzzle.spreadAngle < kPi * 0.5f);            // 前方に絞られている
-	const EffectBurst impact = MakeBurst(EffectId::kBulletImpact, V3(0, 0, -1));
+	const EmitSettings impact = MakeBurst(EffectId::kBulletImpact, V3(0, 0, -1));
 	CHECK(NearlyEqual(impact.direction, V3(0, 0, -1)));
 	CHECK(impact.spreadAngle < kPi * 0.5f);
 	// 敵の火花: 弾の進む向きと、反対（弾が来た側へ跳ね返る）
-	const EffectBurst enemyHit = MakeBurst(EffectId::kEnemyHit, V3(0, 0, 1));
+	const EmitSettings enemyHit = MakeBurst(EffectId::kEnemyHit, V3(0, 0, 1));
 	CHECK(NearlyEqual(enemyHit.direction, V3(0, 0, -1)));
 }
 
 TEST_CASE(FeedbackSpec_NonDirectionalBurstsSpreadEverywhere) {
 	for (EffectId id : { EffectId::kEnemyKill, EffectId::kPlayerHit, EffectId::kPlayerDeath, EffectId::kPhaseClear }) {
-		const EffectBurst b = MakeBurst(id, V3(0, 0, 1));
+		const EmitSettings b = MakeBurst(id, V3(0, 0, 1));
 		CHECK(b.spreadAngle >= kPi - 1e-4f);           // 全方向
 	}
 	// 向きの指定は、結果に影響しない

@@ -2,26 +2,35 @@
 #include <d3d12.h>
 #include <memory>
 #include "FeedbackEvent.h"
-#include "3D/ParticleEffectSystem.h"
-#include "Asset/AssetFactory.h"
-#include "Graphics/TextureManager.h"
+#include "3D/ParticleEffectMath.h"
 
 namespace Engine {
-class ConstantBufferAllocator;
 class Framework;
+class ParticleManager;
 }
 
 namespace Shooter {
 
 /// <summary>
-/// ゲームの演出（パーティクル）を出して、描画する。出来事（FeedbackEvent）を受け取り、種類に応じた粒を出す
+/// ゲームの演出（パーティクル）を出す。出来事（FeedbackEvent）を受け取り、種類に応じた演出のテンプレート（EffectTemplates）から出し方を作って、
+/// ParticleManager の "Effect" グループに出す。粒の更新と描画は、シーンが ParticleManager の Update / Draw で行う
 /// </summary>
 class EffectManager {
 public:
 	/// <summary>
-	/// パーティクルの描画に必要なもの（粒の形・テクスチャ・GPU のバッファ）を用意する
+	/// 演出に使うパーティクルグループ名
+	/// </summary>
+	static constexpr const char* kGroupName = "Effect";
+
+	/// <summary>
+	/// 演出用のパーティクルグループ（丸いぼかしのテクスチャ・加算ブレンド）を作る
 	/// </summary>
 	void Initialize(Engine::Framework* framework);
+
+	/// <summary>
+	/// パーティクルグループを削除する（シーンの終了時に呼ぶ）
+	/// </summary>
+	void Finalize();
 
 	/// <summary>
 	/// 出来事1件に対する演出を出す（演出がない出来事は、何もしない）
@@ -29,27 +38,17 @@ public:
 	void Handle(const FeedbackEvent& event);
 
 	/// <summary>
-	/// 粒を進めて、描画用のデータを更新する。カメラが動いたあと（そのフレームの、最後）に呼ぶ
-	/// </summary>
-	void Update(Engine::Framework* framework, float deltaTime);
-
-	/// <summary>
-	/// 粒を描画する（加算ブレンド。不透明なモデルを描いたあとに呼ぶ）
-	/// </summary>
-	/// 平行光源は、3Dオブジェクトと同じもの（Object3dCommon のライト）を使う
-	void Draw(Engine::Framework* framework, ID3D12GraphicsCommandList* commandList, Engine::ConstantBufferAllocator& constantBuffers);
-
-	/// <summary>
 	/// すべての粒を消す
 	/// </summary>
-	void Clear() { particles_.Clear(); }
+	void Clear();
 
-	[[nodiscard]] size_t GetActiveCount() const { return particles_.GetActiveCount(); }
+	/// <summary>
+	/// 今ある粒の数
+	/// </summary>
+	[[nodiscard]] size_t GetActiveCount() const;
 
 private:
-	Engine::ParticleEffectSystem particles_;
-	Engine::TextureHandle texture_;                   // 粒に貼る、丸いぼかしのテクスチャ（Object3dと同じく、描画側は所有しないので、ここで保持する）
-	std::shared_ptr<Engine::Model> quad_;         // 粒の形（板）
+	Engine::ParticleManager* particleMgr_ = nullptr;
 };
 
 } // namespace Shooter

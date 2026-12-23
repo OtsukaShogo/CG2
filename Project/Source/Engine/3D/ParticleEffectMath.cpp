@@ -19,7 +19,13 @@ float RandomRange(std::mt19937& random, float a, float b) {
 
 } // namespace
 
-bool StepParticle(EffectParticle& particle, float deltaTime) {
+void ApplyField(Particle& particle, const AccelerationField& field, float deltaTime) {
+	if (IsInField(field, particle.position)) {
+		particle.velocity += field.acceleration * deltaTime;
+	}
+}
+
+bool StepParticle(Particle& particle, float deltaTime) {
 	particle.age += deltaTime;
 	if (particle.age >= particle.lifetime) {
 		return false;
@@ -29,21 +35,29 @@ bool StepParticle(EffectParticle& particle, float deltaTime) {
 		particle.velocity *= std::exp(-particle.drag * deltaTime); // フレームレートに依存しない減速
 	}
 	particle.position += particle.velocity * deltaTime;
+	particle.rotation += particle.angularVelocity * deltaTime;
+	particle.color = ParticleColor(particle);
+	particle.size = ParticleSize(particle);
 	return true;
 }
 
-float ParticleProgress(const EffectParticle& particle) {
+float ParticleProgress(const Particle& particle) {
 	if (particle.lifetime <= 0.0f) {
 		return 1.0f;
 	}
 	return (std::clamp)(particle.age / particle.lifetime, 0.0f, 1.0f);
 }
 
-Vector4 ParticleColor(const EffectParticle& particle) {
-	return Lerp4(particle.startColor, particle.endColor, ParticleProgress(particle));
+Vector4 ParticleColor(const Particle& particle) {
+	const float t = ParticleProgress(particle);
+	Vector4 color = Lerp4(particle.startColor, particle.endColor, t);
+	if (particle.fadeInRatio > 0.0f && t < particle.fadeInRatio) {
+		color.w *= t / particle.fadeInRatio; // 現れるときは、透明から濃くする
+	}
+	return color;
 }
 
-float ParticleSize(const EffectParticle& particle) {
+float ParticleSize(const Particle& particle) {
 	const float t = ParticleProgress(particle);
 	return particle.startSize + (particle.endSize - particle.startSize) * t;
 }
@@ -69,10 +83,10 @@ Vector3 RandomDirectionInCone(std::mt19937& random, const Vector3& direction, fl
 	return axis * cosTheta + (u * std::cos(phi) + v * std::sin(phi)) * sinTheta;
 }
 
-void GenerateBurst(const EffectBurst& burst, const Vector3& origin, std::mt19937& random, std::vector<EffectParticle>& out) {
+void MakeNewParticles(const EmitSettings& burst, const Vector3& origin, std::mt19937& random, std::vector<Particle>& out) {
 	out.reserve(out.size() + burst.count);
 	for (uint32_t i = 0; i < burst.count; ++i) {
-		EffectParticle p;
+		Particle p;
 		p.position = origin + Vector3{
 			RandomRange(random, -burst.positionJitter.x, burst.positionJitter.x),
 			RandomRange(random, -burst.positionJitter.y, burst.positionJitter.y),
@@ -87,6 +101,24 @@ void GenerateBurst(const EffectBurst& burst, const Vector3& origin, std::mt19937
 		p.endSize = p.startSize * burst.endSizeRatio;
 		p.lifetime = (std::max)(0.001f, RandomRange(random, burst.lifetimeMin, burst.lifetimeMax));
 		p.age = 0.0f;
+		p.fadeInRatio = burst.fadeInRatio;
+		// 回転（使わない設定では乱数を引かない。回転を使わない演出の出方が、今までと変わらないように）
+		if (burst.rotationJitter != Vector3{ 0.0f, 0.0f, 0.0f }) {
+			p.rotation = Vector3{
+				RandomRange(random, -burst.rotationJitter.x, burst.rotationJitter.x),
+				RandomRange(random, -burst.rotationJitter.y, burst.rotationJitter.y),
+				RandomRange(random, -burst.rotationJitter.z, burst.rotationJitter.z),
+			};
+		}
+		if (burst.angularVelocityMin != Vector3{ 0.0f, 0.0f, 0.0f } || burst.angularVelocityMax != Vector3{ 0.0f, 0.0f, 0.0f }) {
+			p.angularVelocity = Vector3{
+				RandomRange(random, burst.angularVelocityMin.x, burst.angularVelocityMax.x),
+				RandomRange(random, burst.angularVelocityMin.y, burst.angularVelocityMax.y),
+				RandomRange(random, burst.angularVelocityMin.z, burst.angularVelocityMax.z),
+			};
+		}
+		p.color = ParticleColor(p);
+		p.size = p.startSize;
 		out.push_back(p);
 	}
 }

@@ -1,8 +1,10 @@
 #pragma once
 #include <memory>
+#include <string>
+#include <vector>
 #include "Camera.h"
+#include "CameraHandle.h"
 #include "DebugCamera.h"
-#include "CameraController.h"
 #include "Math/Matrix4x4.h"
 
 namespace Engine {
@@ -10,10 +12,19 @@ namespace Engine {
 class Input;
 
 /// <summary>
-/// 通常カメラとデバッグカメラの切り替え・管理を行うクラス
+/// 複数のカメラを管理し、使うカメラを切り替えるクラス。
+/// カメラは名前を付けて登録し（持ち主はこのクラス）、ハンドルで指定する。
+/// 「今のカメラ」はスタックで管理するので、Push で一時的に切り替え、Pop で前のカメラに戻せる。
+/// 最初から "Main" のカメラがあり（削除できない）、ほかに何も選んでいなければ、これが今のカメラになる。
+/// デバッグカメラ（F1）は別枠で、使っている間は、今のカメラを上書きする
 /// </summary>
 class CameraManager {
 public:
+	/// <summary>
+	/// 最初からあるカメラの名前
+	/// </summary>
+	static constexpr const char* kMainCameraName = "Main";
+
 	CameraManager() = default;
 	~CameraManager() = default;
 
@@ -21,68 +32,114 @@ public:
 	CameraManager& operator=(const CameraManager&) = delete;
 
 	/// <summary>
-	/// 通常カメラ・デバッグカメラを初期化する
+	/// Main カメラとデバッグカメラを作る
 	/// </summary>
 	/// <param name="input">デバッグカメラの切り替え・操作に使う入力</param>
 	void Initialize(const Input* input);
 
 	/// <summary>
-	/// 入力に応じてデバッグカメラの切り替えと更新を行う
+	/// F1 でデバッグカメラを切り替え、登録されているすべてのカメラの行列を更新する（毎フレーム、シーンの更新より前に呼ぶ）
 	/// </summary>
 	void Update();
 
+public: // 登録
 	/// <summary>
-	/// 現在有効なカメラの3D用ビュープロジェクション行列を取得する
+	/// カメラを作って登録する。作ったカメラは、RemoveCamera するまでこのクラスが持つ
 	/// </summary>
-	/// <returns>3D用ビュープロジェクション行列</returns>
-	const Matrix4x4& GetViewProjection() const;
+	/// <param name="name">名前（一覧の表示や FindCamera に使う。重複してもよい）</param>
+	/// <returns>作ったカメラのハンドル</returns>
+	[[nodiscard]] CameraHandle CreateCamera(const std::string& name);
 
 	/// <summary>
-	/// 現在有効なカメラの回転行列を取得する
+	/// カメラを削除する。今のカメラだった場合は、自動で前のカメラに戻る。Main カメラは削除できない
 	/// </summary>
-	/// <returns>カメラの回転行列</returns>
-	const Matrix4x4& GetRotateMatrix() const;
+	void RemoveCamera(CameraHandle handle);
 
 	/// <summary>
-	/// 通常カメラを取得する
+	/// ハンドルが指すカメラを取得する（削除済み・無効なハンドルなら nullptr）
 	/// </summary>
-	/// <returns>通常カメラ</returns>
-	Camera* GetCamera() { return camera_.get(); }
+	[[nodiscard]] Camera* GetCamera(CameraHandle handle);
+	[[nodiscard]] const Camera* GetCamera(CameraHandle handle) const;
 
 	/// <summary>
-	/// 現在有効なカメラ（通常カメラまたはデバッグカメラ）を取得する。
-	/// 画面に映っている内容と一致させたい座標変換（ScreenToWorldOnPlane等）にはこちらを使う
+	/// 名前でカメラを探す（同じ名前が複数あれば、最初に見つかったもの。なければ無効なハンドル）
 	/// </summary>
-	/// <returns>有効なカメラ</returns>
+	[[nodiscard]] CameraHandle FindCamera(const std::string& name) const;
+
+	/// <summary>
+	/// Main カメラのハンドルを取得する
+	/// </summary>
+	[[nodiscard]] CameraHandle GetMainCamera() const { return mainCamera_; }
+
+public: // 切り替え
+	/// <summary>
+	/// 今のカメラを、指定したカメラにする（Push で積んだ履歴は消える）
+	/// </summary>
+	void SetActiveCamera(CameraHandle handle);
+
+	/// <summary>
+	/// 一時的に、指定したカメラに切り替える（PopActiveCamera で、今のカメラに戻れる）
+	/// </summary>
+	void PushActiveCamera(CameraHandle handle);
+
+	/// <summary>
+	/// 1つ前のカメラに戻す（何も積んでいなければ、Main カメラのまま）
+	/// </summary>
+	void PopActiveCamera();
+
+	/// <summary>
+	/// 今のカメラのハンドルを取得する（デバッグカメラは含まない）
+	/// </summary>
+	[[nodiscard]] CameraHandle GetActiveCameraHandle() const;
+
+public: // 描画用
+	/// <summary>
+	/// 描画に使うカメラを取得する（デバッグカメラ使用中はデバッグカメラ、それ以外は今のカメラ）
+	/// </summary>
 	[[nodiscard]] const Camera* GetActiveCamera() const;
 
 	/// <summary>
-	/// 通常カメラを追従させるコントローラを取得する。
-	/// 使うときは SetEnabled(true) とし、追従対象の更新後に毎フレーム Update(dt) を呼ぶ
+	/// 描画に使うカメラのビュープロジェクション行列を取得する
 	/// </summary>
-	/// <returns>カメラコントローラ</returns>
-	CameraController* GetController() { return controller_.get(); }
+	[[nodiscard]] const Matrix4x4& GetViewProjection() const { return GetActiveCamera()->GetViewProjectionMatrix(); }
 
 	/// <summary>
-	/// デバッグカメラが有効かどうかを取得する
+	/// 描画に使うカメラの回転行列を取得する（パーティクルのビルボードなど）
 	/// </summary>
-	/// <returns>デバッグカメラが有効な場合はtrue</returns>
-	bool IsDebugCamera() const { return isDebugCamera_; }
+	[[nodiscard]] const Matrix4x4& GetRotateMatrix() const { return GetActiveCamera()->GetRotateMatrix(); }
+
+	/// <summary>
+	/// デバッグカメラを使っているか
+	/// </summary>
+	[[nodiscard]] bool IsDebugCamera() const { return isDebugCamera_; }
 
 #ifdef USE_IMGUI
 	/// <summary>
-	/// カメラ状態をImGuiに表示する
+	/// カメラの一覧と、今のカメラ・デバッグカメラの切り替えをImGuiに表示する
 	/// </summary>
 	void DrawImGui();
 #endif
 
 private:
+	// 登録場所1つ分
+	struct Slot {
+		std::unique_ptr<Camera> camera; // nullptr なら空き
+		std::string name;
+		uint32_t generation = 0;        // 作るたびに 1 増やす（古いハンドルと区別する）
+	};
+
+	// 今のカメラの履歴から、削除済みのカメラを取り除く
+	void RemoveFromActiveStack(CameraHandle handle);
+
+private:
 	const Input* input_ = nullptr;
-	std::unique_ptr<Camera> camera_;
+	std::vector<Slot> slots_;
+	std::vector<uint32_t> freeIndices_;    // 空いている登録場所
+	CameraHandle mainCamera_;
+	std::vector<CameraHandle> activeStack_; // 今のカメラの履歴（一番後ろが今のカメラ。空なら Main）
+
 	std::unique_ptr<DebugCamera> debugCamera_;
-	std::unique_ptr<CameraController> controller_;
 	bool isDebugCamera_ = false;
-	Vector3 cameraRotate_ = { 0.0f, 0.0f, 0.0f }; // ImGuiで編集する通常カメラの回転（オイラー角）
 };
 
 } // namespace Engine

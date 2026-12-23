@@ -9,6 +9,8 @@
 namespace Engine {
 
 class CameraManager;
+class Camera;
+struct CameraHandle;
 class ConstantBufferAllocator;
 
 /// <summary>
@@ -68,9 +70,23 @@ public: // ライト
 
 public: // 描画用
 	/// <summary>
-	/// 今のカメラ（デバッグカメラ使用中はそちら）のビュープロジェクション行列を取得する
+	/// デフォルトカメラを取得する。CameraManager の今のカメラ（デバッグカメラ使用中はデバッグカメラ）。
+	/// 3Dオブジェクトは、生成時はこのカメラで写す
 	/// </summary>
-	[[nodiscard]] const Matrix4x4& GetViewProjection() const;
+	[[nodiscard]] const Camera* GetDefaultCamera() const;
+
+	/// <summary>
+	/// 実際に描画に使うカメラを決める
+	/// </summary>
+	/// <param name="followActiveCamera">今のカメラに従うか（true ならデフォルトカメラ）</param>
+	/// <param name="camera">固定したカメラ（無効なハンドルならカメラなし。削除済みならデフォルトカメラ）</param>
+	/// <returns>描画に使うカメラ（カメラなしなら nullptr）。デバッグカメラ使用中は、デバッグカメラ</returns>
+	[[nodiscard]] const Camera* GetDrawCamera(bool followActiveCamera, const CameraHandle& camera) const;
+
+	/// <summary>
+	/// デフォルトカメラ（デバッグカメラ使用中はそちら）の位置の定数バッファ(b2)のアドレスを取得する（PreDraw でセットしたもの）
+	/// </summary>
+	[[nodiscard]] D3D12_GPU_VIRTUAL_ADDRESS GetDefaultCameraAddress() const { return defaultCameraAddress_; }
 
 	/// <summary>
 	/// 今フレームのコマンドリストを取得する
@@ -87,6 +103,7 @@ private:
 	PipelineStateManager* psoMgr_ = nullptr;
 	CameraManager* cameraMgr_ = nullptr;
 	Light light_; // 全3Dオブジェクトで共有する平行光源
+	D3D12_GPU_VIRTUAL_ADDRESS defaultCameraAddress_ = 0; // PreDraw でセットした、デフォルトカメラの位置の定数バッファ
 };
 
 } // namespace Engine

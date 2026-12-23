@@ -1,0 +1,38 @@
+#include "ParticleEmitter.h"
+#include <cassert>
+#include "ParticleManager.h"
+
+namespace Engine {
+
+void ParticleEmitter::Initialize(ParticleManager* manager, const std::string& groupName) {
+	assert(manager != nullptr);
+	manager_ = manager;
+	groupName_ = groupName;
+	frequencyTime_ = 0.0f;
+}
+
+void ParticleEmitter::Update(float deltaTime) {
+	if (frequency_ <= 0.0f) {
+		return;
+	}
+	// 発生頻度の時刻を進め、頻度より大きくなったら発生させる（フレームが重くても、出す数がずれないよう、超えた分は持ち越す）
+	frequencyTime_ += deltaTime;
+	while (frequencyTime_ >= frequency_) {
+		Emit();
+		frequencyTime_ -= frequency_;
+	}
+}
+
+void ParticleEmitter::Emit() {
+	if (emitSettings_) {
+		// このエミッタだけの出し方で出す（数は count）
+		EmitSettings settings = *emitSettings_;
+		settings.count = count_;
+		manager_->Emit(groupName_, position_, settings);
+	} else {
+		// グループの「出し方の初期値」で出す
+		manager_->Emit(groupName_, position_, count_);
+	}
+}
+
+} // namespace Engine

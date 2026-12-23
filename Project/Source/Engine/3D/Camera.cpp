@@ -5,9 +5,23 @@
 
 namespace Engine {
 
-Camera::Camera() {
-    rotateMatrix_ = MakeIdentity4x4();
-}
+// 各メンバーの初期値（宣言の順に初期化されるので、行列はその材料より後で作る）
+Camera::Camera()
+    : rotate_({ 0.0f, 0.0f, 0.0f })
+    , translate_({ 0.0f, 0.0f, -10.0f })
+    , rotateMatrix_(Multiply(Multiply(MakeRotateXMatrix(rotate_.x), MakeRotateYMatrix(rotate_.y)), MakeRotateZMatrix(rotate_.z)))
+    , worldMatrix_(MakeAffineMatrix({ 1.0f, 1.0f, 1.0f }, rotate_, translate_))
+    , viewMatrix_(Inverse(worldMatrix_))
+    , fovY_(0.45f)
+    , aspectRatio_(float(WinApp::kClientWidth) / float(WinApp::kClientHeight))
+    , nearClip_(0.1f)
+    , farClip_(100.0f)
+    , projMatrix_(MakePerspectiveFovMatrix(fovY_, aspectRatio_, nearClip_, farClip_))
+    , viewProjection_(Multiply(viewMatrix_, projMatrix_))
+    , inverseViewProjection_(Inverse(viewProjection_))
+    , projectionType_(ProjectionType::kPerspective)
+    , orthoHeight_(10.0f)
+{}
 
 Camera::~Camera(){}
 
@@ -15,36 +29,39 @@ void Camera::Initialize() {
 	Update();
 }
 
-// 現在の回転行列に対して、追加の回転を左から掛けて累積させる
+// オイラー角に加算する（上下は X 軸、左右は Y 軸まわり。Z 軸まわりのねじれは溜まらない）
 void Camera::AddRotation(float deltaX, float deltaY) {
-    Matrix4x4 matRotDelta = MakeIdentity4x4();
-    matRotDelta = Multiply(matRotDelta, MakeRotateXMatrix(deltaX));
-    matRotDelta = Multiply(matRotDelta, MakeRotateYMatrix(deltaY));
-    rotateMatrix_ = Multiply(matRotDelta, rotateMatrix_);
+    rotate_.x += deltaX;
+    rotate_.y += deltaY;
+    UpdateRotateMatrix();
 }
 
-// オイラー角から回転行列を作り直す
-void Camera::SetRotation(const Vector3& rotate) {
-    rotateMatrix_ = Multiply(Multiply(MakeRotateXMatrix(rotate.x), MakeRotateYMatrix(rotate.y)), MakeRotateZMatrix(rotate.z));
+void Camera::SetRotate(const Vector3& rotate) {
+    rotate_ = rotate;
+    UpdateRotateMatrix();
+}
+
+// オイラー角から回転行列を作り直す（X → Y → Z の順に回す）
+void Camera::UpdateRotateMatrix() {
+    rotateMatrix_ = Multiply(Multiply(MakeRotateXMatrix(rotate_.x), MakeRotateYMatrix(rotate_.y)), MakeRotateZMatrix(rotate_.z));
 }
 
 void Camera::Update() {
-    //移動行列
-    Matrix4x4 translateMatrix = MakeTranslateMatrix(translate_);
+    // カメラのワールド行列（回転 × 平行移動。スケールは 1）
+    UpdateRotateMatrix();
+    worldMatrix_ = MakeAffineMatrix({ 1.0f, 1.0f, 1.0f }, rotate_, translate_);
 
-    // ビュー行列
-    Matrix4x4 worldMatrix = Multiply(rotateMatrix_, translateMatrix);
-    viewMatrix_ = Inverse(worldMatrix);
+    // ビュー行列（カメラのワールド行列の逆行列）
+    viewMatrix_ = Inverse(worldMatrix_);
 
     // プロジェクション行列
-    float aspect = float(WinApp::kClientWidth) / float(WinApp::kClientHeight);
     if (projectionType_ == ProjectionType::kOrthographic) {
         // 画面中心が原点、上が+Y（ワールド単位で orthoHeight_ の高さを映す）
         float halfHeight = orthoHeight_ * 0.5f;
-        float halfWidth = halfHeight * aspect;
-        projMatrix_ = MakeOrthographicMatrix(-halfWidth, halfHeight, halfWidth, -halfHeight, nearZ_, farZ_);
+        float halfWidth = halfHeight * aspectRatio_;
+        projMatrix_ = MakeOrthographicMatrix(-halfWidth, halfHeight, halfWidth, -halfHeight, nearClip_, farClip_);
     } else {
-        projMatrix_ = MakePerspectiveFovMatrix(fovY_, aspect, nearZ_, farZ_);
+        projMatrix_ = MakePerspectiveFovMatrix(fovY_, aspectRatio_, nearClip_, farClip_);
     }
 
     viewProjection_ = Multiply(viewMatrix_, projMatrix_);

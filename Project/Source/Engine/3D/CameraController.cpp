@@ -38,16 +38,16 @@ void CameraController::ApplyToCamera() {
 	assert(camera_);
 
 	// 回転を先に反映し、その前方向ベクトルの逆向きに distance_ だけ離れた位置へカメラを置く
-	camera_->SetRotation({ pitch_, yaw_, 0.0f });
+	camera_->SetRotate({ pitch_, yaw_, 0.0f });
 
 	const Matrix4x4& rot = camera_->GetRotateMatrix();
 	Vector3 forward = { rot.m[2][0], rot.m[2][1], rot.m[2][2] };
 
-	camera_->GetTranslate() = {
+	camera_->SetTranslate({
 		focusPoint_.x - forward.x * distance_,
 		focusPoint_.y - forward.y * distance_,
 		focusPoint_.z - forward.z * distance_,
-	};
+	});
 
 	// 直後の座標変換（ScreenToWorldOnPlane等）にも最新のカメラが使われるよう、ここで行列を更新する
 	camera_->Update();

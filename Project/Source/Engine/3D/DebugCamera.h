@@ -29,7 +29,7 @@ public:
 	/// ビュープロジェクション行列を取得する
 	/// </summary>
 	/// <returns>ビュープロジェクション行列</returns>
-	const Matrix4x4& GetViewProjection() const { return camera_.GetViewProjection(); }
+	const Matrix4x4& GetViewProjection() const { return camera_.GetViewProjectionMatrix(); }
 
 	/// <summary>
 	/// カメラの回転行列を取得する

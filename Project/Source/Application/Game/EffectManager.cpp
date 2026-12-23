@@ -1,30 +1,23 @@
 #include "EffectManager.h"
 #include "FeedbackSpec.h"
-#include "3D/CameraManager.h"
+#include "3D/ParticleManager.h"
 #include "Core/Framework.h"
-#include "Asset/ModelManager.h"
 
 using namespace Engine;
 
 namespace Shooter {
 
-namespace {
-
-// 同時に存在できる粒の最大数。撃破の爆発が重なっても、足りる量
-constexpr uint32_t kParticleCapacity = 2048;
-
-} // namespace
-
 void EffectManager::Initialize(Framework* framework) {
-	AssetFactory* assetFactory = framework->GetAssetFactory();
-	DirectXCommon* dx = framework->GetDirectX();
+	particleMgr_ = framework->GetParticleManager();
+	// すべての演出で、1つのグループを共有する（丸いぼかし・加算。出し方は、演出ごとのテンプレート）
+	particleMgr_->CreateParticleGroup(kGroupName, GetEffectAppearance());
+}
 
-	quad_ = framework->GetModelManager()->LoadModel("Resource/plane.obj");
-	texture_ = assetFactory->LoadTexture("Resource/circle.png");
-
-	particles_.Initialize(dx->GetDevice(), framework->GetSrvManager(), kParticleCapacity);
-	particles_.SetModel(quad_);
-	particles_.SetTextureHandle(texture_.gpuHandle);
+void EffectManager::Finalize() {
+	if (particleMgr_) {
+		particleMgr_->RemoveParticleGroup(kGroupName);
+		particleMgr_ = nullptr;
+	}
 }
 
 void EffectManager::Handle(const FeedbackEvent& event) {
@@ -32,23 +25,20 @@ void EffectManager::Handle(const FeedbackEvent& event) {
 	if (spec.effect == EffectId::kNone) {
 		return;
 	}
-	EffectBurst burst = MakeBurst(spec.effect, event.direction, event.level);
-	burst.sizeMin *= event.scale; // 弾の周りの光は、弾の大きさに合わせる
-	burst.sizeMax *= event.scale;
-	particles_.EmitBurst(burst, event.position);
+	EmitSettings settings = MakeBurst(spec.effect, event.direction, event.level);
+	settings.sizeMin *= event.scale; // 弾の周りの光は、弾の大きさに合わせる
+	settings.sizeMax *= event.scale;
+	particleMgr_->Emit(kGroupName, event.position, settings);
 }
 
-void EffectManager::Update(Framework* framework, float deltaTime) {
-	CameraManager* cameraMgr = framework->GetCameraManager();
-	particles_.Update(cameraMgr->GetViewProjection(), cameraMgr->GetRotateMatrix(), deltaTime, framework->GetDirectX()->GetFrameContext()->frameIndex);
+void EffectManager::Clear() {
+	if (particleMgr_) {
+		particleMgr_->ClearParticles(kGroupName);
+	}
 }
 
-void EffectManager::Draw(Framework* framework, ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers) {
-	// 火花や爆発は、重なるほど明るくなる加算ブレンドで描く
-	framework->GetPipelineStateManager()->SetPipeline(commandList, PipelineStateManager::kParticle, BlendMode::kAdd);
-	// 平行光源はパイプラインの切り替えで失われるので、3Dオブジェクトと同じライトをセットし直す
-	commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kDirectionalLight), framework->GetObject3dCommon()->GetLightAddress());
-	particles_.Draw(commandList, constantBuffers);
+size_t EffectManager::GetActiveCount() const {
+	return particleMgr_ ? particleMgr_->GetParticleCount(kGroupName) : 0;
 }
 
 } // namespace Shooter

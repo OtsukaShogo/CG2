@@ -11,7 +11,7 @@ void DebugCamera::Initialize(const Input* input) {
 void DebugCamera::Update() {
 	const Keyboard& keyboard = input_->GetKeyboard();
 	const Mouse& mouse = input_->GetMouse();
-	Vector3& translate = camera_.GetTranslate();
+	Vector3 translate = camera_.GetTranslate(); // 動かした位置は、最後に SetTranslate で戻す
 
 	bool rightButtonPushed = mouse.PushButton(MouseButton::kRight);
 
@@ -54,6 +54,7 @@ void DebugCamera::Update() {
 		translate.z -= right.z * dx - up.z * dy;
 	}
 
+	camera_.SetTranslate(translate);
 	camera_.Update();
 }
 

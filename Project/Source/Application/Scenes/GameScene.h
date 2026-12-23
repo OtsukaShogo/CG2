@@ -3,6 +3,8 @@
 #include <vector>
 #include "Scene/Scene.h"
 #include "3D/Camera.h"
+#include "3D/CameraController.h"
+#include "3D/CameraHandle.h"
 #include "2D/Sprite.h"
 #include "Game/Arena.h"
 #include "Game/FadeOverlay.h"
@@ -259,10 +261,9 @@ private:
 	// 連射
 	float fireCooldown_ = 0.0f;
 
-	// 他のシーンのために、終了時に戻すカメラの設定
-	Engine::ProjectionType savedProjection_ = Engine::ProjectionType::kPerspective;
-	float savedOrthoHeight_ = 10.0f;
-	Engine::Vector3 savedTranslate_ = { 0.0f, 0.0f, -10.0f };
+	// このシーンのカメラ（CameraManager に登録して、今のカメラにする。終了時に削除する）と、それを自機に追従させるコントローラ
+	Engine::CameraHandle cameraHandle_;
+	Engine::CameraController cameraController_;
 
 	// ゲームの流れ
 	Shooter::FadeOverlay fade_;

@@ -184,7 +184,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\Graphics\ConstantBufferAllocator.cpp" />
     <ClCompile Include="Source\Engine\Graphics\PrimitiveMesh.cpp" />
     <ClCompile Include="Source\Engine\3D\ParticleEffectMath.cpp" />
-    <ClCompile Include="Source\Engine\3D\ParticleEffectSystem.cpp" />
+    <ClCompile Include="Source\Engine\3D\ParticleManager.cpp" />
+    <ClCompile Include="Source\Engine\3D\ParticleTemplates.cpp" />
     <ClCompile Include="Source\Engine\Collision\Collision2D.cpp" />
     <ClCompile Include="Source\Engine\Collision\Collision3D.cpp" />
     <ClCompile Include="Source\Engine\Serialization\Json.cpp" />
@@ -223,6 +224,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Application\Game\EffectManager.cpp" />
     <ClCompile Include="Source\Application\Game\FeedbackEvent.cpp" />
     <ClCompile Include="Source\Application\Game\FeedbackSpec.cpp" />
+    <ClCompile Include="Source\Application\Game\EffectTemplates.cpp" />
     <ClCompile Include="Source\Application\Game\GameAudio.cpp" />
     <ClCompile Include="Source\Application\Game\CombatMath.cpp" />
     <ClCompile Include="Source\Application\Game\EnemyManager.cpp" />
@@ -244,7 +246,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\3D\Object3d.cpp" />
     <ClCompile Include="Source\Engine\3D\Object3dCommon.cpp" />
     <ClCompile Include="Source\Engine\3D\Model.cpp" />
-    <ClCompile Include="Source\Engine\3D\ParticleSystem.cpp" />
+    <ClCompile Include="Source\Engine\3D\ParticleEmitter.cpp" />
     <ClCompile Include="Source\Engine\Core\PipelineStateManager.cpp" />
     <ClCompile Include="Source\Engine\Math\Quaternion.cpp" />
     <ClCompile Include="Source\Engine\Math\Random.cpp" />
@@ -264,6 +266,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Graphics\AssetPath.h" />
     <ClInclude Include="Source\Engine\3D\Camera.h" />
     <ClInclude Include="Source\Engine\3D\CameraManager.h" />
+    <ClInclude Include="Source\Engine\3D\CameraHandle.h" />
     <ClInclude Include="Source\Engine\Core\ConvertString.h" />
     <ClInclude Include="Source\Engine\Core\CommandContext.h" />
     <ClInclude Include="Source\Engine\Core\D3D12Device.h" />
@@ -299,6 +302,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Application\Game\EffectManager.h" />
     <ClInclude Include="Source\Application\Game\FeedbackEvent.h" />
     <ClInclude Include="Source\Application\Game\FeedbackSpec.h" />
+    <ClInclude Include="Source\Application\Game\EffectTemplates.h" />
     <ClInclude Include="Source\Application\Game\GameAudio.h" />
     <ClInclude Include="Source\Application\Game\CombatMath.h" />
     <ClInclude Include="Source\Application\Game\EnemyManager.h" />
@@ -324,7 +328,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Graphics\ConstantBufferAllocator.h" />
     <ClInclude Include="Source\Engine\Graphics\PrimitiveMesh.h" />
     <ClInclude Include="Source\Engine\3D\ParticleEffectMath.h" />
-    <ClInclude Include="Source\Engine\3D\ParticleEffectSystem.h" />
+    <ClInclude Include="Source\Engine\3D\ParticleManager.h" />
+    <ClInclude Include="Source\Engine\3D\ParticleTemplate.h" />
+    <ClInclude Include="Source\Engine\3D\ParticleTemplates.h" />
     <ClInclude Include="Source\Engine\Collision\Collision2D.h" />
     <ClInclude Include="Source\Engine\Collision\Collision3D.h" />
     <ClInclude Include="Source\Engine\Serialization\Json.h" />
@@ -338,8 +344,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\3D\Object3d.h" />
     <ClInclude Include="Source\Engine\3D\Object3dCommon.h" />
     <ClInclude Include="Source\Engine\3D\Model.h" />
-    <ClInclude Include="Source\Engine\3D\ParticleSystem.h" />
+    <ClInclude Include="Source\Engine\3D\ParticleEmitter.h" />
     <ClInclude Include="Source\Engine\Core\PipelineStateManager.h" />
+    <ClInclude Include="Source\Engine\Core\BlendMode.h" />
     <ClInclude Include="Source\Engine\Math\Random.h" />
     <ClInclude Include="Source\Engine\Core\ShaderManager.h" />
     <ClInclude Include="Source\Engine\2D\Sprite.h" />
@@ -354,7 +361,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Math\WorldTransform.h" />
     <ClInclude Include="Source\Engine\Math\TransformMatrix.h" />
     <ClInclude Include="Source\Engine\Math\AABB.h" />
-    <ClInclude Include="Source\Engine\3D\Wind.h" />
+    <ClInclude Include="Source\Engine\3D\AccelerationField.h" />
     <ClInclude Include="Source\Engine\Math\Vector3.h" />
     <ClInclude Include="Source\Engine\Math\Vector4.h" />
     <ClInclude Include="Source\Engine\Graphics\SrvManager.h" />

@@ -4,11 +4,13 @@
 #include "Math/TransformMatrix.h"
 #include "Math/WorldTransform.h"
 #include "Graphics/Material.h"
+#include "CameraHandle.h"
 
 namespace Engine {
 
 class Model;
 class Object3dCommon;
+class Camera;
 
 /// <summary>
 /// 3Dオブジェクト1体を表すクラス。
@@ -80,8 +82,39 @@ public:
 	/// <returns>マテリアル</returns>
 	Material& GetMaterial() { return material_; }
 
+	/// <summary>
+	/// このオブジェクトを写すカメラを固定する（CameraManager で今のカメラを切り替えても、このカメラで写す）。
+	/// 無効なハンドル（CameraHandle{}）を渡すと、カメラなし（ワールド行列のまま）になる。
+	/// 固定したカメラが削除された場合は、今のカメラで写す。デバッグカメラ使用中（F1）は、デバッグカメラで写す
+	/// </summary>
+	/// <param name="camera">写すカメラのハンドル（CameraManager::CreateCamera で作ったもの）</param>
+	void SetCamera(CameraHandle camera) {
+		camera_ = camera;
+		followActiveCamera_ = false;
+	}
+
+	/// <summary>
+	/// CameraManager の今のカメラで写すようにする（生成時はこの状態。今のカメラを切り替えると、一緒に切り替わる）
+	/// </summary>
+	void UseActiveCamera() {
+		camera_ = CameraHandle{};
+		followActiveCamera_ = true;
+	}
+
+	/// <summary>
+	/// 固定したカメラを取得する（今のカメラに従っている場合は、無効なハンドル）
+	/// </summary>
+	[[nodiscard]] CameraHandle GetCamera() const { return camera_; }
+
+	/// <summary>
+	/// CameraManager の今のカメラに従っているか
+	/// </summary>
+	[[nodiscard]] bool IsFollowingActiveCamera() const { return followActiveCamera_; }
+
 private:
 	Object3dCommon* common_ = nullptr;   // 共有データ・処理（所有はしない）
+	CameraHandle camera_;                // 固定したカメラ（followActiveCamera_ が false のときだけ使う）
+	bool followActiveCamera_ = true;     // true なら、CameraManager の今のカメラで写す
 	std::shared_ptr<const Model> model_; // 参照カウント方式。ModelManagerが手放してもObject3dが生きている限りデータは解放されない
 	Material material_;
 	WorldTransform worldTransform_ = { {1.0f,1.0f,1.0f},{0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f} };

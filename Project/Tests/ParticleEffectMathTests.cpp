@@ -1,5 +1,6 @@
 #include "TestFramework.h"
 #include "3D/ParticleEffectMath.h"
+#include "3D/ParticleTemplates.h"
 #include "Math/MathUtil.h"
 
 #include <cmath>
@@ -16,7 +17,7 @@ Vector4 V4(float x, float y, float z, float w) { return Vector4{ x, y, z, w }; }
 }
 
 TEST_CASE(ParticleEffect_StepMovesAndAges) {
-	EffectParticle p;
+	Particle p;
 	p.velocity = V3(2, 0, 0);
 	p.lifetime = 1.0f;
 	CHECK(StepParticle(p, 0.5f));
@@ -26,18 +27,114 @@ TEST_CASE(ParticleEffect_StepMovesAndAges) {
 	CHECK_NEAR(p.position.x, 1.5, 1e-5);
 }
 
+TEST_CASE(ParticleEffect_FieldAcceleratesOnlyInside) {
+	AccelerationField field;
+	field.acceleration = V3(4, 0, 0);
+	field.area = AABB{ V3(-1, -1, -1), V3(1, 1, 1) };
+
+	Particle inside;                  // 範囲内: 加速度 × 時間だけ、速度が変わる
+	ApplyField(inside, field, 0.5f);
+	CHECK_NEAR(inside.velocity.x, 2.0, 1e-5);
+
+	Particle outside;                 // 範囲外: 変わらない
+	outside.position = V3(3, 0, 0);
+	ApplyField(outside, field, 0.5f);
+	CHECK_NEAR(outside.velocity.x, 0.0, 1e-6);
+
+	Particle edge;                    // 境界上は、範囲内
+	edge.position = V3(1, 1, 1);
+	ApplyField(edge, field, 1.0f);
+	CHECK_NEAR(edge.velocity.x, 4.0, 1e-5);
+}
+
+TEST_CASE(ParticleEffect_StepUpdatesRotationColorAndSize) {
+	Particle p;
+	p.lifetime = 1.0f;
+	p.angularVelocity = V3(0, 0, 2);
+	p.startColor = V4(1, 0, 0, 1);
+	p.endColor = V4(0, 0, 1, 0);
+	p.startSize = 1.0f;
+	p.endSize = 3.0f;                 // 膨らむ
+	CHECK(StepParticle(p, 0.5f));
+	CHECK_NEAR(p.rotation.z, 1.0, 1e-5);
+	CHECK_NEAR(p.color.x, 0.5, 1e-5); // 今の色・大きさは、半分まで進んだ値
+	CHECK_NEAR(p.color.z, 0.5, 1e-5);
+	CHECK_NEAR(p.size, 2.0, 1e-5);
+}
+
+TEST_CASE(ParticleEffect_FadeInStartsTransparent) {
+	Particle p;
+	p.lifetime = 1.0f;
+	p.startColor = V4(1, 1, 1, 1);
+	p.endColor = V4(1, 1, 1, 1);
+	p.fadeInRatio = 0.5f;
+	CHECK_NEAR(ParticleColor(p).w, 0.0, 1e-6); // 生まれた瞬間は、透明
+	p.age = 0.25f;
+	CHECK_NEAR(ParticleColor(p).w, 0.5, 1e-5); // フェードインの途中
+	p.age = 0.75f;
+	CHECK_NEAR(ParticleColor(p).w, 1.0, 1e-5); // フェードインのあとは、そのままの色
+}
+
+TEST_CASE(ParticleEffect_RotationSettingsAreApplied) {
+	std::mt19937 random(11);
+	std::vector<Particle> out;
+	EmitSettings settings;
+	settings.count = 30;
+	settings.rotationJitter = V3(0, 0, 1);
+	settings.angularVelocityMin = V3(0, 0, 2);
+	settings.angularVelocityMax = V3(0, 0, 3);
+	settings.fadeInRatio = 0.3f;
+	MakeNewParticles(settings, V3(0, 0, 0), random, out);
+	bool ok = true;
+	for (const Particle& p : out) {
+		ok = ok && p.rotation.x == 0.0f && std::fabs(p.rotation.z) <= 1.0f + 1e-5f &&
+			p.angularVelocity.z >= 2.0f - 1e-5f && p.angularVelocity.z <= 3.0f + 1e-5f && p.fadeInRatio == 0.3f;
+	}
+	CHECK(ok);
+}
+
+TEST_CASE(ParticleTemplates_AreValid) {
+	const ParticleTemplate templates[] = {
+		ParticleTemplates::Fire(), ParticleTemplates::Spark(), ParticleTemplates::Smoke(), ParticleTemplates::Explosion(),
+		ParticleTemplates::Sparkle(), ParticleTemplates::Debris(),
+	};
+	for (const ParticleTemplate& t : templates) {
+		CHECK(t.emit.count > 0);
+		CHECK(t.emit.lifetimeMin > 0.0f && t.emit.lifetimeMin <= t.emit.lifetimeMax);
+		CHECK(t.emit.sizeMin > 0.0f && t.emit.sizeMin <= t.emit.sizeMax);
+		CHECK(t.emit.startColor.w > 0.0f);
+		CHECK(t.appearance.capacity > 0);
+	}
+	// 破片は立方体で、カメラの方へは向けない
+	const ParticleTemplate debris = ParticleTemplates::Debris();
+	CHECK(debris.appearance.primitive.has_value() && *debris.appearance.primitive == PrimitiveType::kBox);
+	CHECK(!debris.appearance.useBillboard);
+	// 炎は、更新処理で色を決め、終盤に消える
+	ParticleTemplate fire = ParticleTemplates::Fire();
+	CHECK(static_cast<bool>(fire.updater));
+	Particle p;
+	p.lifetime = 1.0f;
+	p.age = 0.999f;
+	fire.updater(p, 0.0f);
+	CHECK(p.color.w < 0.01f);
+	// 煙は膨らみ、通常ブレンド
+	CHECK(ParticleTemplates::Smoke().emit.endSizeRatio > 1.0f);
+	CHECK(ParticleTemplates::Smoke().appearance.blendMode == BlendMode::kNormal);
+	CHECK(ParticleTemplates::Smoke().appearance.textureFilePath == "Resource/smoke.png"); // アルファを持つテクスチャ
+}
+
 TEST_CASE(ParticleEffect_StepDiesAtLifetime) {
-	EffectParticle p;
+	Particle p;
 	p.lifetime = 0.3f;
 	CHECK(StepParticle(p, 0.2f));
 	CHECK(!StepParticle(p, 0.2f));  // 寿命を超えたら、消してよい
-	EffectParticle exact;
+	Particle exact;
 	exact.lifetime = 0.5f;
 	CHECK(!StepParticle(exact, 0.5f)); // ちょうどでも、消す
 }
 
 TEST_CASE(ParticleEffect_AccelerationAppliesGravity) {
-	EffectParticle p;
+	Particle p;
 	p.acceleration = V3(0, -10, 0);
 	p.lifetime = 5.0f;
 	for (int i = 0; i < 60; ++i) (void)StepParticle(p, 1.0f / 60.0f);
@@ -48,7 +145,7 @@ TEST_CASE(ParticleEffect_AccelerationAppliesGravity) {
 TEST_CASE(ParticleEffect_DragIsFrameRateIndependent) {
 	// 1秒後の速度が、フレームレートによらず、ほぼ同じ（e^-drag 倍）
 	for (float dt : { 1.0f / 30.0f, 1.0f / 60.0f, 1.0f / 144.0f }) {
-		EffectParticle p;
+		Particle p;
 		p.velocity = V3(10, 0, 0);
 		p.drag = 2.0f;
 		p.lifetime = 10.0f;
@@ -59,7 +156,7 @@ TEST_CASE(ParticleEffect_DragIsFrameRateIndependent) {
 }
 
 TEST_CASE(ParticleEffect_ColorAndSizeInterpolate) {
-	EffectParticle p;
+	Particle p;
 	p.startColor = V4(1, 0, 0, 1);
 	p.endColor = V4(0, 0, 1, 0);
 	p.startSize = 1.0f;
@@ -75,7 +172,7 @@ TEST_CASE(ParticleEffect_ColorAndSizeInterpolate) {
 	p.age = 5.0f;                               // 寿命を超えても、終了の値のまま
 	CHECK_NEAR(ParticleProgress(p), 1.0, 1e-9);
 	CHECK_NEAR(ParticleSize(p), 0.0, 1e-6);
-	EffectParticle zero;
+	Particle zero;
 	zero.lifetime = 0.0f;                       // 寿命0: 0除算にならない
 	CHECK_NEAR(ParticleProgress(zero), 1.0, 1e-9);
 }
@@ -122,9 +219,9 @@ TEST_CASE(ParticleEffect_RandomDirectionZeroSpreadIsStraight) {
 	CHECK(straight);
 }
 
-TEST_CASE(ParticleEffect_GenerateBurstFollowsSettings) {
+TEST_CASE(ParticleEffect_MakeNewParticlesFollowsSettings) {
 	std::mt19937 random(4);
-	EffectBurst burst;
+	EmitSettings burst;
 	burst.count = 50;
 	burst.speedMin = 3.0f;
 	burst.speedMax = 5.0f;
@@ -139,12 +236,12 @@ TEST_CASE(ParticleEffect_GenerateBurstFollowsSettings) {
 	burst.acceleration = V3(0, -9, 0);
 	burst.drag = 1.5f;
 
-	std::vector<EffectParticle> out;
-	GenerateBurst(burst, V3(10, 1, 5), random, out);
+	std::vector<Particle> out;
+	MakeNewParticles(burst, V3(10, 1, 5), random, out);
 	CHECK(out.size() == 50);
 
 	int bad = 0;
-	for (const EffectParticle& p : out) {
+	for (const Particle& p : out) {
 		const float speed = Length(p.velocity);
 		bad += speed < 3.0f - 1e-3f || speed > 5.0f + 1e-3f;
 		bad += p.lifetime < 0.2f - 1e-5f || p.lifetime > 0.4f + 1e-5f;
@@ -157,39 +254,39 @@ TEST_CASE(ParticleEffect_GenerateBurstFollowsSettings) {
 	CHECK(bad == 0);
 
 	// 追加は、末尾へ（すでにあるものを壊さない）
-	GenerateBurst(burst, V3(0, 0, 0), random, out);
+	MakeNewParticles(burst, V3(0, 0, 0), random, out);
 	CHECK(out.size() == 100);
 }
 
-TEST_CASE(ParticleEffect_GenerateBurstIsReproducible) {
-	EffectBurst burst;
+TEST_CASE(ParticleEffect_MakeNewParticlesIsReproducible) {
+	EmitSettings burst;
 	burst.count = 5;
-	std::vector<EffectParticle> a, b;
+	std::vector<Particle> a, b;
 	std::mt19937 r1(77), r2(77);
-	GenerateBurst(burst, V3(0, 0, 0), r1, a);
-	GenerateBurst(burst, V3(0, 0, 0), r2, b);
+	MakeNewParticles(burst, V3(0, 0, 0), r1, a);
+	MakeNewParticles(burst, V3(0, 0, 0), r2, b);
 	bool same = a.size() == b.size();
 	for (size_t i = 0; same && i < a.size(); ++i) same = a[i].velocity == b[i].velocity && a[i].lifetime == b[i].lifetime;
 	CHECK(same); // 同じ種なら、同じ結果
 }
 
-TEST_CASE(ParticleEffect_GenerateBurstZeroCountAndReversedRanges) {
+TEST_CASE(ParticleEffect_MakeNewParticlesZeroCountAndReversedRanges) {
 	std::mt19937 random(5);
-	std::vector<EffectParticle> out;
-	EffectBurst none;
+	std::vector<Particle> out;
+	EmitSettings none;
 	none.count = 0;
-	GenerateBurst(none, V3(0, 0, 0), random, out);
+	MakeNewParticles(none, V3(0, 0, 0), random, out);
 	CHECK(out.empty());
 
-	EffectBurst reversed;           // min > max でも、範囲内に収まり、寿命が0にならない
+	EmitSettings reversed;           // min > max でも、範囲内に収まり、寿命が0にならない
 	reversed.count = 20;
 	reversed.speedMin = 5.0f;
 	reversed.speedMax = 2.0f;
 	reversed.lifetimeMin = 0.0f;
 	reversed.lifetimeMax = 0.0f;
-	GenerateBurst(reversed, V3(0, 0, 0), random, out);
+	MakeNewParticles(reversed, V3(0, 0, 0), random, out);
 	bool ok = true;
-	for (const EffectParticle& p : out) {
+	for (const Particle& p : out) {
 		ok = ok && Length(p.velocity) >= 2.0f - 1e-3f && Length(p.velocity) <= 5.0f + 1e-3f && p.lifetime > 0.0f;
 	}
 	CHECK(ok);

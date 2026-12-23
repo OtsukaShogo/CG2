@@ -1,7 +1,11 @@
 #include "DemoScene.h"
+#include <cmath>
 
 #include "Core/Framework.h"
 #include "3D/CameraManager.h"
+#include "3D/ParticleManager.h"
+#include "3D/ParticleTemplates.h"
+#include "DebugTools/DebugDraw.h"
 #include "Input/Input.h"
 #include "Math/TransformMatrix.h"
 #include "Asset/ModelManager.h"
@@ -34,12 +38,97 @@ void DemoScene::Initialize() {
 	sphere_->SetTextureHandle(sphereTex_.gpuHandle);
 	sphere_->GetMaterial().SetEnableLighting(true);
 	// ライトは Object3dCommon が持つ（シーン切り替えで初期値に戻る）
+
+	// === パーティクル（使用例） ===
+	// グループを作り、そのグループの「出し方の初期値」を決めておく。エミッタは、その出し方で一定間隔ごとに出す
+	ParticleManager* particleMgr = framework->GetParticleManager();
+	particleMgr->CreateParticleGroup(kFireGroup, "Resource/circle.png", 256, BlendMode::kAdd);
+	EmitSettings& fire = particleMgr->GetEmitSettings(kFireGroup);
+	fire.direction = Vector3{ 0.0f, 1.0f, 0.0f }; // 上へ
+	fire.spreadAngle = 0.4f;
+	fire.speedMin = 0.8f;
+	fire.speedMax = 1.6f;
+	fire.lifetimeMin = 0.6f;
+	fire.lifetimeMax = 1.2f;
+	fire.sizeMin = 0.3f;
+	fire.sizeMax = 0.5f;
+	fire.endSizeRatio = 0.2f;
+	fire.startColor = Vector4{ 1.0f, 0.6f, 0.1f, 1.0f };
+	fire.endColor = Vector4{ 1.0f, 0.1f, 0.0f, 0.0f };
+	fire.positionJitter = Vector3{ 0.2f, 0.0f, 0.2f };
+
+	fireEmitter_.Initialize(particleMgr, kFireGroup);
+	fireEmitter_.SetPosition(Vector3{ 0.0f, 1.2f, 0.0f });
+	fireEmitter_.SetCount(4);
+	fireEmitter_.SetFrequency(0.05f);
+
+	// 同じグループに、違う出し方のエミッタを置く（エミッタだけの出し方）
+	EmitSettings spark = fire;
+	spark.spreadAngle = 3.14159265f; // 全方向
+	spark.speedMin = 2.0f;
+	spark.speedMax = 4.0f;
+	spark.lifetimeMin = 0.3f;
+	spark.lifetimeMax = 0.6f;
+	spark.sizeMin = 0.08f;
+	spark.sizeMax = 0.12f;
+	spark.acceleration = Vector3{ 0.0f, -4.0f, 0.0f }; // 落ちる
+	spark.startColor = Vector4{ 1.0f, 0.9f, 0.5f, 1.0f };
+	sparkEmitter_.Initialize(particleMgr, kFireGroup);
+	sparkEmitter_.SetEmitSettings(spark);
+	sparkEmitter_.SetPosition(Vector3{ 0.0f, 1.2f, 0.0f });
+	sparkEmitter_.SetCount(6);
+	sparkEmitter_.SetFrequency(0.4f);
+
+	// 場（風）: 球の上の範囲にいる粒を、+X へ流す。炎のグループだけに効かせる
+	AccelerationField wind;
+	wind.acceleration = Vector3{ 3.0f, 0.0f, 0.0f };
+	wind.area = AABB{ Vector3{ -2.0f, 1.8f, -2.0f }, Vector3{ 2.0f, 4.0f, 2.0f } };
+	particleMgr->AddField(kWindField, wind);
+	particleMgr->SetFieldTargetGroups(kWindField, { kFireGroup });
+
+	// === パーティクルのテンプレート（使用例） ===
+	// 標準テンプレートから、そのままグループを作る（見た目・出し方の初期値が入る）
+	const ParticleTemplate templates[kTemplateCount] = {
+		ParticleTemplates::Fire(), ParticleTemplates::Spark(), ParticleTemplates::Smoke(),
+		ParticleTemplates::Explosion(), ParticleTemplates::Sparkle(), ParticleTemplates::Debris(),
+	};
+	for (int i = 0; i < kTemplateCount; ++i) {
+		particleMgr->CreateParticleGroup(kTemplateGroups[i], templates[i]);
+	}
+
+	// テンプレートをコピーして、動きを1から作る: 回りながら上がる光（更新処理で、速度を毎フレーム少し回す）
+	ParticleTemplate spiral = ParticleTemplates::Sparkle();
+	spiral.emit.direction = Vector3{ 1.0f, 0.0f, 0.0f };
+	spiral.emit.spreadAngle = 0.1f;
+	spiral.emit.speedMin = 2.5f;
+	spiral.emit.speedMax = 3.0f;
+	spiral.emit.positionJitter = Vector3{ 0.0f, 0.0f, 0.0f };
+	spiral.emit.acceleration = Vector3{ 0.0f, 1.0f, 0.0f };
+	spiral.emit.drag = 0.0f;
+	spiral.emit.lifetimeMin = 2.0f;
+	spiral.emit.lifetimeMax = 2.5f;
+	spiral.emit.endColor = Vector4{ 1.0f, 0.4f, 0.9f, 0.0f };
+	spiral.updater = [](Particle& particle, float dt) {
+		// 水平の速度を、Y軸の周りに回す（円を描く）
+		const float angle = 4.0f * dt;
+		const float c = std::cos(angle);
+		const float s = std::sin(angle);
+		const Vector3 v = particle.velocity;
+		particle.velocity.x = v.x * c - v.z * s;
+		particle.velocity.z = v.x * s + v.z * c;
+		// 大きさを、脈打つように変える（標準の動きが決めた大きさを、上書きする）
+		particle.size *= 1.0f + 0.3f * std::sin(particle.age * 20.0f);
+	};
+	particleMgr->CreateParticleGroup(kSpiralGroup, spiral);
+	spiralEmitter_.Initialize(particleMgr, kSpiralGroup);
+	spiralEmitter_.SetPosition(Vector3{ 3.0f, -1.0f, 0.0f });
+	spiralEmitter_.SetCount(1);
+	spiralEmitter_.SetFrequency(0.03f);
 }
 
 void DemoScene::Update() {
-	Framework* framework = GetFramework();
-
 #ifdef USE_IMGUI
+	Framework* framework = GetFramework();
 	ImGui::Begin("Debug");
 
 	ImGui::Text("%f", ImGui::GetIO().Framerate);
@@ -114,6 +203,49 @@ void DemoScene::Update() {
 		ImGui::TreePop();
 	}
 
+	// パーティクルのテンプレート
+	if (ImGui::TreeNode("Particle Template")) {
+		ParticleManager* particleMgr = framework->GetParticleManager();
+		if (ImGui::Combo("Template", &selectedTemplate_, kTemplateNames, kTemplateCount)) {
+			templateInterval_ = kTemplateIntervals[selectedTemplate_]; // テンプレートに合った間隔にする
+			templateTimer_ = 0.0f;
+		}
+		ImGui::Checkbox("Auto Emit", &autoEmitTemplate_);
+		ImGui::DragFloat("Interval", &templateInterval_, 0.01f, 1.0f / 60.0f, 5.0f);
+		ImGui::DragFloat3("Position", &templatePosition_.x, 0.1f);
+		if (ImGui::Button("Emit")) {
+			const char* group = kTemplateGroups[selectedTemplate_];
+			particleMgr->Emit(group, templatePosition_, particleMgr->GetEmitSettings(group));
+		}
+		// 破片の形を差し替える（基本図形・obj）
+		static constexpr const char* kDebrisShapes[] = { "Box", "Sphere", "axis.obj" };
+		if (ImGui::Combo("Debris Shape", &debrisShape_, kDebrisShapes, 3)) {
+			const char* debris = kTemplateGroups[kDebrisIndex];
+			switch (debrisShape_) {
+			case 0: particleMgr->SetParticleGroupPrimitive(debris, PrimitiveType::kBox); break;
+			case 1: particleMgr->SetParticleGroupPrimitive(debris, PrimitiveType::kSphere); break;
+			default: particleMgr->SetParticleGroupModel(debris, "Resource/axis.obj"); break;
+			}
+		}
+		ImGui::Text("Particles: %zu", particleMgr->GetParticleCount(kTemplateGroups[selectedTemplate_]));
+		ImGui::TreePop();
+	}
+
+	// パーティクルの場（風）
+	if (ImGui::TreeNode("Particle Field")) {
+		ParticleManager* particleMgr = framework->GetParticleManager();
+		bool windEnabled = particleMgr->IsFieldEnabled(kWindField);
+		if (ImGui::Checkbox("Wind Enabled", &windEnabled)) {
+			particleMgr->SetFieldEnabled(kWindField, windEnabled);
+		}
+		AccelerationField& wind = particleMgr->GetField(kWindField);
+		ImGui::DragFloat3("Acceleration", &wind.acceleration.x, 0.1f);
+		ImGui::DragFloat3("Area Min", &wind.area.min.x, 0.1f);
+		ImGui::DragFloat3("Area Max", &wind.area.max.x, 0.1f);
+		ImGui::Text("Particles: %zu", particleMgr->GetParticleCount(kFireGroup));
+		ImGui::TreePop();
+	}
+
 	ImGui::End();
 #endif
 
@@ -123,9 +255,29 @@ void DemoScene::Update() {
 	uvTransformMatrix = Multiply(uvTransformMatrix, MakeTranslateMatrix(uvTransformSprite_.translate));
 	sprite_->SetUVTransform(uvTransformMatrix);
 
-	// 追従カメラの更新（追従対象の更新後、VPを使う処理の前に行う）
-	CameraManager* cameraMgr = framework->GetCameraManager();
-	cameraMgr->GetController()->Update(framework->GetDeltaTime());
+	// パーティクル（エミッタで出してから、マネージャで進める）
+	const float deltaTime = GetFramework()->GetDeltaTime();
+	fireEmitter_.Update(deltaTime);
+	sparkEmitter_.Update(deltaTime);
+	spiralEmitter_.Update(deltaTime);
+
+	// 選んだテンプレートを、一定間隔で出す（個数も、テンプレートの出し方の初期値のまま）
+	if (autoEmitTemplate_) {
+		templateTimer_ += deltaTime;
+		const char* group = kTemplateGroups[selectedTemplate_];
+		while (templateInterval_ > 0.0f && templateTimer_ >= templateInterval_) {
+			GetFramework()->GetParticleManager()->Emit(group, templatePosition_, GetFramework()->GetParticleManager()->GetEmitSettings(group));
+			templateTimer_ -= templateInterval_; // 超えた分は持ち越す
+		}
+	}
+
+	// 場の範囲を、線で表示する（有効なときだけ）
+	ParticleManager* particleMgr = GetFramework()->GetParticleManager();
+	if (particleMgr->IsFieldEnabled(kWindField)) {
+		GetFramework()->GetDebugDraw()->Draw(particleMgr->GetField(kWindField).area, Vector4{ 0.3f, 0.8f, 1.0f, 1.0f });
+	}
+	particleMgr->Update(deltaTime);
+
 }
 
 void DemoScene::Draw(ID3D12GraphicsCommandList* commandList) {
@@ -137,17 +289,22 @@ void DemoScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	framework->GetObject3dCommon()->PreDraw(BlendMode::kNone);
 	sphere_->Draw();
 
+	// パーティクル（不透明なモデルの後、スプライトの前）
+	framework->GetParticleManager()->Draw();
+
 	// 2D描画
 	framework->GetSpriteCommon()->PreDraw(blendMode);
 	sprite_->Draw();
 }
 
 void DemoScene::Finalize() {
-	// コントローラがこのシーンのメンバを指したまま残らないようにする
-	CameraController* controller = GetFramework()->GetCameraManager()->GetController();
-	controller->SetTarget(nullptr);
-	controller->SetEnabled(false);
-
+	ParticleManager* particleMgr = GetFramework()->GetParticleManager();
+	particleMgr->RemoveField(kWindField);
+	particleMgr->RemoveParticleGroup(kFireGroup);
+	for (const char* group : kTemplateGroups) {
+		particleMgr->RemoveParticleGroup(group);
+	}
+	particleMgr->RemoveParticleGroup(kSpiralGroup);
 	sphere_.reset();
 	sphereModel_.reset();   // 参照を手放す（球のモデル自体は ModelManager が持ち続け、ほかのシーンでも使い回す）
 	sprite_.reset();            // 四角形メッシュは共有、定数バッファはアロケータなので専用のGPUリソースなし

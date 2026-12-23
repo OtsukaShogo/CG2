@@ -13,35 +13,35 @@ void StageBackdrop::Initialize(Framework* framework, const ArenaParams& arena, c
 	// 斜めから見るので、光は、手前上から奥へ向かう向きにして、箱の側面にも陰影が出るようにする（ゲームと同じ）
 	framework->GetObject3dCommon()->GetLight().GetDirectionalLight()->direction = Normalize(Vector3{ -0.4f, -1.0f, 0.6f });
 
+	// 背景専用のカメラを作り、今のカメラにする（透視投影）
 	CameraManager* cameraMgr = framework->GetCameraManager();
-	Camera* camera = cameraMgr->GetCamera();
-	CameraController* controller = cameraMgr->GetController();
-	savedProjection_ = camera->GetProjectionType();
-	savedOrthoHeight_ = camera->GetOrthoHeight();
-	savedTranslate_ = camera->GetTranslate();
+	cameraHandle_ = cameraMgr->CreateCamera("Backdrop");
+	Camera* camera = cameraMgr->GetCamera(cameraHandle_);
 	camera->SetProjectionType(ProjectionType::kPerspective);
 
-	controller->ClearBounds();
-	controller->GetPitch() = pitch;
-	controller->GetYaw() = 0.0f;
-	controller->GetDistance() = distance;
-	controller->GetFollowSpeed() = 0.0f; // 見る点の動きに、遅れずについていく
-	controller->GetOffset() = Vector3{ 0.0f, 0.0f, 0.0f };
-	controller->SetTargetPosition(focus);
-	controller->SetEnabled(true);
-	controller->Snap();
+	cameraController_.Initialize(camera);
+	cameraController_.GetPitch() = pitch;
+	cameraController_.GetYaw() = 0.0f;
+	cameraController_.GetDistance() = distance;
+	cameraController_.GetFollowSpeed() = 0.0f; // 見る点の動きに、遅れずについていく
+	cameraController_.GetOffset() = Vector3{ 0.0f, 0.0f, 0.0f };
+	cameraController_.SetTargetPosition(focus);
+	cameraController_.SetEnabled(true);
+	cameraController_.Snap();
+
+	cameraMgr->SetActiveCamera(cameraHandle_);
 }
 
 void StageBackdrop::SetFocus(const Vector3& focus) {
-	framework_->GetCameraManager()->GetController()->SetTargetPosition(focus);
+	cameraController_.SetTargetPosition(focus);
 }
 
 void StageBackdrop::SetYaw(float yaw) {
-	framework_->GetCameraManager()->GetController()->GetYaw() = yaw;
+	cameraController_.GetYaw() = yaw;
 }
 
 void StageBackdrop::Update(float deltaTime) {
-	framework_->GetCameraManager()->GetController()->Update(deltaTime);
+	cameraController_.Update(deltaTime);
 	arena_.Update(deltaTime);
 }
 
@@ -54,17 +54,10 @@ void StageBackdrop::Finalize() {
 	if (!framework_) {
 		return;
 	}
-	CameraManager* cameraMgr = framework_->GetCameraManager();
-	CameraController* controller = cameraMgr->GetController();
-	controller->SetTarget(nullptr);
-	controller->SetEnabled(false);
-	controller->ClearBounds();
-	Camera* camera = cameraMgr->GetCamera();
-	camera->SetProjectionType(savedProjection_);
-	camera->GetOrthoHeight() = savedOrthoHeight_;
-	camera->GetTranslate() = savedTranslate_;
-	camera->SetRotation(Vector3{ 0.0f, 0.0f, 0.0f });
-	camera->Update();
+	// 背景のカメラを削除する（今のカメラは、自動で前のカメラに戻る）
+	cameraController_.Initialize(nullptr);
+	framework_->GetCameraManager()->RemoveCamera(cameraHandle_);
+	cameraHandle_ = CameraHandle{};
 }
 
 } // namespace Shooter

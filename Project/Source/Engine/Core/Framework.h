@@ -20,6 +20,7 @@ class Input;
 class AudioManager;
 class CameraManager;
 class SrvManager;
+class ParticleManager;
 class ImGuiManager;
 
 /// <summary>
@@ -82,6 +83,7 @@ public:
 	[[nodiscard]] AssetFactory* GetAssetFactory() { return &assetFactory_; }
 	[[nodiscard]] TextureManager* GetTextureManager() const { return textureMgr_.get(); }
 	[[nodiscard]] ModelManager* GetModelManager() const { return modelMgr_.get(); }
+	[[nodiscard]] ParticleManager* GetParticleManager() const { return particleMgr_.get(); }
 	[[nodiscard]] WinApp* GetWinApp() const { return winApp_.get(); }
 	[[nodiscard]] Input* GetInput() const { return input_.get(); }
 	[[nodiscard]] AudioManager* GetAudio() const { return audio_.get(); }
@@ -131,6 +133,7 @@ private:
 	std::unique_ptr<ModelManager> modelMgr_;
 	std::unique_ptr<ShaderManager> shaderMgr_;
 	std::unique_ptr<PipelineStateManager> psoMgr_;
+	std::unique_ptr<ParticleManager> particleMgr_;
 	DebugDraw debugDraw_;
 	SpriteCommon spriteCommon_;
 	Object3dCommon object3dCommon_;

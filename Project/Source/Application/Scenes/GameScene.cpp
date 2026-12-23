@@ -6,6 +6,7 @@
 
 #include "Core/Framework.h"
 #include "3D/CameraManager.h"
+#include "3D/ParticleManager.h"
 #include "Core/WinApp.h"
 #include "DebugTools/DebugDraw.h"
 #include "Input/Input.h"
@@ -219,30 +220,29 @@ void GameScene::Initialize() {
 }
 
 void GameScene::SetupCamera() {
+	// このシーン専用のカメラを作り、今のカメラにする（ほかのシーンのカメラの設定は、変えない）
 	CameraManager* cameraMgr = GetFramework()->GetCameraManager();
-	Camera* camera = cameraMgr->GetCamera();
-	CameraController* controller = cameraMgr->GetController();
-
-	savedProjection_ = camera->GetProjectionType();
-	savedOrthoHeight_ = camera->GetOrthoHeight();
-	savedTranslate_ = camera->GetTranslate();
+	cameraHandle_ = cameraMgr->CreateCamera("Game");
+	Camera* camera = cameraMgr->GetCamera(cameraHandle_);
 	camera->SetProjectionType(ProjectionType::kOrthographic);
-	camera->GetOrthoHeight() = Shooter::Config::kCameraOrthoHeight;
+	camera->SetOrthoHeight(Shooter::Config::kCameraOrthoHeight);
 
-	controller->GetPitch() = Shooter::Config::kCameraPitch;
-	controller->GetYaw() = 0.0f;
-	controller->GetDistance() = Shooter::Config::kCameraDistance;
-	controller->GetFollowSpeed() = Shooter::Config::kCameraFollowSpeed;
-	controller->GetOffset() = Vector3{ 0.0f, 0.0f, 0.0f };
+	cameraController_.Initialize(camera);
+	cameraController_.GetPitch() = Shooter::Config::kCameraPitch;
+	cameraController_.GetYaw() = 0.0f;
+	cameraController_.GetDistance() = Shooter::Config::kCameraDistance;
+	cameraController_.GetFollowSpeed() = Shooter::Config::kCameraFollowSpeed;
+	cameraController_.GetOffset() = Vector3{ 0.0f, 0.0f, 0.0f };
 	UpdateCameraBounds();
 
-	controller->SetTarget(&player_.GetPosition());
-	controller->SetEnabled(true);
-	controller->Snap();
+	cameraController_.SetTarget(&player_.GetPosition());
+	cameraController_.SetEnabled(true);
+	cameraController_.Snap();
+
+	cameraMgr->SetActiveCamera(cameraHandle_);
 }
 
 void GameScene::UpdateCameraBounds() {
-	CameraController* controller = GetFramework()->GetCameraManager()->GetController();
 	// カメラが追従する範囲: 画面がアリーナの外（壁の向こう）を映しすぎないよう、見える範囲の分だけ、内側に絞る
 	const float aspect = static_cast<float>(WinApp::kClientWidth) / static_cast<float>(WinApp::kClientHeight);
 	const float viewHalfWidth = Shooter::Config::kCameraOrthoHeight * aspect * 0.5f;
@@ -250,7 +250,7 @@ void GameScene::UpdateCameraBounds() {
 	const Vector2 half = arena_.GetHalfExtent();
 	const float boundX = (std::max)(0.0f, half.x + Shooter::Config::kWallThickness - viewHalfWidth); // 壁の厚み分まで映す
 	const float boundZ = (std::max)(0.0f, half.y + Shooter::Config::kWallThickness - viewHalfDepth);
-	controller->SetBounds(Vector2{ -boundX, -boundZ }, Vector2{ boundX, boundZ });
+	cameraController_.SetBounds(Vector2{ -boundX, -boundZ }, Vector2{ boundX, boundZ });
 }
 
 void GameScene::ApplyArenaSize() {
@@ -501,7 +501,7 @@ void GameScene::UpdatePauseMenu() {
 
 void GameScene::GetScreenBasis(Vector2* outRight, Vector2* outUp) const {
 	// 画面の右・上が、地面上でどちらを向いているか（デバッグカメラではなく、ゲームのカメラ基準）
-	const Matrix4x4& rotation = GetFramework()->GetCameraManager()->GetCamera()->GetRotateMatrix();
+	const Matrix4x4& rotation = GetFramework()->GetCameraManager()->GetCamera(cameraHandle_)->GetRotateMatrix();
 	*outRight = Shooter::ToGroundDirection(Vector3{ rotation.m[0][0], rotation.m[0][1], rotation.m[0][2] });
 	*outUp = Shooter::ToGroundDirection(Vector3{ rotation.m[1][0], rotation.m[1][1], rotation.m[1][2] });
 }
@@ -528,7 +528,7 @@ void GameScene::UpdateAim(const Vector2& screenRight, const Vector2& screenUp) {
 	Framework* framework = GetFramework();
 	Input* input = framework->GetInput();
 	const Mouse& mouse = input->GetMouse();
-	const Camera* camera = framework->GetCameraManager()->GetCamera();
+	const Camera* camera = framework->GetCameraManager()->GetCamera(cameraHandle_); // デバッグカメラではなく、ゲームのカメラ基準
 
 	const int padIndex = input->GetFirstConnectedGamepadIndex();
 	const Vector2 rightStick = padIndex >= 0 ? input->GetGamepad(padIndex).GetRightStick() : Vector2{ 0.0f, 0.0f };
@@ -731,7 +731,7 @@ void GameScene::Update() {
 	}
 	ImGui::Separator();
 	cameraMgr->DrawImGui();
-	cameraMgr->GetController()->DrawImGui(); // 見下ろす角度・距離・追従の速さを、動かしながら調整できる
+	cameraController_.DrawImGui(); // 見下ろす角度・距離・追従の速さを、動かしながら調整できる
 	ImGui::End();
 #endif
 
@@ -765,7 +765,7 @@ void GameScene::Update() {
 	}
 	feedback_.Clear();
 	if (!paused_) {
-		effects_.Update(framework, deltaTime);
+		framework->GetParticleManager()->Update(deltaTime); // カメラが動いたあとに、粒を進める
 	}
 
 	if (showColliders_) {
@@ -785,7 +785,6 @@ void GameScene::Update() {
 
 void GameScene::UpdateGameplay(float deltaTime) {
 	Framework* framework = GetFramework();
-	CameraManager* cameraMgr = framework->GetCameraManager();
 	const Shooter::GameParams& params = Params();
 
 	Vector2 screenRight, screenUp;
@@ -913,12 +912,11 @@ void GameScene::UpdateGameplay(float deltaTime) {
 	reticle_.Update(deltaTime, player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f }, aimDirection_, aiming_ && !player_.IsDead());
 
 	// 追従カメラは、自機の更新後に動かす
-	cameraMgr->GetController()->Update(deltaTime);
+	cameraController_.Update(deltaTime);
 }
 
 void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	Framework* framework = GetFramework();
-	ConstantBufferAllocator& constantBuffers = *framework->GetDirectX()->GetFrameContext()->constantBuffers;
 
 	// 不透明なモデルを、ブレンドなしで描く（パイプライン・ライト・カメラは Object3dCommon がセットする）
 	framework->GetObject3dCommon()->PreDraw(BlendMode::kNone);
@@ -928,7 +926,7 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	bullets_.Draw();
 	enemies_.Draw();
 	enemyShots_.Draw();
-	effects_.Draw(framework, commandList, constantBuffers); // 火花・爆発（加算ブレンド）
+	framework->GetParticleManager()->Draw(); // 火花・爆発（加算ブレンド）
 
 	// HUD: 半透明に重ねるので、通常のブレンドで描く
 	framework->GetSpriteCommon()->PreDraw(BlendMode::kNormal);
@@ -982,21 +980,14 @@ void GameScene::Draw(ID3D12GraphicsCommandList* commandList) {
 }
 
 void GameScene::Finalize() {
-	// カメラは、シーンをまたいで残るので、このシーンのメンバを指したまま・設定を変えたままにならないようにする
-	CameraManager* cameraMgr = GetFramework()->GetCameraManager();
-	CameraController* controller = cameraMgr->GetController();
-	controller->SetTarget(nullptr);
-	controller->SetEnabled(false);
-	controller->ClearBounds();
-	Camera* camera = cameraMgr->GetCamera();
-	camera->SetProjectionType(savedProjection_);
-	camera->GetOrthoHeight() = savedOrthoHeight_;
-	camera->GetTranslate() = savedTranslate_;
-	camera->SetRotation(Vector3{ 0.0f, 0.0f, 0.0f });
-	camera->Update();
+	// このシーンのカメラを削除する（今のカメラは、自動で前のカメラに戻る）
+	cameraController_.SetTarget(nullptr);
+	cameraController_.Initialize(nullptr);
+	GetFramework()->GetCameraManager()->RemoveCamera(cameraHandle_);
+	cameraHandle_ = CameraHandle{};
 
 	bullets_.Clear();
-	effects_.Clear();
+	effects_.Finalize(); // 演出用のパーティクルグループを削除する
 	enemies_.Clear();
 	enemyShots_.Clear();
 }

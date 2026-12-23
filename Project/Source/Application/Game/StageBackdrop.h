@@ -2,6 +2,8 @@
 #include "Arena.h"
 #include "GameParams.h"
 #include "3D/Camera.h"
+#include "3D/CameraController.h"
+#include "3D/CameraHandle.h"
 #include "Math/Vector3.h"
 
 namespace Engine { class Framework; }
@@ -52,10 +54,9 @@ private:
 	Engine::Framework* framework_ = nullptr;
 	Arena arena_;
 
-	// 他のシーンのために、終了時に戻すカメラの設定
-	Engine::ProjectionType savedProjection_ = Engine::ProjectionType::kPerspective;
-	float savedOrthoHeight_ = 10.0f;
-	Engine::Vector3 savedTranslate_ = { 0.0f, 0.0f, -10.0f };
+	// 背景を映すカメラ（CameraManager に登録して、今のカメラにする。終了時に削除する）と、それを動かすコントローラ
+	Engine::CameraHandle cameraHandle_;
+	Engine::CameraController cameraController_;
 };
 
 } // namespace Shooter

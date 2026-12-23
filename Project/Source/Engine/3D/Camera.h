@@ -58,61 +58,99 @@ public:
 	/// </summary>
 	void Update();
 
+public: // setter（行列計算の材料となる値を設定する。行列への反映は次の Update()）
 	/// <summary>
-	/// 3Dオブジェクト用のビュープロジェクション行列を取得する
+	/// 回転をオイラー角で設定する（回転行列はすぐに作り直す）
 	/// </summary>
-	/// <returns>3Dオブジェクト用ビュープロジェクション行列</returns>
-	const Matrix4x4& GetViewProjection() const { return viewProjection_; }
+	/// <param name="rotate">X・Y・Z軸の回転角（ラジアン）</param>
+	void SetRotate(const Vector3& rotate);
 
 	/// <summary>
-	/// カメラの回転量を加算する
+	/// 回転（オイラー角）に加算する（回転行列はすぐに作り直す）
 	/// </summary>
-	/// <param name="deltaX">X軸方向の回転増分</param>
-	/// <param name="deltaY">Y軸方向の回転増分</param>
+	/// <param name="deltaX">X軸まわりの回転の増分（ラジアン。上下を向く）</param>
+	/// <param name="deltaY">Y軸まわりの回転の増分（ラジアン。左右を向く）</param>
 	void AddRotation(float deltaX, float deltaY);
 
 	/// <summary>
-	/// カメラの回転をオイラー角で直接設定する（累積した回転は上書きされる）
+	/// 位置を設定する
 	/// </summary>
-	/// <param name="rotate">X・Y・Z軸の回転角（ラジアン）</param>
-	void SetRotation(const Vector3& rotate);
+	void SetTranslate(const Vector3& translate) { translate_ = translate; }
 
 	/// <summary>
-	/// 垂直方向の視野角を取得する（変更可能）
+	/// 垂直方向の視野角を設定する（ラジアン）
 	/// </summary>
-	/// <returns>視野角（ラジアン）</returns>
-	float& GetFovY() { return fovY_; }
+	void SetFovY(float fovY) { fovY_ = fovY; }
 
 	/// <summary>
-	/// ニアクリップ距離を取得する（変更可能）
+	/// アスペクト比（幅 / 高さ）を設定する。既定はウィンドウの縦横比
 	/// </summary>
-	/// <returns>ニアクリップ距離</returns>
-	float& GetNearZ() { return nearZ_; }
+	void SetAspectRatio(float aspectRatio) { aspectRatio_ = aspectRatio; }
 
 	/// <summary>
-	/// ファークリップ距離を取得する（変更可能）
+	/// ニアクリップ距離を設定する
 	/// </summary>
-	/// <returns>ファークリップ距離</returns>
-	float& GetFarZ() { return farZ_; }
+	void SetNearClip(float nearClip) { nearClip_ = nearClip; }
 
 	/// <summary>
-	/// 投影方式を設定する（反映は次の Update() 以降）
+	/// ファークリップ距離を設定する
 	/// </summary>
-	/// <param name="type">投影方式</param>
+	void SetFarClip(float farClip) { farClip_ = farClip; }
+
+	/// <summary>
+	/// 投影方式を設定する
+	/// </summary>
 	void SetProjectionType(ProjectionType type) { projectionType_ = type; }
 
 	/// <summary>
-	/// 現在の投影方式を取得する
+	/// 平行投影時の表示範囲の高さ（ワールド単位）を設定する。幅はアスペクト比から決まる
 	/// </summary>
-	/// <returns>投影方式</returns>
-	[[nodiscard]] ProjectionType GetProjectionType() const { return projectionType_; }
+	void SetOrthoHeight(float orthoHeight) { orthoHeight_ = orthoHeight; }
+
+public: // getter
+	/// <summary>
+	/// カメラのワールド行列（回転 × 平行移動）を取得する
+	/// </summary>
+	[[nodiscard]] const Matrix4x4& GetWorldMatrix() const { return worldMatrix_; }
 
 	/// <summary>
-	/// 平行投影時の表示範囲の高さ（ワールド単位）を取得する（変更可能）。幅はアスペクト比から決まる
+	/// ビュー行列（カメラのワールド行列の逆行列）を取得する
 	/// </summary>
-	/// <returns>平行投影の表示高さ</returns>
-	float& GetOrthoHeight() { return orthoHeight_; }
+	[[nodiscard]] const Matrix4x4& GetViewMatrix() const { return viewMatrix_; }
 
+	/// <summary>
+	/// プロジェクション行列を取得する
+	/// </summary>
+	[[nodiscard]] const Matrix4x4& GetProjectionMatrix() const { return projMatrix_; }
+
+	/// <summary>
+	/// ビュープロジェクション行列（ビュー × プロジェクション）を取得する
+	/// </summary>
+	[[nodiscard]] const Matrix4x4& GetViewProjectionMatrix() const { return viewProjection_; }
+
+	/// <summary>
+	/// 回転行列を取得する（オイラー角から作ったもの）
+	/// </summary>
+	[[nodiscard]] const Matrix4x4& GetRotateMatrix() const { return rotateMatrix_; }
+
+	/// <summary>
+	/// 回転（オイラー角、ラジアン）を取得する
+	/// </summary>
+	[[nodiscard]] const Vector3& GetRotate() const { return rotate_; }
+
+	/// <summary>
+	/// 位置を取得する
+	/// </summary>
+	[[nodiscard]] const Vector3& GetTranslate() const { return translate_; }
+
+	[[nodiscard]] float GetFovY() const { return fovY_; }
+	[[nodiscard]] float GetAspectRatio() const { return aspectRatio_; }
+	[[nodiscard]] float GetNearClip() const { return nearClip_; }
+	[[nodiscard]] float GetFarClip() const { return farClip_; }
+	[[nodiscard]] ProjectionType GetProjectionType() const { return projectionType_; }
+	[[nodiscard]] float GetOrthoHeight() const { return orthoHeight_; }
+
+public: // 座標変換
 	/// <summary>
 	/// 画面上の点を通る視線（ワールド空間）を取得する。投影方式を問わず使える
 	/// </summary>
@@ -136,33 +174,34 @@ public:
 	/// <returns>スクリーン座標（左上原点、ピクセル単位）</returns>
 	[[nodiscard]] Vector2 WorldToScreen(const Vector3& worldPos) const;
 
-	/// <summary>
-	/// カメラの座標を取得する（変更可能）
-	/// </summary>
-	/// <returns>カメラ座標</returns>
-	Vector3& GetTranslate() { return translate_; }
-
-	/// <summary>
-	/// カメラの回転行列を取得する
-	/// </summary>
-	/// <returns>カメラの回転行列</returns>
-	const Matrix4x4& GetRotateMatrix() const { return rotateMatrix_; }
+private:
+	// オイラー角（rotate_）から回転行列を作り直す
+	void UpdateRotateMatrix();
 
 private:
-	Matrix4x4 viewMatrix_{};
-	Matrix4x4 projMatrix_{};
-	Matrix4x4 viewProjection_{};
-	Matrix4x4 inverseViewProjection_{}; // スクリーン→ワールド変換用
-	Matrix4x4 rotateMatrix_{};
+	// 初期値はすべてコンストラクタで設定する（メンバーは、ここに書いた順に初期化される。
+	// 行列は、その材料となる値より後に並べておくこと）
 
-	Vector3 translate_ = { 0.0f, 0.0f, -10.0f };
+	// --- ビュー行列のもと（カメラのワールド行列） ---
+	Vector3 rotate_;          // 回転（オイラー角、ラジアン）
+	Vector3 translate_;       // 位置
+	Matrix4x4 rotateMatrix_;  // rotate_ から作った回転行列
+	Matrix4x4 worldMatrix_;   // 回転 × 平行移動
+	Matrix4x4 viewMatrix_;    // ワールド行列の逆行列
 
-	float fovY_ = 0.45f;
-	float nearZ_ = 0.1f;
-	float farZ_ = 100.0f;
+	// --- プロジェクション行列のもと ---
+	float fovY_;              // 垂直方向の視野角（ラジアン）
+	float aspectRatio_;       // アスペクト比（幅 / 高さ）
+	float nearClip_;          // ニアクリップ距離
+	float farClip_;           // ファークリップ距離
+	Matrix4x4 projMatrix_;
 
-	ProjectionType projectionType_ = ProjectionType::kPerspective;
-	float orthoHeight_ = 10.0f; // 平行投影時にカメラが映すワールド上の高さ
+	// --- 合成した行列 ---
+	Matrix4x4 viewProjection_;
+	Matrix4x4 inverseViewProjection_; // スクリーン→ワールド変換用
+
+	ProjectionType projectionType_;
+	float orthoHeight_;       // 平行投影時にカメラが映すワールド上の高さ
 };
 
 } // namespace Engine

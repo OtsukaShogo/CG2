@@ -196,6 +196,9 @@
     <ClCompile Include="Source\Application\Game\FeedbackSpec.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Application\Game\EffectTemplates.cpp">
+      <Filter>Source\Application\Game</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Application\Game\GameAudio.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
@@ -250,7 +253,10 @@
     <ClCompile Include="Source\Engine\3D\ParticleEffectMath.cpp">
       <Filter>Source\Engine\3D</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\3D\ParticleEffectSystem.cpp">
+    <ClCompile Include="Source\Engine\3D\ParticleManager.cpp">
+      <Filter>Source\Engine\3D</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\3D\ParticleTemplates.cpp">
       <Filter>Source\Engine\3D</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\Collision\Collision2D.cpp">
@@ -307,7 +313,7 @@
     <ClCompile Include="Source\Engine\3D\Model.cpp">
       <Filter>Source\Engine\3D</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Engine\3D\ParticleSystem.cpp">
+    <ClCompile Include="Source\Engine\3D\ParticleEmitter.cpp">
       <Filter>Source\Engine\3D</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\2D\Sprite.cpp">
@@ -336,7 +342,7 @@
     <ClInclude Include="Source\Engine\Math\AABB.h">
       <Filter>Source\Engine\Math</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\3D\Wind.h">
+    <ClInclude Include="Source\Engine\3D\AccelerationField.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\Math\Vector3.h">
@@ -459,6 +465,9 @@
     <ClInclude Include="Source\Application\Game\FeedbackSpec.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Application\Game\EffectTemplates.h">
+      <Filter>Source\Application\Game</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Application\Game\GameAudio.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
@@ -519,6 +528,9 @@
     <ClInclude Include="Source\Engine\Core\PipelineStateManager.h">
       <Filter>Source\Engine\Core</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\Core\BlendMode.h">
+      <Filter>Source\Engine\Core</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Engine\Graphics\Material.h">
       <Filter>Source\Engine\Graphics</Filter>
     </ClInclude>
@@ -549,7 +561,13 @@
     <ClInclude Include="Source\Engine\3D\ParticleEffectMath.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\3D\ParticleEffectSystem.h">
+    <ClInclude Include="Source\Engine\3D\ParticleManager.h">
+      <Filter>Source\Engine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\3D\ParticleTemplate.h">
+      <Filter>Source\Engine\3D</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\3D\ParticleTemplates.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\Collision\Collision2D.h">
@@ -597,6 +615,9 @@
     <ClInclude Include="Source\Engine\3D\CameraManager.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\3D\CameraHandle.h">
+      <Filter>Source\Engine\3D</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Engine\3D\DebugCamera.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
@@ -609,7 +630,7 @@
     <ClInclude Include="Source\Engine\3D\Model.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Engine\3D\ParticleSystem.h">
+    <ClInclude Include="Source\Engine\3D\ParticleEmitter.h">
       <Filter>Source\Engine\3D</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\2D\Sprite.h">
