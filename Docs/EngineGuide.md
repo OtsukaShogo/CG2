@@ -77,11 +77,31 @@ public:
 AssetFactory* assets = GetFramework()->GetAssetFactory();
 TextureHandle tex = assets->LoadTexture("Resource/uvChecker.png");
 auto sprite = assets->CreateSprite(tex);                                  // 2D
-auto model = GetFramework()->GetModelManager()->LoadModel("Resource/axis.obj");
+auto model = GetFramework()->GetModelManager()->LoadModel("Resource/Model/axis.obj");
 auto object = assets->CreateObject3d(model);                              // 3D
 Sound se = GetFramework()->GetAudio()->Load("Resource/fanfare.wav");
 GetFramework()->GetAudio()->Play(se);
 ```
+
+### モデルのファイル（OBJ・glTF・VRM）
+モデルのファイルは `Resource/Model/` にまとめます（Blender の .blend・.obj・.mtl・モデル専用のテクスチャ・.vrm など）。`LoadModel` は、拡張子で読み方を選びます。
+
+| 拡張子 | 読めるもの |
+|---|---|
+| `.obj` | 形と、mtl の 1 枚のテクスチャ |
+| `.gltf` / `.glb` | 形・マテリアル（基本の色・テクスチャ・透明の扱い・裏面を描くか）・ノードの親子・骨（スキン） |
+| `.vrm`（VRoid Studio などで書き出したもの） | `.glb` と同じ。VRM 0.x も 1.0 も、初期のカメラの方（-Z）を向くように直す |
+
+- .mtl のテクスチャは、.mtl のフォルダから探します（ほかでも使う画像は `Resource/` に置き、`map_Kd ../uvChecker.png` のように書く）。
+- 中に入っている画像（GLB・VRM）は、そのままテクスチャになります。別ファイルの画像・`.bin` は、glTF ファイルと同じフォルダから探します。
+- 骨のあるモデルは、読み込んだときの姿勢（VRoid なら T ポーズ）で描きます。アニメーション・表情（モーフ）・揺れもの（SpringBone）は、まだ使いません。
+- VRM の MToon のマテリアルは、トゥーンの陰影で描きます（光の当たり方で、明るい色と、VRM に書かれた影の色を切り替える。境目の位置・なめらかさも VRM の値）。影のテクスチャ（shadeMultiplyTexture）は、基本の色のテクスチャで代わりにします（VRoid では同じもの）。輪郭線（アウトライン）・リムライト・MatCap は、まだ描きません。
+- 置いたモデルは、詳細パネルの「Toon Shade Shift」（大きいほど明るい側が広い）と「Toon Shade Color」（影の色に掛ける色）で、影の出方を変えられます。コードでは `Object3d::SetToonShade(shift, color)` です。
+- トゥーンは、光の向きで見た目が大きく変わります。光が真上からだと、人の形の正面は影の色になります。データだけのシーンは、初期の光を「カメラの側の、右上から」にしていて、エディタの「Light」で変えられます（Ctrl+S でシーンごとに保存）。
+- 半透明（BLEND）の部分は、同じモデルの不透明な部分のあとに描きます。
+- Draco・meshopt で圧縮したファイルは読めません（圧縮なしで書き出す）。テクスチャは PNG・JPEG にする（KTX2・WebP は読めない）。
+- 読めなかったときは、球で代わりにして、ログに理由を出します。読めたときも、部分・三角形・骨の数をログに出します。
+- VRoid Studio のモデルは、1.6m なら 1.6 の高さ（このエンジンの 1 = 1m として）で、足元が原点です。
 
 ### 描く順番（Draw の中）
 ```cpp
@@ -197,7 +217,7 @@ PlacedCamera* camera = FindPlacedObject<PlacedCamera>("カメラ"); // 名前と
 | 操作 | 内容 |
 |---|---|
 | 「＋ 置く」・メニュー「配置」 | 登録した型を、ビューポートの中央の先に置く |
-| モデル（.obj）をビューポートへドラッグ | モデルを置く |
+| モデル（.obj / .gltf / .glb / .vrm）をビューポートへドラッグ | モデルを置く |
 | Delete / Ctrl+D | 消す / 複製 |
 | Ctrl+C / Ctrl+V | コピー / 貼り付け（シーンをまたいでも貼れる） |
 | 詳細パネルの一番上 | 名前を変える |
@@ -231,7 +251,7 @@ PlacedCamera* camera = FindPlacedObject<PlacedCamera>("カメラ"); // 名前と
 - `Resource/Shader` の `.hlsl` を保存すると、パイプラインを作り直します（失敗したら前のまま）。
 - 読み込み済みの画像を書き換えると、そのまま新しい画像になります。
 - `Resource/Data/Scenes/*.json` を外で書き換えると、読み直します。
-- モデル（.obj）と、配置のファイルは、ホットリロードしません（シーンに入り直すと読まれます）。
+- モデル（.obj / glTF）と、配置のファイルは、ホットリロードしません（シーンに入り直すと読まれます）。
 
 ---
 
@@ -239,6 +259,7 @@ PlacedCamera* camera = FindPlacedObject<PlacedCamera>("カメラ"); // 名前と
 - `Project/Tests/` に、`TEST_CASE(名前) { CHECK(条件); }` の形で書きます（`TestFramework.h`）。
 - テストで使うエンジンのファイルは、`CG2.Tests.vcxproj` に足します。
 - エディタの処理（元に戻す・選ぶ・置いた物・データだけのシーンの一覧・ファイルの見張り）は `EditorTests.cpp` にあります。
+- glTF の読み込み（座標の直し方・GLB・スキン・マテリアル・壊れたファイル）は `GltfTests.cpp` にあります。
 
 ---
 

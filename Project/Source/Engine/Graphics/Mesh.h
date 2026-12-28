@@ -96,6 +96,11 @@ public:
 	uint32_t GetVertexCount() const { return static_cast<uint32_t>(vertices_.size()); }
 
 	/// <summary>
+	/// 三角形の数を取得する
+	/// </summary>
+	[[nodiscard]] uint32_t GetTriangleCount() const { return static_cast<uint32_t>((indices_.empty() ? vertices_.size() : indices_.size()) / 3); }
+
+	/// <summary>
 	/// すべての頂点を囲む、軸に平行な箱（ローカル空間）を求める（エディタの選択の枠などに使う）
 	/// </summary>
 	/// <param name="outMin">箱の最小の角</param>

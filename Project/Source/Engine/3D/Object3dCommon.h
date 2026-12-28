@@ -50,6 +50,19 @@ public:
 	/// <param name="blendMode">以降の3Dオブジェクトに使うブレンドモード（既定は不透明）</param>
 	void PreDraw(BlendMode blendMode = BlendMode::kNone);
 
+	/// <summary>
+	/// モデルの部分ごとに、裏面も描くか・半透明で描くかを切り替える（Object3d の Draw の中で使う）。
+	/// 半透明は、PreDraw のブレンドモードが「なし」のときだけ、通常のアルファブレンドにする（加算などはそのまま）
+	/// </summary>
+	/// <param name="doubleSided">裏面も描くか</param>
+	/// <param name="alphaBlend">半透明として、後ろと混ぜるか</param>
+	void SetPartPipeline(bool doubleSided, bool alphaBlend);
+
+	/// <summary>
+	/// SetPartPipeline で変えたパイプラインを、PreDraw のものに戻す
+	/// </summary>
+	void RestorePartPipeline() { SetPartPipeline(false, false); }
+
 public: // ライト
 	/// <summary>
 	/// 全3Dオブジェクトで共有する平行光源を取得する（変更可能）。シーンの Initialize で色・向き・強さを設定する
@@ -104,6 +117,9 @@ private:
 	CameraManager* cameraMgr_ = nullptr;
 	Light light_; // 全3Dオブジェクトで共有する平行光源
 	D3D12_GPU_VIRTUAL_ADDRESS defaultCameraAddress_ = 0; // PreDraw でセットした、デフォルトカメラの位置の定数バッファ
+	BlendMode blendMode_ = BlendMode::kNone; // PreDraw で指定したブレンドモード
+	BlendMode boundBlendMode_ = BlendMode::kNone; // 今セットしているパイプラインのブレンドモード
+	bool boundDoubleSided_ = false;          // 今セットしているパイプラインが、裏面も描くものか
 };
 
 } // namespace Engine

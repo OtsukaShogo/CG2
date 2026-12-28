@@ -1,0 +1,39 @@
+{
+  "version": 2,
+  "scene": "Test01",
+  "objects": [
+    {
+      "name": "Sora",
+      "type": "Model",
+      "values": {
+        "Transform": {
+          "Translate": [
+            0.83258295,
+            0.022810481,
+            0.065942764
+          ],
+          "Rotate": [
+            0,
+            0,
+            0
+          ],
+          "Scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "Model": "Resource/Model/Sora.vrm",
+        "Texture": "",
+        "Color": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "Enable Lighting": true,
+        "Shininess": 40
+      }
+    }
+  ]
+}

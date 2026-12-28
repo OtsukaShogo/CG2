@@ -102,6 +102,18 @@ public:
 	Material& GetMaterial() { return material_; }
 
 	/// <summary>
+	/// トゥーンの陰影（VRM の MToon の部分）の、影の出方を変える。
+	/// shift を大きくすると明るい側が広がり、小さく（負に）すると影が広がる（0 で、モデルのまま）。
+	/// shadeColor は、モデルの影の色に掛ける色（白で、モデルのまま。明るくすると影が薄くなる）
+	/// </summary>
+	void SetToonShade(float shift, const Vector4& shadeColor) {
+		toonShadeShift_ = shift;
+		toonShadeColor_ = shadeColor;
+	}
+	[[nodiscard]] float GetToonShadeShift() const { return toonShadeShift_; }
+	[[nodiscard]] const Vector4& GetToonShadeColor() const { return toonShadeColor_; }
+
+	/// <summary>
 	/// このオブジェクトを写すカメラを固定する（CameraManager で今のカメラを切り替えても、このカメラで写す）。
 	/// 無効なハンドル（CameraHandle{}）を渡すと、カメラなし（ワールド行列のまま）になる。
 	/// 固定したカメラが削除された場合は、今のカメラで写す。デバッグカメラ使用中（F1）は、デバッグカメラで写す
@@ -131,11 +143,17 @@ public:
 	[[nodiscard]] bool IsFollowingActiveCamera() const { return followActiveCamera_; }
 
 private:
+	// 部分に分かれたモデル（glTF）を、部分ごとのマテリアルで描く
+	void DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers);
+
+private:
 	Object3dCommon* common_ = nullptr;   // 共有データ・処理（所有はしない）
 	CameraHandle camera_;                // 固定したカメラ（followActiveCamera_ が false のときだけ使う）
 	bool followActiveCamera_ = true;     // true なら、CameraManager の今のカメラで写す
 	std::shared_ptr<const Model> model_; // 参照カウント方式。ModelManagerが手放してもObject3dが生きている限りデータは解放されない
 	Material material_;
+	float toonShadeShift_ = 0.0f;                        // トゥーンの影の出方（大きいほど明るい側が広い）
+	Vector4 toonShadeColor_ = { 1.0f, 1.0f, 1.0f, 1.0f }; // トゥーンの影の色に掛ける色
 	WorldTransform worldTransform_ = { {1.0f,1.0f,1.0f},{0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f} };
 };
 

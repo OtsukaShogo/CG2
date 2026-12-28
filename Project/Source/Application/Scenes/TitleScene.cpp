@@ -11,7 +11,6 @@
 #include "Game/GameParams.h"
 #include "Game/ShooterConfig.h"
 
-#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 using namespace Engine;
 
@@ -93,17 +92,6 @@ void TitleScene::Update() {
 	ship_.SetYaw(shipYaw_);
 	backdrop_.SetFocus(Vector3{ 0.0f, kShipCenterHeight - kBobHeight * std::sin(elapsed_ * kBobSpeed), 0.0f });
 	backdrop_.Update(deltaTime);
-}
-
-void TitleScene::DrawImGui() {
-#ifdef USE_IMGUI
-	ImGui::Begin("Title");
-	ImGui::Text("W/S / Up/Down / D-pad / Left stick : Select   Space / A : Decide");
-	if (ImGui::Button("Open Demo Scene")) {
-		ChangeScene("Demo");
-	}
-	ImGui::End();
-#endif
 }
 
 void TitleScene::Draw(ID3D12GraphicsCommandList* commandList) {

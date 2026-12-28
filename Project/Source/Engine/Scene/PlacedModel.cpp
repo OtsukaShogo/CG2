@@ -25,6 +25,9 @@ void PlacedModel::OnProperties(InspectorFields& fields) {
 	fields.Color("Color", color_);
 	fields.Bool("Enable Lighting", lighting_);
 	fields.Float("Shininess", shininess_, 0.5f, 1.0f, 1000.0f);
+	// トゥーン（VRM の MToon の部分だけに効く）
+	fields.Float("Toon Shade Shift", toonShadeShift_, 0.01f, -1.0f, 1.0f);
+	fields.Color("Toon Shade Color", toonShadeColor_);
 }
 
 void PlacedModel::OnPropertiesChanged() {
@@ -67,6 +70,7 @@ void PlacedModel::Sync() const {
 	object_->SetColor(color_);
 	object_->GetMaterial().SetEnableLighting(lighting_);
 	object_->GetMaterial().GetShininess() = shininess_;
+	object_->SetToonShade(toonShadeShift_, toonShadeColor_);
 }
 
 void PlacedModel::Draw() {

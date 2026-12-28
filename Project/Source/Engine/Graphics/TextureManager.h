@@ -63,8 +63,20 @@ public:
     /// コマンドリストが開いている間（初期化中・シーンの読み込み中）に呼ぶこと
     /// </summary>
     /// <param name="filePath">読み込むテクスチャファイルのパス（UTF-8）</param>
+    /// <param name="forceSrgb">true なら、ファイルに sRGB の印がなくても、sRGB の色として読む（glTF の色のテクスチャ用）</param>
     /// <returns>読み込んだテクスチャのハンドル</returns>
-    TextureHandle LoadTexture(const std::string& filePath);
+    TextureHandle LoadTexture(const std::string& filePath, bool forceSrgb = false);
+
+    /// <summary>
+    /// メモリ上の画像（PNG・JPEG などのファイルの中身）を読み込み、GPUへ転送してSRVを作成する。
+    /// glTF（.glb / .vrm）の中に入っている画像に使う（必ず sRGB の色として読む）。同じ名前は読み込み直さずに、それを返す。
+    /// 読み込みに失敗した場合はログを出し、白テクスチャを返す
+    /// </summary>
+    /// <param name="name">テクスチャの名前（"Resource/a.vrm#image0" など。ファイルのパスと重ならないもの）</param>
+    /// <param name="data">画像のバイト列</param>
+    /// <param name="size">バイト数</param>
+    /// <returns>読み込んだテクスチャのハンドル</returns>
+    TextureHandle LoadTextureFromMemory(const std::string& name, const void* data, size_t size);
 
     /// <summary>
     /// デフォルトテクスチャ（1x1の白）を作成する。Framework初期化時に1度だけ呼ぶ
@@ -136,7 +148,19 @@ private:
     };
 
     // 画像ファイルを読み、ミップマップを作る（失敗したら false）
-    [[nodiscard]] static bool LoadImageFile(const std::string& filePath, DirectX::ScratchImage& outImage);
+    [[nodiscard]] static bool LoadImageFile(const std::string& filePath, DirectX::ScratchImage& outImage, bool forceSrgb);
+
+    // 画像を sRGB の形式にする（sRGB の形式がないものは、そのまま）
+    static void ForceSrgb(DirectX::ScratchImage& image);
+
+    // メモリ上の画像を読み、ミップマップを作る（失敗したら false）
+    [[nodiscard]] static bool LoadImageMemory(const void* data, size_t size, DirectX::ScratchImage& outImage);
+
+    // ミップマップを作る（作れなければ、そのまま使う）
+    static void GenerateMips(DirectX::ScratchImage& image, DirectX::ScratchImage& outImage);
+
+    // 読み込んだ画像を key の名前で登録して、GPU へ転送する（読み込めなかった場合は、白テクスチャとして登録する）
+    TextureHandle RegisterImage(const std::string& key, const std::string& displayName, bool loaded, const DirectX::ScratchImage& image);
 
     // 画像データからテクスチャリソースを作ってアップロードし、SRVを作成して textureData に書き込む
     void CreateTextureData(TextureData& textureData, const DirectX::ScratchImage& image);

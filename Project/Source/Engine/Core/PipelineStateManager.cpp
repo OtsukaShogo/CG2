@@ -284,8 +284,8 @@ void PipelineStateManager::CreateGraphicsPipeline(
 	ID3D12RootSignature* rootSignature,
 	D3D12_PRIMITIVE_TOPOLOGY_TYPE topologyType)
 {
-	// 既にあるなら何もしない
-	if (pipelineStates_.contains(name)) {
+	// 既にあるなら何もしない（シェーダーの読み直し中は、作り直して差し替える）
+	if (!replacingPipelines_ && pipelineStates_.contains(name)) {
 		return;
 	}
 
@@ -348,6 +348,22 @@ void PipelineStateManager::CreateObject3DPipeline(ID3D12Device* device, ShaderMa
 			inputLayout,
 			MakeBlendDesc(blendMode),
 			rasterDesc,
+			depthDesc,
+			DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
+			DXGI_FORMAT_D24_UNORM_S8_UINT
+		);
+
+		// 裏面も描くもの（髪・スカートなど、薄い板で作られたところ用）
+		D3D12_RASTERIZER_DESC doubleSidedDesc = rasterDesc;
+		doubleSidedDesc.CullMode = D3D12_CULL_MODE_NONE;
+		CreateGraphicsPipeline(
+			MakePipelineName(kObject3DDoubleSided, blendMode),
+			device,
+			vs,
+			ps,
+			inputLayout,
+			MakeBlendDesc(blendMode),
+			doubleSidedDesc,
 			depthDesc,
 			DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
 			DXGI_FORMAT_D24_UNORM_S8_UINT
@@ -513,13 +529,22 @@ bool PipelineStateManager::ReloadShaders(ID3D12Device* device, ShaderManager* sh
 		return false;
 	}
 
+	// 作り直して、前のパイプラインと差し替える（呼ぶ側で、GPU が前のものを使い終わるのを待っている）
+	replacingPipelines_ = true;
 	CreateObject3DPipeline(device, shaderMgr);
 	CreateSpritePipeline(device, shaderMgr);
 	CreateParticlePipeline(device, shaderMgr);
 	if (debugLineCreated_) {
 		CreateDebugLinePipeline(device, shaderMgr);
 	}
+	replacingPipelines_ = false;
 	return true;
+}
+
+void PipelineStateManager::SetObject3DPipelineState(ID3D12GraphicsCommandList* commandList, BlendMode blendMode, bool doubleSided) {
+	auto* pso = GetPipelineState(MakePipelineName(doubleSided ? kObject3DDoubleSided : kObject3D, blendMode));
+	assert(pso != nullptr);
+	commandList->SetPipelineState(pso);
 }
 
 void PipelineStateManager::SetDebugLinePipeline(ID3D12GraphicsCommandList* commandList, bool depthTest) {

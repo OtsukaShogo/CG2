@@ -48,9 +48,12 @@ void Game::OnUpdate() {
 }
 
 void Game::OnDrawImGui() {
-	// 開発用の画面: 調整値の変更・保存（どのシーンでも出す。ImGui のないビルドでは、何も出さない）。
+	// 開発用の画面: 調整値の変更・保存（ゲームのシーン（チュートリアル・ゲーム）のときだけ出す。ImGui のないビルドでは、何も出さない）。
 	// シーンの切り替えは、エディタのメニュー「シーン」で行う
-	(void)paramsEditor_.Draw(gameParams_, Shooter::Config::kGameParamsPath, GetDeltaTime());
+	const std::string& scene = GetSceneManager()->GetCurrentSceneName();
+	if (scene == "Game" || scene == "Tutorial") {
+		(void)paramsEditor_.Draw(gameParams_, Shooter::Config::kGameParamsPath, GetDeltaTime());
+	}
 }
 
 void Game::OnFinalize() {

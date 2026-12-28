@@ -925,7 +925,7 @@ void EditorManager::AcceptViewportDrop([[maybe_unused]] float x, [[maybe_unused]
 			outliner_.SetSelected(placed);
 			DebugUtil::Log("[Editor] 置きました: " + placed->GetName() + "（" + path + "）\n");
 		} else {
-			DebugUtil::Log("[Editor] ビューポートに置けるのは、モデル（.obj）だけです: " + path + "\n");
+			DebugUtil::Log("[Editor] ビューポートに置けるのは、モデル（.obj / .gltf / .glb / .vrm）だけです: " + path + "\n");
 		}
 	}
 	ImGui::EndDragDropTarget();

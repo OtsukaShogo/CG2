@@ -1,6 +1,8 @@
 #include "AssetFactory.h"
 #include "Core/DirectXCommon.h"
+#include "Asset/GltfLoader.h"
 #include <cassert>
+#include <cctype>
 
 namespace Engine {
 
@@ -11,6 +13,19 @@ void AssetFactory::Initialize(DirectXCommon* dx, TextureManager* textureManager)
 }
 
 std::shared_ptr<Model> AssetFactory::CreateModel(const std::string& directoryPath, const std::string& filename) {
+    // 拡張子で、読み方を選ぶ（.gltf / .glb / .vrm は glTF、それ以外は OBJ）
+    std::string extension;
+    const size_t dot = filename.find_last_of('.');
+    if (dot != std::string::npos) {
+        extension = filename.substr(dot);
+        for (char& c : extension) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+    }
+    if (IsGltfExtension(extension)) {
+        const std::string filePath = directoryPath.empty() ? filename : directoryPath + "/" + filename;
+        return Model::CreateFromGltf(filePath, device_, textureManager_);
+    }
     return Model::CreateFromObj(directoryPath, filename, device_, textureManager_);
 }
 

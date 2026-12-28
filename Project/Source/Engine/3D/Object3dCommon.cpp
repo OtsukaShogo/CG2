@@ -31,6 +31,9 @@ void Object3dCommon::PreDraw(BlendMode blendMode) {
 	ConstantBufferAllocator& constantBuffers = *frameContext_->constantBuffers;
 
 	psoMgr_->SetPipeline(commandList, PipelineStateManager::kObject3D, blendMode);
+	blendMode_ = blendMode;
+	boundBlendMode_ = blendMode;
+	boundDoubleSided_ = false;
 
 	// ライト(b1)とデフォルトカメラ(b2)は、ほとんどのオブジェクトで同じなので、ここで1度だけセットする
 	// （別のカメラを設定した Object3d は、描くときだけ差し替える）
@@ -39,6 +42,16 @@ void Object3dCommon::PreDraw(BlendMode blendMode) {
 	defaultCameraAddress_ = GetDefaultCamera()->GetCameraAddress(constantBuffers);
 	commandList->SetGraphicsRootConstantBufferView(
 		static_cast<UINT>(PipelineStateManager::RootParameter::kCamera), defaultCameraAddress_);
+}
+
+void Object3dCommon::SetPartPipeline(bool doubleSided, bool alphaBlend) {
+	const BlendMode blendMode = (alphaBlend && blendMode_ == BlendMode::kNone) ? BlendMode::kNormal : blendMode_;
+	if (blendMode == boundBlendMode_ && doubleSided == boundDoubleSided_) {
+		return; // 同じなら、積み直さない
+	}
+	psoMgr_->SetObject3DPipelineState(frameContext_->commandList, blendMode, doubleSided);
+	boundBlendMode_ = blendMode;
+	boundDoubleSided_ = doubleSided;
 }
 
 D3D12_GPU_VIRTUAL_ADDRESS Object3dCommon::GetLightAddress() const {

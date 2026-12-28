@@ -7,15 +7,21 @@ struct Material
 {
     float32_t4 color;
     int32_t enableLighting;
+    float32_t alphaCutoff;  // テクスチャのアルファが、この値以下のところを描かない（-1 で、すべて描く）
     float32_t4x4 uvTransform;
     float32_t shininess;
     float32_t rimPower;     // リムライト（輪郭の光）の鋭さ
     float32_t rimStrength;  // リムライトの強さ（0 で、リムライトなし）
-    float32_t rimPad;
+    float32_t specularStrength; // 鏡面反射（ハイライト）の強さ（0 で、ハイライトなし）
     float32_t4 rimColor;    // リムライトの色
     float32_t edgeWidth;    // 面の端の光の太さ（画面のピクセル。0 で、端の光なし）
     float32_t3 edgePad;
     float32_t4 edgeColor;   // 面の端の光の色
+    float32_t4 shadeColor;  // トゥーンの影の色
+    float32_t toonShadeMin; // トゥーン: 光の当たり方（-1〜1）がこれ以下なら、影の色
+    float32_t toonShadeMax; // トゥーン: 光の当たり方がこれ以上なら、明るい色
+    int32_t toonEnabled;    // 1 なら、トゥーンの陰影で描く
+    int32_t toonShadeTexture; // 1 なら、影の色にテクスチャの色を掛ける
 };
 
 ConstantBuffer<Material> gMaterial : register(b0);
@@ -41,24 +47,30 @@ struct PixelShaderOutput
     float32_t4 color : SV_TARGET0;
 };
 
-PixelShaderOutput main(VertexShaderOutput input)
+PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFace)
 {
     PixelShaderOutput output;
+    // 裏面も描く部分（髪・スカートなど）は、裏側から見たとき、法線を裏返して、光の当たり方を表と同じにする
+    input.normal = isFrontFace ? input.normal : -input.normal;
     float32_t4 transformedUV = mul(float32_t4(input.texcoord, 0.0f, 1.0f), gMaterial.uvTransform);
     float32_t4 textureColor = gTexture.Sample(gSampler, transformedUV.xy);
 
-    // テクスチャのアルファが0.5以下（0を含む）の場合、Depth書き込み・色合成を行わずPixelを棄却する
-    if (textureColor.a <= 0.5f)
-    {
-        discard;
-    }
-    
-    if (textureColor.a == 0.0f)
+    // テクスチャのアルファが alphaCutoff 以下（初期値 0.5）の場合、Depth書き込み・色合成を行わずPixelを棄却する
+    if (textureColor.a <= gMaterial.alphaCutoff)
     {
         discard;
     }
 
-    if (gMaterial.enableLighting != 0)
+    if (gMaterial.enableLighting != 0 && gMaterial.toonEnabled != 0)
+    { // トゥーン（VRM の MToon に近い描き方）: 光の当たり方で、明るい色と影の色を切り替える（境目はなめらかに）
+        float NdotL = dot(normalize(input.normal), normalize(-gDirectionalLight.direction));
+        float shading = saturate((NdotL - gMaterial.toonShadeMin) / max(gMaterial.toonShadeMax - gMaterial.toonShadeMin, 1.0e-4f));
+        float32_t3 litColor = gMaterial.color.rgb * textureColor.rgb;
+        float32_t3 shadeRgb = gMaterial.shadeColor.rgb * (gMaterial.toonShadeTexture != 0 ? textureColor.rgb : float32_t3(1.0f, 1.0f, 1.0f));
+        output.color.rgb = lerp(shadeRgb, litColor, shading) * gDirectionalLight.color.rgb * gDirectionalLight.intensity;
+        output.color.a = gMaterial.color.a * textureColor.a;
+    }
+    else if (gMaterial.enableLighting != 0)
     { // Lightingする場合
         // half lambert
         float NdotL = dot(normalize(input.normal), normalize(-gDirectionalLight.direction));
@@ -73,7 +85,7 @@ PixelShaderOutput main(VertexShaderOutput input)
         float32_t3 diffuse = gMaterial.color.rgb * textureColor.rgb * gDirectionalLight.color.rgb * cos * gDirectionalLight.intensity;
         
         //鏡面反射
-        float32_t3 specular = gDirectionalLight.color.rgb * gDirectionalLight.intensity * specularPow * float32_t3(1.0f, 1.0f, 1.0f);
+        float32_t3 specular = gDirectionalLight.color.rgb * gDirectionalLight.intensity * specularPow * gMaterial.specularStrength;
         
         //拡散反射+鏡面反射
         output.color.rgb = diffuse + specular;
@@ -109,8 +121,8 @@ PixelShaderOutput main(VertexShaderOutput input)
         output.color.rgb += gMaterial.rimColor.rgb * rim;
     }
 
-    // 合成後のアルファが0の場合もPixelを棄却する
-    if (output.color.a == 0.0f)
+    // 合成後のアルファが0の場合もPixelを棄却する（alphaCutoff が負 = 不透明として描くときは、アルファを使わない）
+    if (output.color.a == 0.0f && gMaterial.alphaCutoff >= 0.0f)
     {
         discard;
     }

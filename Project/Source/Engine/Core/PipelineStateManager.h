@@ -18,6 +18,7 @@ class PipelineStateManager {
 public:
     // PSO名
     static constexpr const char* kObject3D = "Object3D";
+    static constexpr const char* kObject3DDoubleSided = "Object3DDoubleSided"; // Object3D の、裏面も描くもの（glTF の doubleSided のマテリアル用）
     static constexpr const char* kSprite   = "Sprite";
     static constexpr const char* kParticle = "Particle";
     static constexpr const char* kDebugLine = "DebugLine";           // デバッグ線（常に手前）
@@ -110,6 +111,15 @@ public:
     [[nodiscard]] ID3D12PipelineState* GetPipelineState(const std::string& name) const;
 
     /// <summary>
+    /// Object3D の PSO だけを差し替える（ルートシグネチャと、積んだ定数バッファはそのまま）。
+    /// 1つのモデルの中で、部分ごとに裏面を描くか・半透明にするかを変えるときに使う
+    /// </summary>
+    /// <param name="commandList">コマンドリスト</param>
+    /// <param name="blendMode">ブレンドモード</param>
+    /// <param name="doubleSided">裏面も描くか</param>
+    void SetObject3DPipelineState(ID3D12GraphicsCommandList* commandList, BlendMode blendMode, bool doubleSided);
+
+    /// <summary>
     /// 共通のルートシグネチャを取得する
     /// </summary>
     /// <returns>共通ルートシグネチャ</returns>
@@ -166,6 +176,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> particleRootSignature_;
     std::unordered_map<std::string, Microsoft::WRL::ComPtr<ID3D12PipelineState>> pipelineStates_;
     bool debugLineCreated_ = false; // デバッグ線のパイプラインを作ったか（作り直すときに使う）
+    bool replacingPipelines_ = false; // シェーダーの読み直し中か（同じ名前のパイプラインを、作り直して差し替える）
 };
 
 } // namespace Engine

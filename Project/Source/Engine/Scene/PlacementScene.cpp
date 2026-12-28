@@ -3,6 +3,8 @@
 #include "PlacedCamera.h"
 #include "Core/Framework.h"
 #include "3D/CameraManager.h"
+#include "3D/Object3dCommon.h"
+#include "Math/Vector3.h"
 
 namespace Engine {
 
@@ -12,6 +14,9 @@ namespace {
 const Vector3 kDefaultCameraTranslate = { 0.0f, 6.0f, -15.0f };
 const Vector3 kDefaultCameraRotate = { 0.35f, 0.0f, 0.0f };
 
+// 光の向き（カメラの後ろの、少し右の上から当てる。人の形のモデルの正面が明るくなるように）
+const Vector3 kLightDirection = { -0.3f, -0.6f, 0.75f };
+
 } // namespace
 
 void PlacementScene::Initialize() {
@@ -19,6 +24,11 @@ void PlacementScene::Initialize() {
 	camera_ = cameras->CreateCamera("Placement");
 	cameras->SetActiveCamera(camera_);
 	ApplyCamera();
+
+	// 光（エディタの「Light」で変えられ、Ctrl+S でシーンごとに保存される）
+	Light& light = GetFramework()->GetObject3dCommon()->GetLight();
+	light.GetDirectionalLight()->direction = Normalize(kLightDirection);
+	AddToEditor("DirectionalLight", &light, "Light");
 }
 
 void PlacementScene::ApplyCamera() {

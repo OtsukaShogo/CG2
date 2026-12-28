@@ -19,7 +19,6 @@ public:
 
 	void Initialize() override;
 	void Update() override;
-	void DrawImGui() override;
 	void Draw(ID3D12GraphicsCommandList* commandList) override;
 	void Finalize() override;
 

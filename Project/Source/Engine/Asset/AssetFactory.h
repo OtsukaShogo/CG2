@@ -50,11 +50,11 @@ public:
     [[nodiscard]] TextureManager* GetTextureManager() const { return textureManager_; }
 
     /// <summary>
-    /// objファイルを読み込んで、複数の3Dオブジェクトで共有するモデルを生成する。
+    /// モデルのファイル（.obj / .gltf / .glb / .vrm）を読み込んで、複数の3Dオブジェクトで共有するモデルを生成する。
     /// 呼ぶたびに新しく作るので、通常は ModelManager::LoadModel を使う（同じファイルを1つにまとめられる）
     /// </summary>
-    /// <param name="directoryPath">objファイルが存在するディレクトリパス</param>
-    /// <param name="filename">読み込むobjファイル名</param>
+    /// <param name="directoryPath">モデルのファイルが存在するディレクトリパス</param>
+    /// <param name="filename">読み込むファイル名（拡張子で読み方を選ぶ）</param>
     /// <returns>生成したモデルデータ</returns>
     [[nodiscard]] std::shared_ptr<Model> CreateModel(const std::string& directoryPath, const std::string& filename);
 

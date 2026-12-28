@@ -51,6 +51,8 @@ private:
 	Vector4 color_ = { 1.0f, 1.0f, 1.0f, 1.0f };
 	bool lighting_ = true;
 	float shininess_ = 40.0f;
+	float toonShadeShift_ = 0.0f;                        // トゥーン（VRM）の影の出方。大きいほど明るい側が広い
+	Vector4 toonShadeColor_ = { 1.0f, 1.0f, 1.0f, 1.0f }; // トゥーン（VRM）の影の色に掛ける色
 
 	std::string loadedModelPath_;
 	std::string loadedTexturePath_;

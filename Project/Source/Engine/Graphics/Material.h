@@ -22,25 +22,36 @@ public:
     struct ConstantData {
         Vector4   color          = { 1.0f, 1.0f, 1.0f, 1.0f };
         int32_t   enableLighting = 1;
-        float     pad[3]         = {};  // float4x4 を 16byte 境界に揃えるためのパディング
+        float     alphaCutoff    = 0.5f; // テクスチャのアルファが、この値以下のところを描かない（-1 で、すべて描く）
+        float     pad[2]         = {};  // float4x4 を 16byte 境界に揃えるためのパディング
         Matrix4x4 uvTransform   = {};
         float     shininess     = 40.0f; // 光沢度（大きいほどハイライトが小さく鋭くなる）
         float     rimPower      = 2.0f;  // リムライト（輪郭の光）の鋭さ（大きいほど、光が輪郭の近くだけに細く出る）
         float     rimStrength   = 0.0f;  // リムライトの強さ（0 で、リムライトなし）
-        float     rimPad        = 0.0f;  // Vector4 を 16byte 境界に揃えるためのパディング
+        float     specularStrength = 1.0f; // 鏡面反射（ハイライト）の強さ（0 で、ハイライトなし）
         Vector4   rimColor      = { 1.0f, 1.0f, 1.0f, 1.0f }; // リムライトの色
         float     edgeWidth     = 0.0f;  // 面の端の光の太さ（画面のピクセル。0 で、端の光なし）
         float     edgePad[3]    = {};    // Vector4 を 16byte 境界に揃えるためのパディング
         Vector4   edgeColor     = { 1.0f, 1.0f, 1.0f, 1.0f }; // 面の端の光の色
+        Vector4   shadeColor    = { 1.0f, 1.0f, 1.0f, 1.0f }; // トゥーンの影の色
+        float     toonShadeMin  = 0.0f;  // トゥーン: 光の当たり方（-1〜1）がこれ以下なら、影の色
+        float     toonShadeMax  = 0.1f;  // トゥーン: 光の当たり方がこれ以上なら、明るい色
+        int32_t   toonEnabled   = 0;     // 1 なら、トゥーンの陰影で描く（ライティングするときだけ）
+        int32_t   toonShadeTexture = 1;  // 1 なら、影の色にテクスチャの色を掛ける
     };
     // シェーダー（Object3d.PS.hlsl の Material）の並びと、同じ位置にあること（HLSL の定数バッファは 16byte 単位で詰める）
+    static_assert(offsetof(ConstantData, alphaCutoff) == 20, "Material の並びが、シェーダーと合わない");
     static_assert(offsetof(ConstantData, uvTransform) == 32, "Material の並びが、シェーダーと合わない");
     static_assert(offsetof(ConstantData, shininess) == 96, "Material の並びが、シェーダーと合わない");
     static_assert(offsetof(ConstantData, rimPower) == 100, "Material の並びが、シェーダーと合わない");
     static_assert(offsetof(ConstantData, rimStrength) == 104, "Material の並びが、シェーダーと合わない");
+    static_assert(offsetof(ConstantData, specularStrength) == 108, "Material の並びが、シェーダーと合わない");
     static_assert(offsetof(ConstantData, rimColor) == 112, "Material の並びが、シェーダーと合わない");
     static_assert(offsetof(ConstantData, edgeWidth) == 128, "Material の並びが、シェーダーと合わない");
     static_assert(offsetof(ConstantData, edgeColor) == 144, "Material の並びが、シェーダーと合わない");
+    static_assert(offsetof(ConstantData, shadeColor) == 160, "Material の並びが、シェーダーと合わない");
+    static_assert(offsetof(ConstantData, toonShadeMin) == 176, "Material の並びが、シェーダーと合わない");
+    static_assert(offsetof(ConstantData, toonShadeTexture) == 188, "Material の並びが、シェーダーと合わない");
 
 public:
     /// <summary>
@@ -111,6 +122,41 @@ public:
     /// <returns>光沢度</returns>
     float& GetShininess() { return materialData_.shininess; }
     [[nodiscard]] float GetShininess() const { return materialData_.shininess; }
+
+    /// <summary>
+    /// 鏡面反射（ハイライト）の強さを設定する（1 が今までどおり、0 でハイライトなし）
+    /// </summary>
+    void SetSpecularStrength(float strength) { materialData_.specularStrength = strength; }
+    [[nodiscard]] float GetSpecularStrength() const { return materialData_.specularStrength; }
+
+    /// <summary>
+    /// テクスチャのアルファが、この値以下のところを描かないようにする（初期値 0.5。-1 で、すべて描く）
+    /// </summary>
+    void SetAlphaCutoff(float cutoff) { materialData_.alphaCutoff = cutoff; }
+    [[nodiscard]] float GetAlphaCutoff() const { return materialData_.alphaCutoff; }
+
+    /// <summary>
+    /// 定数バッファへ送るデータ（コピーして一部を変え、BindData で使う）
+    /// </summary>
+    [[nodiscard]] const ConstantData& GetConstantData() const { return materialData_; }
+
+    /// <summary>
+    /// 今のテクスチャの GPU ハンドル
+    /// </summary>
+    [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE GetTextureHandle() const { return textureSrvHandleGPU_; }
+
+    /// <summary>
+    /// マテリアルの値とテクスチャを、直接指定してコマンドリストに積む（1つのモデルの中で、部分ごとに色やテクスチャを変えるとき用）
+    /// </summary>
+    /// <param name="commandList">コマンドリスト</param>
+    /// <param name="constantBuffers">定数バッファの切り出し元</param>
+    /// <param name="data">マテリアルの値</param>
+    /// <param name="texture">テクスチャの GPU ハンドル</param>
+    static void BindData(
+        ID3D12GraphicsCommandList* commandList,
+        ConstantBufferAllocator& constantBuffers,
+        const ConstantData& data,
+        D3D12_GPU_DESCRIPTOR_HANDLE texture);
 
     /// <summary>
     /// リムライト（輪郭の光）を設定する。カメラから見て、面が横を向いているところ（輪郭）ほど、color で明るく光る。

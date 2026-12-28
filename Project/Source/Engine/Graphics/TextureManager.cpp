@@ -80,7 +80,16 @@ void TextureManager::CreateDefaultTextures() {
     whiteHandle_ = MakeHandle(whiteTexture_);
 }
 
-bool TextureManager::LoadImageFile(const std::string& filePath, DirectX::ScratchImage& outImage) {
+void TextureManager::ForceSrgb(DirectX::ScratchImage& image) {
+    // 色の画像として、sRGB で読む（読み込みでは WIC_FLAGS_FORCE_SRGB が効かず、sRGB の印がない PNG は、リニアとして読まれるため）
+    const DXGI_FORMAT format = image.GetMetadata().format;
+    const DXGI_FORMAT srgb = DirectX::MakeSRGB(format);
+    if (srgb != format) {
+        image.OverrideFormat(srgb);
+    }
+}
+
+bool TextureManager::LoadImageFile(const std::string& filePath, DirectX::ScratchImage& outImage, bool forceSrgb) {
     // 画像読み込み（UTF-8 のパスをワイド文字へ変換して、日本語パスにも対応する）
     const std::wstring pathW = ConvertString(filePath);
     DirectX::ScratchImage image{};
@@ -88,17 +97,37 @@ bool TextureManager::LoadImageFile(const std::string& filePath, DirectX::Scratch
     if (FAILED(hr)) {
         return false;
     }
-
-    // ミップマップ生成（失敗した場合はミップなしのまま使う）
-    DirectX::ScratchImage mipImages{};
-    hr = DirectX::GenerateMipMaps(
-        image.GetImages(), image.GetImageCount(), image.GetMetadata(),
-        DirectX::TEX_FILTER_SRGB, 0, mipImages);
-    outImage = SUCCEEDED(hr) ? std::move(mipImages) : std::move(image);
+    if (forceSrgb) {
+        ForceSrgb(image);
+    }
+    GenerateMips(image, outImage);
     return true;
 }
 
-TextureHandle TextureManager::LoadTexture(const std::string& filePath) {
+bool TextureManager::LoadImageMemory(const void* data, size_t size, DirectX::ScratchImage& outImage) {
+    if (data == nullptr || size == 0) {
+        return false;
+    }
+    DirectX::ScratchImage image{};
+    HRESULT hr = DirectX::LoadFromWICMemory(data, size, DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
+    if (FAILED(hr)) {
+        return false;
+    }
+    ForceSrgb(image); // glTF の色のテクスチャは、必ず sRGB
+    GenerateMips(image, outImage);
+    return true;
+}
+
+void TextureManager::GenerateMips(DirectX::ScratchImage& image, DirectX::ScratchImage& outImage) {
+    // ミップマップ生成（失敗した場合はミップなしのまま使う）
+    DirectX::ScratchImage mipImages{};
+    HRESULT hr = DirectX::GenerateMipMaps(
+        image.GetImages(), image.GetImageCount(), image.GetMetadata(),
+        DirectX::TEX_FILTER_SRGB, 0, mipImages);
+    outImage = SUCCEEDED(hr) ? std::move(mipImages) : std::move(image);
+}
+
+TextureHandle TextureManager::LoadTexture(const std::string& filePath, bool forceSrgb) {
     const std::string key = MakeKey(filePath);
 
     // 読み込み済みテクスチャを検索
@@ -110,9 +139,26 @@ TextureHandle TextureManager::LoadTexture(const std::string& filePath) {
     assert(srvManager_->CanAllocate());
 
     DirectX::ScratchImage image{};
-    if (!LoadImageFile(filePath, image)) {
-        DebugUtil::Log("[TextureManager] テクスチャの読み込みに失敗しました: " + filePath + "\n");
-        // 同じパスを何度も読み直さないよう、白テクスチャとして登録しておく
+    const bool loaded = LoadImageFile(filePath, image, forceSrgb);
+    return RegisterImage(key, filePath, loaded, image);
+}
+
+TextureHandle TextureManager::LoadTextureFromMemory(const std::string& name, const void* data, size_t size) {
+    const std::string key = MakeKey(name);
+    if (textureDatas_.contains(key)) {
+        return MakeHandle(textureDatas_.at(key));
+    }
+    assert(srvManager_->CanAllocate());
+
+    DirectX::ScratchImage image{};
+    const bool loaded = LoadImageMemory(data, size, image);
+    return RegisterImage(key, name, loaded, image);
+}
+
+TextureHandle TextureManager::RegisterImage(const std::string& key, const std::string& displayName, bool loaded, const DirectX::ScratchImage& image) {
+    if (!loaded) {
+        DebugUtil::Log("[TextureManager] テクスチャの読み込みに失敗しました: " + displayName + "\n");
+        // 同じ名前を何度も読み直さないよう、白テクスチャとして登録しておく
         TextureData fallback = whiteTexture_;
         fallback.isFallback = true;
         textureDatas_[key] = fallback;
@@ -151,7 +197,7 @@ bool TextureManager::ReloadTexture(const std::string& filePath) {
         return false;
     }
     DirectX::ScratchImage image{};
-    if (!LoadImageFile(filePath, image)) {
+    if (!LoadImageFile(filePath, image, false)) {
         DebugUtil::Log("[TextureManager] テクスチャを読み直せませんでした（前の画像のまま）: " + filePath + "\n");
         return false;
     }

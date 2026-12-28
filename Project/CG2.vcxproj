@@ -167,6 +167,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\Audio\SoundThrottle.cpp" />
     <ClCompile Include="Source\Engine\Audio\SoundPlayer.cpp" />
     <ClCompile Include="Source\Engine\Asset\AssetFactory.cpp" />
+    <ClCompile Include="Source\Engine\Asset\GltfLoader.cpp" />
     <ClCompile Include="Source\Engine\Asset\ModelManager.cpp" />
     <ClCompile Include="Source\Engine\Graphics\AssetPath.cpp" />
     <ClCompile Include="Source\Engine\3D\Camera.cpp" />
@@ -287,6 +288,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Audio\SoundThrottle.h" />
     <ClInclude Include="Source\Engine\Audio\SoundPlayer.h" />
     <ClInclude Include="Source\Engine\Asset\AssetFactory.h" />
+    <ClInclude Include="Source\Engine\Asset\GltfLoader.h" />
     <ClInclude Include="Source\Engine\Asset\ModelManager.h" />
     <ClInclude Include="Source\Engine\Graphics\AssetPath.h" />
     <ClInclude Include="Source\Engine\3D\Camera.h" />

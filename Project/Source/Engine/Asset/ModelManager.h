@@ -40,11 +40,11 @@ public:
 	void Finalize();
 
 	/// <summary>
-	/// objファイルを読み込んで登録し、そのモデルを返す。読み込み済みなら、読み込まずにそれを返す。
+	/// モデルのファイル（.obj / .gltf / .glb / .vrm）を読み込んで登録し、そのモデルを返す。読み込み済みなら、読み込まずにそれを返す。
 	/// 読み込みに失敗した場合はログを出し、球のモデルで代用する（nullptrは返さない）。
 	/// mtlで指定されたテクスチャもGPUへ転送するので、シーンの Initialize（またはゲームの OnInitialize）の中で呼ぶこと
 	/// </summary>
-	/// <param name="filePath">objファイルのパス（例: "Resource/plane.obj"。UTF-8）</param>
+	/// <param name="filePath">モデルのファイルのパス（例: "Resource/Model/plane.obj"、"Resource/Model/Chara.vrm"。UTF-8）</param>
 	/// <returns>読み込んだモデル</returns>
 	std::shared_ptr<Model> LoadModel(const std::string& filePath);
 
@@ -76,7 +76,7 @@ public:
 	[[nodiscard]] std::unique_ptr<Object3d> CreateObject3d(PrimitiveType type);
 
 	/// <summary>
-	/// 読み込み済みのobjモデルの数を取得する（基本図形は含まない。確認用）
+	/// 読み込み済みのファイルのモデルの数を取得する（基本図形は含まない。確認用）
 	/// </summary>
 	[[nodiscard]] size_t GetLoadedModelCount() const { return models_.size(); }
 

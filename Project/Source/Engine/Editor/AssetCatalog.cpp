@@ -26,7 +26,7 @@ AssetKind KindOf(const std::filesystem::path& path) {
 		return AssetKind::kFolder;
 	}
 	const std::string extension = LowerExtension(path);
-	if (extension == ".obj") {
+	if (extension == ".obj" || extension == ".gltf" || extension == ".glb" || extension == ".vrm") {
 		return AssetKind::kModel;
 	}
 	if (extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".bmp" || extension == ".dds") {
@@ -60,7 +60,7 @@ const char* KindName(AssetKind kind) {
 const char* KindBadge(AssetKind kind) {
 	switch (kind) {
 	case AssetKind::kFolder: return "DIR";
-	case AssetKind::kModel: return "OBJ";
+	case AssetKind::kModel: return "3D";
 	case AssetKind::kTexture: return "IMG";
 	case AssetKind::kSound: return "SND";
 	case AssetKind::kJson: return "JSON";

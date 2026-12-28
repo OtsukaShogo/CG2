@@ -25,8 +25,16 @@ void Material::SetColor(const Vector4& color) {
 
 // マテリアルの定数バッファ（描画ごとに切り出して書き込む）とテクスチャを、それぞれ対応するルートパラメータにセットする
 void Material::Bind(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers) {
-    commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kMaterial), constantBuffers.Upload(materialData_));
-    commandList->SetGraphicsRootDescriptorTable(static_cast<UINT>(PipelineStateManager::RootParameter::kTexture), textureSrvHandleGPU_);
+    BindData(commandList, constantBuffers, materialData_, textureSrvHandleGPU_);
+}
+
+void Material::BindData(
+    ID3D12GraphicsCommandList* commandList,
+    ConstantBufferAllocator& constantBuffers,
+    const ConstantData& data,
+    D3D12_GPU_DESCRIPTOR_HANDLE texture) {
+    commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kMaterial), constantBuffers.Upload(data));
+    commandList->SetGraphicsRootDescriptorTable(static_cast<UINT>(PipelineStateManager::RootParameter::kTexture), texture);
 }
 
 bool Material::LoadMaterialTemplateFile(const std::string& directoryPath, const std::string& filename) {

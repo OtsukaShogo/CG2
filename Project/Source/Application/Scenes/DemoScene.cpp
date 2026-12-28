@@ -270,7 +270,7 @@ void DemoScene::DrawImGui() {
 			switch (debrisShape_) {
 			case 0: particleMgr->SetParticleGroupPrimitive(debris, PrimitiveType::kBox); break;
 			case 1: particleMgr->SetParticleGroupPrimitive(debris, PrimitiveType::kSphere); break;
-			default: particleMgr->SetParticleGroupModel(debris, "Resource/axis.obj"); break;
+			default: particleMgr->SetParticleGroupModel(debris, "Resource/Model/axis.obj"); break;
 			}
 		}
 		ImGui::Text("Particles: %zu", particleMgr->GetParticleCount(kTemplateGroups[selectedTemplate_]));

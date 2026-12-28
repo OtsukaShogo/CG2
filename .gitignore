@@ -76,6 +76,8 @@ StyleCopReport.xml
 *.ilk
 *.meta
 *.obj
+# モデルの .obj は、ビルドでできる .obj と違うので、リポジトリに入れる
+!Project/Resource/**/*.obj
 *.iobj
 *.pch
 *.pdb

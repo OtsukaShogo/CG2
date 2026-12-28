@@ -31,7 +31,7 @@ using ParticleUpdater = std::function<void(Particle& particle, float deltaTime)>
 
 /// <summary>
 /// パーティクルのテンプレート（見た目 + 出し方の初期値 + 動き）。ただの値なので、コピーして一部を変えて使う。
-/// 例: ParticleTemplate t = ParticleTemplates::Debris(); t.appearance.modelFilePath = "Resource/rock.obj";
+/// 例: ParticleTemplate t = ParticleTemplates::Debris(); t.appearance.modelFilePath = "Resource/Model/rock.obj";
 /// </summary>
 struct ParticleTemplate {
 	ParticleAppearance appearance; //!< 見た目（グループ）
