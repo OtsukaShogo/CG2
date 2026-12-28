@@ -80,6 +80,24 @@ void TextureManager::CreateDefaultTextures() {
     whiteHandle_ = MakeHandle(whiteTexture_);
 }
 
+bool TextureManager::LoadImageFile(const std::string& filePath, DirectX::ScratchImage& outImage) {
+    // 画像読み込み（UTF-8 のパスをワイド文字へ変換して、日本語パスにも対応する）
+    const std::wstring pathW = ConvertString(filePath);
+    DirectX::ScratchImage image{};
+    HRESULT hr = DirectX::LoadFromWICFile(pathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
+    if (FAILED(hr)) {
+        return false;
+    }
+
+    // ミップマップ生成（失敗した場合はミップなしのまま使う）
+    DirectX::ScratchImage mipImages{};
+    hr = DirectX::GenerateMipMaps(
+        image.GetImages(), image.GetImageCount(), image.GetMetadata(),
+        DirectX::TEX_FILTER_SRGB, 0, mipImages);
+    outImage = SUCCEEDED(hr) ? std::move(mipImages) : std::move(image);
+    return true;
+}
+
 TextureHandle TextureManager::LoadTexture(const std::string& filePath) {
     const std::string key = MakeKey(filePath);
 
@@ -91,29 +109,88 @@ TextureHandle TextureManager::LoadTexture(const std::string& filePath) {
     // テクスチャ枚数上限チェック
     assert(srvManager_->CanAllocate());
 
-    // 画像読み込み（UTF-8 のパスをワイド文字へ変換して、日本語パスにも対応する）
-    const std::wstring pathW = ConvertString(filePath);
     DirectX::ScratchImage image{};
-    HRESULT hr = DirectX::LoadFromWICFile(pathW.c_str(), DirectX::WIC_FLAGS_FORCE_SRGB, nullptr, image);
-    if (FAILED(hr)) {
+    if (!LoadImageFile(filePath, image)) {
         DebugUtil::Log("[TextureManager] テクスチャの読み込みに失敗しました: " + filePath + "\n");
         // 同じパスを何度も読み直さないよう、白テクスチャとして登録しておく
-        textureDatas_[key] = whiteTexture_;
+        TextureData fallback = whiteTexture_;
+        fallback.isFallback = true;
+        textureDatas_[key] = fallback;
         return whiteHandle_;
     }
 
-    // ミップマップ生成（失敗した場合はミップなしのまま使う）
-    DirectX::ScratchImage mipImages{};
-    hr = DirectX::GenerateMipMaps(
-        image.GetImages(), image.GetImageCount(), image.GetMetadata(),
-        DirectX::TEX_FILTER_SRGB, 0, mipImages);
-    const DirectX::ScratchImage& source = SUCCEEDED(hr) ? mipImages : image;
+    // コマンドリストが閉じている（フレームの途中で、エディタなどから読み込んだ）ときは、その場でアップロードして、完了を待つ
+    const bool immediate = !dxCommon_->IsRecording();
+    if (immediate) {
+        dxCommon_->BeginUpload();
+    }
 
     // テクスチャデータを追加して書き込む
     TextureData& textureData = textureDatas_[key];
-    CreateTextureData(textureData, source);
+    CreateTextureData(textureData, image);
 
+    if (immediate) {
+        dxCommon_->FlushCommands();
+        ReleaseUploadBuffers(); // 完了を待ったので、アップロード用のバッファを解放できる
+    }
     return MakeHandle(textureData);
+}
+
+bool TextureManager::IsLoaded(const std::string& filePath) const {
+    return textureDatas_.contains(MakeKey(filePath));
+}
+
+bool TextureManager::CanLoadMore() const {
+    return srvManager_->CanAllocate();
+}
+
+bool TextureManager::ReloadTexture(const std::string& filePath) {
+    const std::string key = MakeKey(filePath);
+    auto found = textureDatas_.find(key);
+    if (found == textureDatas_.end()) {
+        return false;
+    }
+    DirectX::ScratchImage image{};
+    if (!LoadImageFile(filePath, image)) {
+        DebugUtil::Log("[TextureManager] テクスチャを読み直せませんでした（前の画像のまま）: " + filePath + "\n");
+        return false;
+    }
+
+    // 古いリソースを GPU が使い終わるのを待ってから、差し替える
+    dxCommon_->WaitIdle();
+    const bool immediate = !dxCommon_->IsRecording();
+    if (immediate) {
+        dxCommon_->BeginUpload();
+    }
+
+    TextureData& textureData = found->second;
+    if (textureData.isFallback) {
+        // 前は読み込めずに白テクスチャを使っていた: 新しく SRV を確保する（白テクスチャの SRV は書き換えない）
+        if (!srvManager_->CanAllocate()) {
+            if (immediate) {
+                dxCommon_->FlushCommands();
+            }
+            return false;
+        }
+        textureData = TextureData{};
+        CreateTextureData(textureData, image);
+    } else {
+        // 同じ SRV の番号に、新しいリソースのビューを作り直す（この番号を使っている描画は、そのまま新しい画像になる）
+        ID3D12Device* device = dxCommon_->GetDevice();
+        textureData.metadata = image.GetMetadata();
+        textureData.resource = CreateTextureResource(device, textureData.metadata);
+        pendingUploadBuffers_.push_back(UploadTextureData(textureData.resource.Get(), image, device, dxCommon_->GetCommandList()));
+        srvManager_->CreateSRVforTexture2D(
+            textureData.srvIndex, textureData.resource.Get(),
+            textureData.metadata.format, static_cast<UINT>(textureData.metadata.mipLevels));
+    }
+
+    if (immediate) {
+        dxCommon_->FlushCommands();
+        ReleaseUploadBuffers();
+    }
+    DebugUtil::Log("[TextureManager] テクスチャを読み直しました: " + filePath + "\n");
+    return true;
 }
 
 const TextureManager::TextureData& TextureManager::FindTextureData(const std::string& filePath) const {

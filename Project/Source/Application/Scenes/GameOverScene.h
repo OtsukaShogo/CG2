@@ -2,7 +2,7 @@
 #include <memory>
 #include "Scene/Scene.h"
 #include "2D/Sprite.h"
-#include "Game/FadeOverlay.h"
+#include "2D/FadeOverlay.h"
 #include "Game/SelectionMenu.h"
 #include "Game/StageBackdrop.h"
 #include "Game/GameContext.h"
@@ -27,6 +27,7 @@ public:
 
 	void Initialize() override;
 	void Update() override;
+	void DrawImGui() override;
 	void Draw(ID3D12GraphicsCommandList* commandList) override;
 	void Finalize() override;
 
@@ -39,7 +40,7 @@ private:
 
 	Shooter::GameContext context_; // ゲーム全体のもの（効果音・調整値・記録）。実体は Game が持つ
 	Mode mode_ = Mode::kGameOver;
-	Shooter::FadeOverlay fade_;
+	Engine::FadeOverlay fade_;
 	Shooter::StageBackdrop backdrop_;             // 背景のステージ
 	float cameraYaw_ = 0.0f;                      // 回り込むカメラの向き
 	std::unique_ptr<Engine::Sprite> background_;  // ステージの上に重ねる、半透明の色（文字を読みやすく、結果の雰囲気を出す）

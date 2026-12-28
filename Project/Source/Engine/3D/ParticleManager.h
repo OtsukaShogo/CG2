@@ -176,6 +176,11 @@ public: // 発生
 	/// </summary>
 	[[nodiscard]] size_t GetParticleCount(const std::string& name) const;
 
+	/// <summary>
+	/// すべてのグループの粒の数の合計を取得する（エディタの統計に出す）
+	/// </summary>
+	[[nodiscard]] size_t GetTotalParticleCount() const;
+
 public: // 場（Field）
 	/// <summary>
 	/// 場を登録する（名前が登録済みなら停止する）。既定では、すべてのグループに効く

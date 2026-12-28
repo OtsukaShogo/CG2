@@ -86,6 +86,7 @@ public:
     /// </summary>
     /// <returns>マテリアルの色</returns>
     Vector4&   GetColor()       { return materialData_.color; }
+    [[nodiscard]] const Vector4& GetColor() const { return materialData_.color; }
 
     /// <summary>
     /// UV変換行列を取得する（変更可能）
@@ -100,10 +101,16 @@ public:
     void SetEnableLighting(bool enable) { materialData_.enableLighting = enable ? 1 : 0; }
 
     /// <summary>
+    /// ライティングが有効か
+    /// </summary>
+    [[nodiscard]] bool IsLightingEnabled() const { return materialData_.enableLighting != 0; }
+
+    /// <summary>
     /// 光沢度を取得する（変更可能）。大きいほど鏡面反射のハイライトが小さく鋭くなる
     /// </summary>
     /// <returns>光沢度</returns>
     float& GetShininess() { return materialData_.shininess; }
+    [[nodiscard]] float GetShininess() const { return materialData_.shininess; }
 
     /// <summary>
     /// リムライト（輪郭の光）を設定する。カメラから見て、面が横を向いているところ（輪郭）ほど、color で明るく光る。

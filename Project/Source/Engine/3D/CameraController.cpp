@@ -4,6 +4,8 @@
 #include <cassert>
 #include <cmath>
 
+#include "Editor/InspectorUtil.h"
+#include "Serialization/Json.h"
 #include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 namespace Engine {
@@ -83,17 +85,20 @@ void CameraController::Update(float deltaTime) {
 
 #ifdef USE_IMGUI
 void CameraController::DrawImGui() {
-	ImGui::Checkbox("Camera Controller", &enabled_);
-	if (!enabled_) {
-		return;
-	}
-
-	ImGui::SliderAngle("Pitch", &pitch_, 10.0f, 90.0f);
-	ImGui::SliderAngle("Yaw", &yaw_, -180.0f, 180.0f);
-	ImGui::DragFloat("Distance", &distance_, 0.1f, 1.0f, 90.0f);
-	ImGui::DragFloat3("Focus Offset", &offset_.x, 0.1f);
-	ImGui::DragFloat("Follow Speed", &followSpeed_, 0.1f, 0.0f, 50.0f);
+	DrawInspector();
 }
 #endif
+
+void CameraController::OnInspect(InspectorFields& fields) {
+	fields.Bool("Camera Controller", enabled_);
+	// 表示するときは、有効なときだけ、ほかの項目を出す（保存・読み込みは、いつも）
+	if (!fields.IsDrawing() || enabled_) {
+		fields.Angle("Pitch", pitch_, 10.0f, 90.0f);
+		fields.Angle("Yaw", yaw_, -180.0f, 180.0f);
+		fields.Float("Distance", distance_, 0.1f, 1.0f, 90.0f);
+		fields.Float3("Focus Offset", offset_, 0.1f);
+		fields.Float("Follow Speed", followSpeed_, 0.1f, 0.0f, 50.0f);
+	}
+}
 
 } // namespace Engine

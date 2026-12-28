@@ -11,6 +11,10 @@ class Input;
 /// </summary>
 class DebugCamera {
 public:
+	// 初めの位置と向き（「エディタカメラを戻す」で、ここに戻る）
+	static constexpr Vector3 kDefaultTranslate = { 0.0f, 0.0f, -10.0f };
+	static constexpr Vector3 kDefaultRotate = { 0.0f, 0.0f, 0.0f };
+
 	DebugCamera() = default;
 	~DebugCamera() = default;
 
@@ -23,7 +27,8 @@ public:
 	/// <summary>
 	/// 入力に応じてカメラの移動・回転・ズームを更新する
 	/// </summary>
-	void Update();
+	/// <param name="acceptInput">false なら操作を受け付けず、行列の更新だけをする（エディタで、マウスがビューポートの外にあるときなど）</param>
+	void Update(bool acceptInput = true);
 
 	/// <summary>
 	/// ビュープロジェクション行列を取得する
@@ -42,6 +47,23 @@ public:
 	/// </summary>
 	/// <returns>デバッグカメラが使っているカメラ</returns>
 	const Camera& GetCamera() const { return camera_; }
+
+	/// <summary>
+	/// 向きはそのままで、指定した点が画面の中央に、指定した距離で見えるように移動する（エディタの「フォーカス」）
+	/// </summary>
+	/// <param name="target">見る点</param>
+	/// <param name="distance">点からの距離</param>
+	void Focus(const Vector3& target, float distance);
+
+	/// <summary>
+	/// 位置と向き（回転。ラジアン）を決める（エディタの設定から戻すとき）
+	/// </summary>
+	void SetPose(const Vector3& translate, const Vector3& rotate);
+
+	/// <summary>
+	/// 初めの位置と向き（kDefaultTranslate / kDefaultRotate）に戻す
+	/// </summary>
+	void ResetPose() { SetPose(kDefaultTranslate, kDefaultRotate); }
 
 private:
 	const Input* input_ = nullptr;

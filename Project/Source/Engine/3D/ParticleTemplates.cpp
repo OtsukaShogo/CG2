@@ -1,14 +1,10 @@
 #include "ParticleTemplates.h"
 #include "Math/MathUtil.h"
+#include "Math/Easing.h"
 
 namespace Engine {
 
 namespace {
-
-// EaseInCubic。序盤はゆっくり、終盤に向けて加速する
-float EaseInCubic(float t) {
-	return t * t * t;
-}
 
 // 炎の色を、寿命の進み具合から求める（白っぽい黄 → 橙 → 暗い赤。アルファは 1）
 Vector4 FireColor(float t) {

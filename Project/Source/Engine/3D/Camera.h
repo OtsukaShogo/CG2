@@ -4,6 +4,7 @@
 #include "Math/Ray.h"
 #include "Math/Matrix4x4.h"
 #include "Graphics/ConstantBufferAllocator.h"
+#include "Editor/InspectorFields.h"
 
 namespace Engine {
 
@@ -16,9 +17,10 @@ enum class ProjectionType {
 };
 
 /// <summary>
-/// 3D/2D描画用のビュー・プロジェクション行列を管理するカメラクラス
+/// 3D/2D描画用のビュー・プロジェクション行列を管理するカメラクラス。
+/// エディタで扱える（Inspectable。位置・回転・投影の設定を編集・上書きできる）
 /// </summary>
-class Camera {
+class Camera : public Inspectable {
 public:
 
 	/// <summary>
@@ -173,6 +175,14 @@ public: // 座標変換
 	/// <param name="worldPos">ワールド座標</param>
 	/// <returns>スクリーン座標（左上原点、ピクセル単位）</returns>
 	[[nodiscard]] Vector2 WorldToScreen(const Vector3& worldPos) const;
+
+public: // エディタ（Inspectable。編集する項目は OnInspect に並べる）
+	[[nodiscard]] const char* GetInspectorTypeName() const override { return "Camera"; }
+	[[nodiscard]] std::optional<InspectorBounds> GetInspectorBounds() const override;
+
+protected:
+	void OnInspect(InspectorFields& fields) override;
+	void OnInspectorChanged() override;
 
 private:
 	// オイラー角（rotate_）から回転行列を作り直す

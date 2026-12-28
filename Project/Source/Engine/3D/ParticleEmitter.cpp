@@ -1,6 +1,10 @@
 #include "ParticleEmitter.h"
 #include <cassert>
 #include "ParticleManager.h"
+#include "Math/TransformMatrix.h"
+#include "Editor/InspectorUtil.h"
+#include "Serialization/Json.h"
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 namespace Engine {
 
@@ -32,6 +36,18 @@ void ParticleEmitter::Emit() {
 	} else {
 		// グループの「出し方の初期値」で出す
 		manager_->Emit(groupName_, position_, count_);
+	}
+}
+
+void ParticleEmitter::OnInspect(InspectorFields& fields) {
+	fields.Text(("Group: " + groupName_).c_str());
+	fields.Position("Position", position_);
+	int count = static_cast<int>(count_);
+	fields.Int("Count", count, 0, 100000);
+	count_ = static_cast<uint32_t>(count);
+	fields.Float("Frequency", frequency_, 0.005f, 0.0f, 10.0f, "%.3f s");
+	if (fields.Button("Emit")) {
+		Emit();
 	}
 }
 

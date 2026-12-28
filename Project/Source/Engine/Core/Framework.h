@@ -6,9 +6,11 @@
 #include "DirectXCommon.h"
 #include "ShaderManager.h"
 #include "PipelineStateManager.h"
+#include "FileWatcher.h"
 #include "Asset/AssetFactory.h"
 #include "Asset/ModelManager.h"
 #include "Scene/SceneManager.h"
+#include "Scene/PlaceableRegistry.h"
 #include "DebugTools/DebugDraw.h"
 #include "2D/SpriteCommon.h"
 #include "3D/Object3dCommon.h"
@@ -22,6 +24,7 @@ class CameraManager;
 class SrvManager;
 class ParticleManager;
 class ImGuiManager;
+class EditorManager;
 
 /// <summary>
 /// エンジン全体の初期化・メインループ・終了処理を担う基底クラス。
@@ -64,6 +67,12 @@ protected:
 	virtual void OnUpdate() {}
 
 	/// <summary>
+	/// 毎フレーム、シーンの ImGui の画面より先に呼ばれる、共通の ImGui の画面を作る処理。
+	/// エディタで一時停止している間も呼ばれる（OnUpdate は呼ばれない）ので、ゲームを進める処理は OnUpdate に書く
+	/// </summary>
+	virtual void OnDrawImGui() {}
+
+	/// <summary>
 	/// 毎フレーム、シーンの描画より先に呼ばれる共通の描画処理。SRVヒープはセット済みで、ImGuiの描画はシーンの描画後に行われる
 	/// </summary>
 	/// <param name="commandList">今フレームのコマンドリスト</param>
@@ -89,6 +98,27 @@ public:
 	[[nodiscard]] AudioManager* GetAudio() const { return audio_.get(); }
 	[[nodiscard]] CameraManager* GetCameraManager() const { return cameraMgr_.get(); }
 	[[nodiscard]] SceneManager* GetSceneManager() { return &sceneMgr_; }
+	[[nodiscard]] EditorManager* GetEditor() const { return editor_.get(); }
+	[[nodiscard]] PlaceableRegistry& GetPlaceableRegistry() { return placeables_; }
+
+	/// <summary>
+	/// エディタで置ける型を登録する（OnInitialize の中で呼ぶ。1行で登録できる）:
+	///   RegisterPlaceable&lt;EnemySpawn&gt;("EnemySpawn", "敵の出る位置");
+	/// 型の名前は、配置のファイルに保存されるので、後から変えない
+	/// </summary>
+	/// <typeparam name="T">PlacedObject を継承した型</typeparam>
+	/// <param name="typeName">保存する名前</param>
+	/// <param name="displayName">エディタの「置く」メニューに出す名前</param>
+	template <class T>
+	void RegisterPlaceable(const std::string& typeName, const std::string& displayName = "") {
+		placeables_.Register<T>(typeName, displayName);
+	}
+
+	/// <summary>
+	/// ファイルの見張り（ホットリロード）。ゲーム側のファイルも、ここで見張れる（OnInitialize などで WatchFile）。
+	/// エンジンは、シェーダー・読み込み済みのテクスチャ・上書きのファイルを見張る（ImGui を使うビルドだけ）
+	/// </summary>
+	[[nodiscard]] FileWatcher& GetFileWatcher() { return fileWatcher_; }
 
 	/// <summary>
 	/// 全スプライトで共有するデータ・処理を取得する。スプライトを描く前に GetSpriteCommon()->PreDraw() を呼ぶ
@@ -112,6 +142,11 @@ private:
 	void Finalize();
 
 	/// <summary>
+	/// ファイルの見張り（ホットリロード）を始める（ImGui を使うビルドだけ）
+	/// </summary>
+	void SetupHotReload();
+
+	/// <summary>
 	/// 前回呼び出しからの経過時間を計測して deltaTime_ に反映する
 	/// </summary>
 	void UpdateDeltaTime();
@@ -119,6 +154,9 @@ private:
 private:
 	// 1フレームの経過時間の上限（デバッグ停止やウィンドウ移動後の大ジャンプ防止）
 	static constexpr float kMaxDeltaTime = 0.1f;
+
+	// エディタの「1コマ送り」で進める時間（秒）
+	static constexpr float kStepDeltaTime = 1.0f / 60.0f;
 
 	// Framework が持つサブシステム（メンバーは宣言と逆の順に破棄されるので、他が依存するものほど先に宣言する）
 	std::unique_ptr<WinApp> winApp_;
@@ -134,14 +172,18 @@ private:
 	std::unique_ptr<ShaderManager> shaderMgr_;
 	std::unique_ptr<PipelineStateManager> psoMgr_;
 	std::unique_ptr<ParticleManager> particleMgr_;
+	std::unique_ptr<EditorManager> editor_; // ビューポート用のテクスチャ（SRV）を持つので、srvMgr_ より後に宣言する
 	DebugDraw debugDraw_;
+	FileWatcher fileWatcher_;
 	SpriteCommon spriteCommon_;
 	Object3dCommon object3dCommon_;
 	AssetFactory assetFactory_;
+	PlaceableRegistry placeables_; // エディタで置ける型（シーンの置いた物より後に破棄されるよう、sceneMgr_ より前に宣言する）
 	SceneManager sceneMgr_;
 
 	std::chrono::steady_clock::time_point lastFrameTime_;
 	float deltaTime_ = 1.0f / 60.0f;
+	float rawFrameMs_ = 0.0f; // 前のフレームからの、実際の時間（ミリ秒。kMaxDeltaTime で切らない。エディタの統計に出す）
 	bool endRequest_ = false;
 	bool initialized_ = false;
 };

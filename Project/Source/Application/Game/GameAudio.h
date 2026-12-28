@@ -1,8 +1,7 @@
 #pragma once
-#include <string>
-#include <unordered_map>
 #include "AudioTable.h"
 #include "Audio/AudioManager.h"
+#include "Audio/SoundPlayer.h"
 
 namespace Shooter {
 
@@ -54,17 +53,7 @@ public:
 	void StopBgm();
 
 private:
-	/// <summary>
-	/// ファイルを読み込む（同じファイルは、1度だけ読んで、使い回す）
-	/// </summary>
-	[[nodiscard]] Engine::Sound GetSound(const std::string& path);
-
-private:
-	Engine::AudioManager* audio_ = nullptr;
-	std::unordered_map<std::string, Engine::Sound> sounds_;
-	SoundThrottle throttle_;
-	Engine::VoiceId bgmVoice_ = Engine::kInvalidVoiceId;
-	std::string bgmPath_;
+	Engine::SoundPlayer player_; // ファイルの読み込み・間引き・BGM の切り替え（エンジンの部品）
 };
 
 } // namespace Shooter

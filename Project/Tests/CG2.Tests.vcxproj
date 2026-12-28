@@ -96,7 +96,9 @@
     <ClCompile Include="PhaseDirectorTests.cpp" />
     <ClCompile Include="MenuCursorTests.cpp" />
     <ClCompile Include="HudAnimationTests.cpp" />
+    <ClCompile Include="EasingTests.cpp" />
     <ClCompile Include="TutorialDirectorTests.cpp" />
+    <ClCompile Include="EditorTests.cpp" />
     <!-- テスト対象のソース（D3D12に依存しない、CPUだけで動くもの） -->
     <ClCompile Include="..\Source\Engine\Math\Matrix4x4.cpp" />
     <ClCompile Include="..\Source\Engine\Math\Quaternion.cpp" />
@@ -110,7 +112,7 @@
     <ClCompile Include="..\Source\Application\Game\ShootingMath.cpp" />
     <ClCompile Include="..\Source\Application\Game\EnemyMath.cpp" />
     <ClCompile Include="..\Source\Application\Game\CombatMath.cpp" />
-    <ClCompile Include="..\Source\Application\Game\ScreenFade.cpp" />
+    <ClCompile Include="..\Source\Engine\2D\ScreenFade.cpp" />
     <ClCompile Include="..\Source\Application\Game\GameSession.cpp" />
     <ClCompile Include="..\Source\Application\Game\AudioTable.cpp" />
     <ClCompile Include="..\Source\Application\Game\FeedbackEvent.cpp" />
@@ -120,9 +122,39 @@
     <ClCompile Include="..\Source\Engine\Serialization\Json.cpp" />
     <ClCompile Include="..\Source\Application\Game\GameParams.cpp" />
     <ClCompile Include="..\Source\Application\Game\PhaseDirector.cpp" />
-    <ClCompile Include="..\Source\Application\Game\MenuCursor.cpp" />
+    <ClCompile Include="..\Source\Engine\Input\MenuCursor.cpp" />
     <ClCompile Include="..\Source\Application\Game\HudAnimation.cpp" />
+    <ClCompile Include="..\Source\Engine\Math\Easing.cpp" />
+    <ClCompile Include="..\Source\Engine\Audio\SoundThrottle.cpp" />
     <ClCompile Include="..\Source\Application\Game\TutorialDirector.cpp" />
+    <!-- エディタの処理（EditorTests）。本体と同じ警告のレベル（3）でコンパイルする -->
+    <ClCompile Include="..\Source\Engine\Core\DebugUtil.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Core\FileWatcher.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Editor\AssetCatalog.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Editor\InspectorUtil.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Editor\InspectorFields.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Editor\Outliner.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Scene\PlacedObject.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Scene\ScenePlacement.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Scene\DataSceneList.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="TestFramework.h" />

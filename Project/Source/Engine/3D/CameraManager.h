@@ -113,6 +113,21 @@ public: // 描画用
 	/// </summary>
 	[[nodiscard]] bool IsDebugCamera() const { return isDebugCamera_; }
 
+	/// <summary>
+	/// デバッグカメラを使うかを切り替える（F1 と同じ。エディタでは、エディタカメラとして使う）
+	/// </summary>
+	void SetDebugCamera(bool enabled) { isDebugCamera_ = enabled; }
+
+	/// <summary>
+	/// デバッグカメラの操作を受け付けるかを設定する（エディタで、マウスがビューポートの外にあるときは false にする）
+	/// </summary>
+	void SetDebugCameraInputEnabled(bool enabled) { debugCameraInputEnabled_ = enabled; }
+
+	/// <summary>
+	/// デバッグカメラ（エディタカメラ）を取得する
+	/// </summary>
+	[[nodiscard]] DebugCamera* GetDebugCamera() { return debugCamera_.get(); }
+
 #ifdef USE_IMGUI
 	/// <summary>
 	/// カメラの一覧と、今のカメラ・デバッグカメラの切り替えをImGuiに表示する
@@ -140,6 +155,7 @@ private:
 
 	std::unique_ptr<DebugCamera> debugCamera_;
 	bool isDebugCamera_ = false;
+	bool debugCameraInputEnabled_ = true;
 };
 
 } // namespace Engine

@@ -38,6 +38,14 @@ public:
     void Finalize();
 
     /// <summary>
+    /// バックバッファの大きさを変える（ウィンドウの大きさが変わったとき。GPU がバックバッファを使い終わってから呼ぶ）
+    /// </summary>
+    /// <param name="device">D3D12デバイス（RTVを作り直す）</param>
+    /// <param name="width">新しい幅</param>
+    /// <param name="height">新しい高さ</param>
+    void Resize(ID3D12Device* device, uint32_t width, uint32_t height);
+
+    /// <summary>
     /// 現在のバックバッファインデックスを更新する
     /// </summary>
     void UpdateBackBufferIndex();
@@ -66,6 +74,9 @@ public:
     D3D12_CPU_DESCRIPTOR_HANDLE GetCurrentRTVHandle() const { return rtvHandles_[backBufferIndex_]; }
 
 private:
+    // バックバッファを取り出し、RTVを作る（作ったときと、大きさを変えたとき）
+    void CreateRenderTargets(ID3D12Device* device);
+
     Microsoft::WRL::ComPtr<IDXGISwapChain4> swapChain_;
     Microsoft::WRL::ComPtr<ID3D12Resource> swapChainResources_[kBackBufferCount];
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvDescriptorHeap_;

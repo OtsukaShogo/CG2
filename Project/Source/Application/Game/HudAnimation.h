@@ -1,23 +1,12 @@
 #pragma once
+#include "Math/Easing.h"
 
 namespace Shooter {
 
-// ---- イージング（t は 0〜1。範囲の外は、端に丸める） ----
-
-/// <summary>
-/// 速く動き出して、ゆっくり止まる
-/// </summary>
-[[nodiscard]] float EaseOutCubic(float t);
-
-/// <summary>
-/// ゆっくり動き出して、速く終わる
-/// </summary>
-[[nodiscard]] float EaseInCubic(float t);
-
-/// <summary>
-/// 速く動き出して、終わりの値を少し越えてから、戻って止まる（弾むような動き）
-/// </summary>
-[[nodiscard]] float EaseOutBack(float t);
+// イージングは、エンジン（Math/Easing.h）のものを使う（このゲームのコードからは、名前空間を付けずに呼べるようにする）
+using Engine::EaseInCubic;
+using Engine::EaseOutBack;
+using Engine::EaseOutCubic;
 
 /// <summary>
 /// 残り時間のカウント（3・2・1）の、1フレーム分の見た目

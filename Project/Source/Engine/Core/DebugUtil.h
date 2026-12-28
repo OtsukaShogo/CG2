@@ -2,6 +2,7 @@
 #include <Windows.h>
 #include<string>
 #include<fstream>
+#include<functional>
 
 namespace Engine {
 
@@ -16,6 +17,20 @@ public:
 	/// </summary>
 	/// <param name="message">出力する文字列</param>
 	static void Log(const std::string& message);
+
+	/// <summary>
+	/// ログを受け取る関数（エディタのログウィンドウなど）
+	/// </summary>
+	using LogListener = std::function<void(const std::string& message)>;
+
+	/// <summary>
+	/// Log したメッセージを、ファイル・出力ウィンドウに加えて、listener にも渡す（nullptr で外す）。
+	/// 設定する前のログも、直近のもの（最大 kMaxBufferedLogs 件）は、設定したときにまとめて渡す。どのスレッドから Log してもよい
+	/// </summary>
+	/// <param name="listener">ログを受け取る関数</param>
+	static void SetLogListener(LogListener listener);
+
+	static constexpr size_t kMaxBufferedLogs = 500;
 
 	/// <summary>
 	/// 実行時刻を名前に含むログファイルを作成し、以後のログ出力先とする

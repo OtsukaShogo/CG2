@@ -5,6 +5,7 @@
 #include "Math/Matrix4x4.h"
 #include "Graphics/Material.h"
 #include "Graphics/TextureManager.h"
+#include "Editor/InspectorFields.h"
 
 namespace Engine {
 
@@ -13,12 +14,13 @@ class SpriteCommon;
 /// <summary>
 /// 2D描画用のスプライト1枚を表すクラス。
 /// 位置・大きさ・色・テクスチャなど、1枚ごとに違うデータだけを持ち、
-/// 共有の四角形メッシュや描画の準備はSpriteCommonに任せる
+/// 共有の四角形メッシュや描画の準備はSpriteCommonに任せる。
+/// エディタで扱える（Inspectable。位置・回転・大きさ・色などを編集・上書きできる）
 /// </summary>
-class Sprite {
+class Sprite : public Inspectable {
 public:
 	Sprite();
-	~Sprite();
+	~Sprite() override;
 
 	/// <summary>
 	/// 白テクスチャで、指定サイズのスプライトを生成する（色だけで描く板など）
@@ -54,6 +56,12 @@ public:
 	/// 大きさと切り出し範囲を、テクスチャ全体の大きさ（ピクセル）に合わせる
 	/// </summary>
 	void AdjustTextureSize();
+
+public: // エディタ（Inspectable。編集する項目は OnInspect に並べる）
+	[[nodiscard]] const char* GetInspectorTypeName() const override { return "Sprite"; }
+
+protected:
+	void OnInspect(InspectorFields& fields) override;
 
 public: // 配置
 	/// <summary>

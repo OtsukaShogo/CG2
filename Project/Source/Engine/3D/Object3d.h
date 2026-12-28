@@ -5,6 +5,7 @@
 #include "Math/WorldTransform.h"
 #include "Graphics/Material.h"
 #include "CameraHandle.h"
+#include "Editor/InspectorFields.h"
 
 namespace Engine {
 
@@ -15,12 +16,13 @@ class Camera;
 /// <summary>
 /// 3Dオブジェクト1体を表すクラス。
 /// 位置・回転・拡大（ワールドトランスフォーム）とマテリアル（色・UV変換など）の、1体ごとに違うデータだけを持ち、
-/// 形とテクスチャは共有のModelを、描画の準備（パイプライン・ライト・カメラ）はObject3dCommonを参照する
+/// 形とテクスチャは共有のModelを、描画の準備（パイプライン・ライト・カメラ）はObject3dCommonを参照する。
+/// エディタで扱える（Inspectable。位置・回転・拡大・色・ライティング・光沢度を編集・上書きできる）
 /// </summary>
-class Object3d {
+class Object3d : public Inspectable {
 public:
 	Object3d();
-	~Object3d();
+	~Object3d() override;
 
 	/// <summary>
 	/// モデルを参照する3Dオブジェクトを生成する
@@ -37,6 +39,23 @@ public:
 	/// ビュープロジェクション行列は Object3dCommon（今のカメラ）から取る
 	/// </summary>
 	void Draw();
+
+	/// <summary>
+	/// 参照するモデルを差し替える（テクスチャも、そのモデルのものになる）。nullptr なら何もしない
+	/// </summary>
+	void SetModel(std::shared_ptr<const Model> model);
+
+	/// <summary>
+	/// 参照しているモデル
+	/// </summary>
+	[[nodiscard]] const std::shared_ptr<const Model>& GetModel() const { return model_; }
+
+public: // エディタ（Inspectable。編集する項目は OnInspect に並べる）
+	[[nodiscard]] const char* GetInspectorTypeName() const override { return "Object3d"; }
+	[[nodiscard]] std::optional<InspectorBounds> GetInspectorBounds() const override;
+
+protected:
+	void OnInspect(InspectorFields& fields) override;
 
 public:
 

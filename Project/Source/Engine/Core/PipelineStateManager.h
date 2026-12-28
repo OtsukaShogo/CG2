@@ -148,6 +148,13 @@ public:
     void CreateDebugLinePipeline(ID3D12Device* device, ShaderManager* shaderMgr);
 
     /// <summary>
+    /// シェーダーのファイルを読み直して、パイプラインを作り直す（ホットリロード）。
+    /// 先にすべてのシェーダーをコンパイルし、1つでも失敗したら、何も変えずに false を返す（前のパイプラインのまま）。
+    /// 古いパイプラインを手放すので、呼ぶ前に GPU の処理が終わるのを待つこと
+    /// </summary>
+    bool ReloadShaders(ID3D12Device* device, ShaderManager* shaderMgr);
+
+    /// <summary>
     /// デバッグ線描画用のPSOとルートシグネチャをコマンドリストにセットする
     /// </summary>
     /// <param name="depthTest">深度テストをする（モデルの後ろに隠れる）場合はtrue</param>
@@ -158,6 +165,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12RootSignature> particleRootSignature_;
     std::unordered_map<std::string, Microsoft::WRL::ComPtr<ID3D12PipelineState>> pipelineStates_;
+    bool debugLineCreated_ = false; // デバッグ線のパイプラインを作ったか（作り直すときに使う）
 };
 
 } // namespace Engine

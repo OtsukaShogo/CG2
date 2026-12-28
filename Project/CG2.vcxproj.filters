@@ -59,6 +59,9 @@
     <Filter Include="Source\Engine\Containers">
       <UniqueIdentifier>{e2f6a9c4-3b71-4d58-9a0e-6c1d8f4b7a23}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Engine\Editor">
+      <UniqueIdentifier>{fcc9407b-8488-4f5b-a3e7-692815b7ae80}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source\Engine\Serialization">
       <UniqueIdentifier>{1dda702e-7432-4ae1-901b-6a7b3a9b5ba1}</UniqueIdentifier>
     </Filter>
@@ -130,9 +133,6 @@
     <ClCompile Include="Source\Engine\Core\Framework.cpp">
       <Filter>Source\Engine\Core</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Application\Game\FadeOverlay.cpp">
-      <Filter>Source\Application\Game</Filter>
-    </ClCompile>
     <ClCompile Include="Source\Application\Game\GameInput.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
@@ -146,9 +146,6 @@
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
     <ClCompile Include="Source\Application\Game\PhaseDirector.cpp">
-      <Filter>Source\Application\Game</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\Application\Game\MenuCursor.cpp">
       <Filter>Source\Application\Game</Filter>
     </ClCompile>
     <ClCompile Include="Source\Application\Game\Reticle.cpp">
@@ -174,9 +171,6 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\Serialization\Json.cpp">
       <Filter>Source\Engine\Serialization</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\Application\Game\ScreenFade.cpp">
-      <Filter>Source\Application\Game</Filter>
     </ClCompile>
     <ClCompile Include="Source\Application\Scenes\TitleScene.cpp">
       <Filter>Source\Application\Scenes</Filter>
@@ -277,6 +271,24 @@
     <ClCompile Include="Source\Engine\Audio\AudioManager.cpp">
       <Filter>Source\Engine\Audio</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Engine\2D\ScreenFade.cpp">
+      <Filter>Source\Engine\2D</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\2D\FadeOverlay.cpp">
+      <Filter>Source\Engine\2D</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Input\MenuCursor.cpp">
+      <Filter>Source\Engine\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Math\Easing.cpp">
+      <Filter>Source\Engine\Math</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Audio\SoundThrottle.cpp">
+      <Filter>Source\Engine\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Audio\SoundPlayer.cpp">
+      <Filter>Source\Engine\Audio</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Engine\Input\Keyboard.cpp">
       <Filter>Source\Engine\Input</Filter>
     </ClCompile>
@@ -323,6 +335,54 @@
       <Filter>Source\Engine\2D</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\Graphics\SrvManager.cpp">
+      <Filter>Source\Engine\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Graphics\RenderTexture.cpp">
+      <Filter>Source\Engine\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\EditorManager.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\InspectorUtil.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\Outliner.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\LogWindow.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\StatsWindow.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\AssetCatalog.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\ContentBrowser.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Core\FileWatcher.cpp">
+      <Filter>Source\Engine\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Scene\PlacedObject.cpp">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Scene\ScenePlacement.cpp">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Scene\PlacedModel.cpp">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Scene\DataSceneList.cpp">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Scene\PlacementScene.cpp">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\InspectorFields.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Graphics\Light.cpp">
       <Filter>Source\Engine\Graphics</Filter>
     </ClCompile>
   </ItemGroup>
@@ -396,9 +456,6 @@
     <ClInclude Include="Source\Application\Game\ShooterConfig.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Application\Game\FadeOverlay.h">
-      <Filter>Source\Application\Game</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Application\Game\GameInput.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
@@ -415,9 +472,6 @@
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\PhaseDirector.h">
-      <Filter>Source\Application\Game</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\Application\Game\MenuCursor.h">
       <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Game\Reticle.h">
@@ -443,9 +497,6 @@
     </ClInclude>
     <ClInclude Include="Source\Engine\Serialization\Json.h">
       <Filter>Source\Engine\Serialization</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\Application\Game\ScreenFade.h">
-      <Filter>Source\Application\Game</Filter>
     </ClInclude>
     <ClInclude Include="Source\Application\Scenes\TitleScene.h">
       <Filter>Source\Application\Scenes</Filter>
@@ -594,6 +645,24 @@
     <ClInclude Include="Source\Engine\Audio\AudioManager.h">
       <Filter>Source\Engine\Audio</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\2D\ScreenFade.h">
+      <Filter>Source\Engine\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\2D\FadeOverlay.h">
+      <Filter>Source\Engine\2D</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Input\MenuCursor.h">
+      <Filter>Source\Engine\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Math\Easing.h">
+      <Filter>Source\Engine\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Audio\SoundThrottle.h">
+      <Filter>Source\Engine\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Audio\SoundPlayer.h">
+      <Filter>Source\Engine\Audio</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Engine\Input\Keyboard.h">
       <Filter>Source\Engine\Input</Filter>
     </ClInclude>
@@ -641,6 +710,60 @@
     </ClInclude>
     <ClInclude Include="Source\Engine\Graphics\SrvManager.h">
       <Filter>Source\Engine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Graphics\RenderTexture.h">
+      <Filter>Source\Engine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\EditorManager.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\Inspectable.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\InspectorUtil.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\Outliner.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\LogWindow.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\StatsWindow.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\AssetCatalog.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\ContentBrowser.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Core\FileWatcher.h">
+      <Filter>Source\Engine\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Scene\PlacedObject.h">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Scene\ScenePlacement.h">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Scene\PlacedModel.h">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Scene\PlaceableRegistry.h">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Scene\DataSceneList.h">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Scene\PlacementScene.h">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Scene\PlacedCamera.h">
+      <Filter>Source\Engine\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\InspectorFields.h">
+      <Filter>Source\Engine\Editor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

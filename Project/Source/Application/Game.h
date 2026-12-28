@@ -14,14 +14,10 @@ class Game : public Engine::Framework {
 protected:
 	void OnInitialize() override;
 	void OnUpdate() override;
+	void OnDrawImGui() override;
 	void OnFinalize() override;
 
 private:
-	/// <summary>
-	/// シーンを切り替えるボタンの画面（Scenes）を出す。今のシーンのボタンは、作り直し（Reload）になる
-	/// </summary>
-	void DrawSceneSwitcher();
-
 	// ゲーム全体のもの（シーンをまたいで残る）。シーンには context_ を渡す
 	Shooter::GameAudio gameAudio_;          // 効果音・BGM
 	Shooter::GameParamsStore gameParams_;   // 調整値

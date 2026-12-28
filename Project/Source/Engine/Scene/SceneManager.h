@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "Scene.h"
 
@@ -60,6 +61,11 @@ public:
 	[[nodiscard]] bool HasPendingChange() const { return !nextSceneName_.empty(); }
 
 	/// <summary>
+	/// 次に切り替えるシーンの名前（切り替えの要求がなければ空）
+	/// </summary>
+	[[nodiscard]] const std::string& GetPendingSceneName() const { return nextSceneName_; }
+
+	/// <summary>
 	/// 切り替え要求を実行する（現シーンのFinalize → 新シーンの生成とInitialize）
 	/// </summary>
 	void ApplyPendingChange();
@@ -68,6 +74,11 @@ public:
 	/// 現在のシーンを更新する
 	/// </summary>
 	void Update();
+
+	/// <summary>
+	/// 今のシーンの ImGui の画面を作る（エディタで一時停止している間も、毎フレーム呼ぶ）
+	/// </summary>
+	void DrawImGui();
 
 	/// <summary>
 	/// 現在のシーンを描画する
@@ -85,12 +96,71 @@ public:
 	/// </summary>
 	[[nodiscard]] const std::string& GetCurrentSceneName() const { return currentSceneName_; }
 
+	/// <summary>
+	/// 登録したシーンの名前（登録した順）
+	/// </summary>
+	[[nodiscard]] const std::vector<std::string>& GetSceneNames() const { return sceneNames_; }
+
+	/// <summary>
+	/// その名前のシーンが登録されているか
+	/// </summary>
+	[[nodiscard]] bool IsRegistered(const std::string& name) const { return factories_.contains(name); }
+
+	/// <summary>
+	/// データだけのシーン（エディタで作ったシーン。PlacementScene）か
+	/// </summary>
+	[[nodiscard]] bool IsDataScene(const std::string& name) const;
+
+	/// <summary>
+	/// データだけのシーンの一覧（Resource/Data/SceneList.json）を読み、まだ登録されていない名前を、PlacementScene として登録する。
+	/// ゲームのシーンを登録した後（OnInitialize の後）に、Framework が呼ぶ
+	/// </summary>
+	void RegisterDataScenes();
+
+	/// <summary>
+	/// データだけのシーンを新しく作る（一覧に足して保存し、登録する。中身は空。切り替えはしない）
+	/// </summary>
+	/// <param name="name">シーンの名前（英数字と _ -。登録済みの名前は使えない）</param>
+	/// <param name="error">作れなかったときの理由</param>
+	/// <returns>作れた場合は true</returns>
+	bool CreateDataScene(const std::string& name, std::string* error = nullptr);
+
+	/// <summary>
+	/// データだけのシーンの名前を変える（一覧と、ファイル（置いた物・上書き）の名前も）。
+	/// 今のシーンなら、シーンを作り直す（保存していない置いた物は、そのまま残る）
+	/// </summary>
+	/// <returns>できた（今のシーンなら、次のフレームで行う）場合は true</returns>
+	bool RenameDataScene(const std::string& from, const std::string& to, std::string* error = nullptr);
+
+	/// <summary>
+	/// データだけのシーンを消す（一覧から外し、ファイル（置いた物・上書き）も消す。元に戻せない）。
+	/// 今のシーンなら、ほかのシーン（登録した順で最初のもの）に切り替えてから消す
+	/// </summary>
+	/// <returns>できた（今のシーンなら、次のフレームで行う）場合は true</returns>
+	bool DeleteDataScene(const std::string& name, std::string* error = nullptr);
+
 private:
 	Framework* framework_ = nullptr;
 	std::unordered_map<std::string, SceneFactory> factories_;
+	std::vector<std::string> sceneNames_; // 登録した順
+	std::vector<std::string> dataScenes_; // データだけのシーンの名前
+
+	// 今のシーンの名前を変える・消すときは、シーンを終えてから行う（ApplyPendingChange の中）
+	struct PendingSceneEdit {
+		enum class Kind { kNone, kRename, kDelete };
+		Kind kind = Kind::kNone;
+		std::string from;
+		std::string to;
+	};
+	PendingSceneEdit pendingEdit_;
+
+	bool ApplyRename(const std::string& from, const std::string& to, std::string* error);
+	bool ApplyDelete(const std::string& name, std::string* error);
 	std::unique_ptr<Scene> currentScene_;
 	std::string currentSceneName_;
 	std::string nextSceneName_;
+	// 保存せずに出たシーンの配置（シーンの名前 → 内容）。また入ったときに、保存していない状態で戻す
+	std::unordered_map<std::string, std::string> unsavedPlacements_;
 };
 
 } // namespace Engine

@@ -1,4 +1,5 @@
 #include "Mesh.h"
+#include <algorithm>
 #include <numbers>
 #include <cstring>
 #include <fstream>
@@ -292,6 +293,25 @@ void Mesh::Draw(ID3D12GraphicsCommandList* commandList, uint32_t instanceCount) 
 	} else {
 		commandList->DrawInstanced(GetVertexCount(), instanceCount, 0, 0);
 	}
+}
+
+bool Mesh::ComputeLocalBounds(Vector3& outMin, Vector3& outMax) const {
+	if (vertices_.empty()) {
+		return false;
+	}
+	Vector3 min = { vertices_[0].position.x, vertices_[0].position.y, vertices_[0].position.z };
+	Vector3 max = min;
+	for (const VertexData& vertex : vertices_) {
+		min.x = (std::min)(min.x, vertex.position.x);
+		min.y = (std::min)(min.y, vertex.position.y);
+		min.z = (std::min)(min.z, vertex.position.z);
+		max.x = (std::max)(max.x, vertex.position.x);
+		max.y = (std::max)(max.y, vertex.position.y);
+		max.z = (std::max)(max.z, vertex.position.z);
+	}
+	outMin = min;
+	outMax = max;
+	return true;
 }
 
 } // namespace Engine

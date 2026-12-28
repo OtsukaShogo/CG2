@@ -25,6 +25,27 @@ void DebugDraw::Initialize(PipelineStateManager* pipelineStateManager) {
 	pipelineStateManager_ = pipelineStateManager;
 }
 
+void DebugDraw::SaveFrame() {
+	if (!kEnabled) {
+		return;
+	}
+	savedOverlayVertices_ = overlayVertices_; // 確保済みの領域を使い回してコピーする
+	savedDepthVertices_ = depthVertices_;
+}
+
+void DebugDraw::RestoreFrame() {
+	if (!kEnabled) {
+		return;
+	}
+	overlayVertices_.insert(overlayVertices_.end(), savedOverlayVertices_.begin(), savedOverlayVertices_.end());
+	depthVertices_.insert(depthVertices_.end(), savedDepthVertices_.begin(), savedDepthVertices_.end());
+}
+
+void DebugDraw::ClearSavedFrame() {
+	savedOverlayVertices_.clear();
+	savedDepthVertices_.clear();
+}
+
 void DebugDraw::Commit(const DebugLineList& lines, const Vector4& color) {
 	if (!kEnabled || !visible_) {
 		return;

@@ -96,6 +96,14 @@ public:
 	uint32_t GetVertexCount() const { return static_cast<uint32_t>(vertices_.size()); }
 
 	/// <summary>
+	/// すべての頂点を囲む、軸に平行な箱（ローカル空間）を求める（エディタの選択の枠などに使う）
+	/// </summary>
+	/// <param name="outMin">箱の最小の角</param>
+	/// <param name="outMax">箱の最大の角</param>
+	/// <returns>頂点がない場合は false（outMin / outMax は変えない）</returns>
+	bool ComputeLocalBounds(Vector3& outMin, Vector3& outMax) const;
+
+	/// <summary>
 	/// マテリアルが参照するテクスチャファイルパスを取得する（マテリアル・テクスチャ指定がない場合は空文字）
 	/// </summary>
 	/// <returns>テクスチャファイルパス</returns>

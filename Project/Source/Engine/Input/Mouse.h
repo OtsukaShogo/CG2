@@ -82,9 +82,24 @@ public:
 	[[nodiscard]] Vector2 GetPosition() const { return position_; }
 
 	/// <summary>
-	/// カーソルがウィンドウのクライアント領域の内側にあるかを取得する
+	/// カーソルがゲーム画面の内側にあるかを取得する（ウィンドウの中の、縦横比を保った範囲。黒い帯の上は外。SetScreenRect 中は、その矩形の内側か）
 	/// </summary>
 	[[nodiscard]] bool IsInsideWindow() const { return inside_; }
+
+	/// <summary>
+	/// ゲーム画面を、ウィンドウの中の一部の矩形に表示しているときに、その矩形を設定する（エディタのビューポートなど）。
+	/// 設定している間、カーソルの位置は、その矩形を描画解像度に見立てた座標になる
+	/// </summary>
+	/// <param name="left">矩形の左上 X（クライアント領域のピクセル）</param>
+	/// <param name="top">矩形の左上 Y（クライアント領域のピクセル）</param>
+	/// <param name="width">矩形の幅（ピクセル）</param>
+	/// <param name="height">矩形の高さ（ピクセル）</param>
+	void SetScreenRect(float left, float top, float width, float height);
+
+	/// <summary>
+	/// SetScreenRect をやめ、ウィンドウの中（縦横比を保った範囲）をゲーム画面として扱う
+	/// </summary>
+	void ClearScreenRect() { hasScreenRect_ = false; }
 
 private:
 	/// <summary>
@@ -101,6 +116,13 @@ private:
 	Vector2 position_ = {};
 	bool inside_ = false;
 	bool blocked_ = false;
+
+	// ゲーム画面を表示している矩形（クライアント領域のピクセル）
+	bool hasScreenRect_ = false;
+	float screenLeft_ = 0.0f;
+	float screenTop_ = 0.0f;
+	float screenWidth_ = 0.0f;
+	float screenHeight_ = 0.0f;
 };
 
 } // namespace Engine

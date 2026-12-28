@@ -124,9 +124,55 @@ void DemoScene::Initialize() {
 	spiralEmitter_.SetPosition(Vector3{ 3.0f, -1.0f, 0.0f });
 	spiralEmitter_.SetCount(1);
 	spiralEmitter_.SetFrequency(0.03f);
+
+	// === エディタのアウトライナに登録する（値をコードで決め終えた後。保存した上書きがあれば、ここで戻る） ===
+	AddToEditor("Sphere", sphere_.get(), "Objects");
+	AddToEditor("Sprite", sprite_.get(), "Sprites");
+	AddToEditor("FireEmitter", &fireEmitter_, "Particles");
+	AddToEditor("SparkEmitter", &sparkEmitter_, "Particles");
+	AddToEditor("SpiralEmitter", &spiralEmitter_, "Particles");
+	AddToEditor("DirectionalLight", &framework->GetObject3dCommon()->GetLight(), "Light");
 }
 
 void DemoScene::Update() {
+	// スプライトUV更新
+	Matrix4x4 uvTransformMatrix = MakeScaleMatrix(uvTransformSprite_.scale);
+	uvTransformMatrix = Multiply(uvTransformMatrix, MakeRotateZMatrix(uvTransformSprite_.rotate.z));
+	uvTransformMatrix = Multiply(uvTransformMatrix, MakeTranslateMatrix(uvTransformSprite_.translate));
+	sprite_->SetUVTransform(uvTransformMatrix);
+
+	// パーティクル（エミッタで出してから、マネージャで進める）
+	const float deltaTime = GetFramework()->GetDeltaTime();
+	fireEmitter_.Update(deltaTime);
+	sparkEmitter_.Update(deltaTime);
+	spiralEmitter_.Update(deltaTime);
+
+	// 選んだテンプレートを、一定間隔で出す（個数も、テンプレートの出し方の初期値のまま）
+	if (autoEmitTemplate_) {
+		templateTimer_ += deltaTime;
+		const char* group = kTemplateGroups[selectedTemplate_];
+		while (templateInterval_ > 0.0f && templateTimer_ >= templateInterval_) {
+			GetFramework()->GetParticleManager()->Emit(group, templatePosition_, GetFramework()->GetParticleManager()->GetEmitSettings(group));
+			templateTimer_ -= templateInterval_; // 超えた分は持ち越す
+		}
+	}
+
+	// 場の範囲を、線で表示する（有効なときだけ）
+	ParticleManager* particleMgr = GetFramework()->GetParticleManager();
+	if (particleMgr->IsFieldEnabled(kWindField)) {
+		GetFramework()->GetDebugDraw()->Draw(particleMgr->GetField(kWindField).area, Vector4{ 0.3f, 0.8f, 1.0f, 1.0f });
+	}
+	particleMgr->Update(deltaTime);
+
+	// エディタで置いた目印（DemoBeacon）を、デバッグ線の球で出す（置いた物は、使うときに取り出す）
+	beaconTime_ += deltaTime;
+	for (DemoBeacon* beacon : GetPlacedObjects<DemoBeacon>()) {
+		const float scale = beacon->pulse_ ? 1.0f + 0.15f * std::sin(beaconTime_ * 4.0f) : 1.0f;
+		GetFramework()->GetDebugDraw()->Sphere(beacon->GetPosition(), beacon->radius_ * scale, beacon->color_);
+	}
+}
+
+void DemoScene::DrawImGui() {
 #ifdef USE_IMGUI
 	Framework* framework = GetFramework();
 	ImGui::Begin("Debug");
@@ -248,36 +294,6 @@ void DemoScene::Update() {
 
 	ImGui::End();
 #endif
-
-	// スプライトUV更新
-	Matrix4x4 uvTransformMatrix = MakeScaleMatrix(uvTransformSprite_.scale);
-	uvTransformMatrix = Multiply(uvTransformMatrix, MakeRotateZMatrix(uvTransformSprite_.rotate.z));
-	uvTransformMatrix = Multiply(uvTransformMatrix, MakeTranslateMatrix(uvTransformSprite_.translate));
-	sprite_->SetUVTransform(uvTransformMatrix);
-
-	// パーティクル（エミッタで出してから、マネージャで進める）
-	const float deltaTime = GetFramework()->GetDeltaTime();
-	fireEmitter_.Update(deltaTime);
-	sparkEmitter_.Update(deltaTime);
-	spiralEmitter_.Update(deltaTime);
-
-	// 選んだテンプレートを、一定間隔で出す（個数も、テンプレートの出し方の初期値のまま）
-	if (autoEmitTemplate_) {
-		templateTimer_ += deltaTime;
-		const char* group = kTemplateGroups[selectedTemplate_];
-		while (templateInterval_ > 0.0f && templateTimer_ >= templateInterval_) {
-			GetFramework()->GetParticleManager()->Emit(group, templatePosition_, GetFramework()->GetParticleManager()->GetEmitSettings(group));
-			templateTimer_ -= templateInterval_; // 超えた分は持ち越す
-		}
-	}
-
-	// 場の範囲を、線で表示する（有効なときだけ）
-	ParticleManager* particleMgr = GetFramework()->GetParticleManager();
-	if (particleMgr->IsFieldEnabled(kWindField)) {
-		GetFramework()->GetDebugDraw()->Draw(particleMgr->GetField(kWindField).area, Vector4{ 0.3f, 0.8f, 1.0f, 1.0f });
-	}
-	particleMgr->Update(deltaTime);
-
 }
 
 void DemoScene::Draw(ID3D12GraphicsCommandList* commandList) {
@@ -288,6 +304,7 @@ void DemoScene::Draw(ID3D12GraphicsCommandList* commandList) {
 	// 3D描画（球）: パイプライン・ライト(b1)・カメラ(b2)は Object3dCommon がセットする
 	framework->GetObject3dCommon()->PreDraw(BlendMode::kNone);
 	sphere_->Draw();
+	DrawPlacedObjects(); // エディタで置いた物（コンテンツブラウザからビューポートへ、モデルをドラッグして置く）
 
 	// パーティクル（不透明なモデルの後、スプライトの前）
 	framework->GetParticleManager()->Draw();

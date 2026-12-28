@@ -1,5 +1,4 @@
 #include "AudioTable.h"
-#include <algorithm>
 
 namespace Shooter {
 
@@ -63,35 +62,6 @@ const char* GetBgmPath(BgmId id) {
 float GetBgmVolume(BgmId id) {
 	const size_t index = static_cast<size_t>(id);
 	return index < static_cast<size_t>(BgmId::kCount) ? kBgmTable[index].volume : 0.0f;
-}
-
-void SoundThrottle::Update(float deltaTime) {
-	for (float& remaining : cooldown_) {
-		remaining = (std::max)(0.0f, remaining - deltaTime);
-	}
-}
-
-bool SoundThrottle::TryPlay(SeId id) {
-	const size_t index = static_cast<size_t>(id);
-	if (id == SeId::kNone || index >= cooldown_.size()) {
-		return false;
-	}
-	if (cooldown_[index] > 0.0f) {
-		return false;
-	}
-	cooldown_[index] = GetSeMinInterval(id);
-	return true;
-}
-
-void SoundThrottle::Reset() {
-	cooldown_.fill(0.0f);
-}
-
-BgmTransition DecideBgmTransition(const std::string& currentPath, bool currentIsPlaying, const std::string& nextPath, bool restart) {
-	if (!restart && currentIsPlaying && !currentPath.empty() && currentPath == nextPath) {
-		return BgmTransition::kKeep;
-	}
-	return BgmTransition::kSwitch;
 }
 
 } // namespace Shooter

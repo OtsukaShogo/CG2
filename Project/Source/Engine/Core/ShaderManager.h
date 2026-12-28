@@ -35,8 +35,19 @@ public:
     /// </summary>
     void InitializeDXC();
 
+    /// <summary>
+    /// コンパイル済みのシェーダーを忘れる（ホットリロードで、ファイルから作り直すため）
+    /// </summary>
+    void ClearCache() { shaderCache_.clear(); }
+
+    /// <summary>
+    /// true の間は、読み込みやコンパイルに失敗しても止めずに、ログを出して nullptr を返す（ホットリロード用）
+    /// </summary>
+    void SetFailSoft(bool failSoft) { failSoft_ = failSoft; }
+
 private:
     bool initialized_ = false;
+    bool failSoft_ = false;
 
     Microsoft::WRL::ComPtr<IDxcUtils> dxcUtils_;
     Microsoft::WRL::ComPtr<IDxcCompiler3> dxcCompiler_;

@@ -1,5 +1,7 @@
 #include "DirectXCommon.h"
 #include"D3D12Util.h"
+#include"DebugUtil.h"
+#include"WinApp.h"
 
 #include<cassert>
 #include<thread>
@@ -37,17 +39,40 @@ namespace Engine {
 		frameSync_->Initialize(device_->Get());
 
 		// ビューポート / シザー
-		viewport_.Width = static_cast<float>(width);
-		viewport_.Height = static_cast<float>(height);
-		viewport_.TopLeftX = 0.0f;
-		viewport_.TopLeftY = 0.0f;
+		backBufferWidth_ = width;
+		backBufferHeight_ = height;
+		UpdateViewport();
+	}
+
+	void DirectXCommon::UpdateViewport() {
+		// ゲームは kClientWidth x kClientHeight の座標で作るので、画面の中に、縦横比を保って一番大きく収める（中央。余りは黒い帯）。
+		// 描く範囲を変えるだけなので、3D はその大きさの解像度で、きれいに描かれる
+		const GameScreenRect rect = WinApp::FitGameScreen(static_cast<float>(backBufferWidth_), static_cast<float>(backBufferHeight_));
+		viewport_.TopLeftX = rect.left;
+		viewport_.TopLeftY = rect.top;
+		viewport_.Width = rect.width;
+		viewport_.Height = rect.height;
 		viewport_.MinDepth = 0.0f;
 		viewport_.MaxDepth = 1.0f;
 
-		scissorRect_.left = 0;
-		scissorRect_.right = static_cast<LONG>(width);
-		scissorRect_.top = 0;
-		scissorRect_.bottom = static_cast<LONG>(height);
+		scissorRect_.left = static_cast<LONG>(rect.left);
+		scissorRect_.top = static_cast<LONG>(rect.top);
+		scissorRect_.right = static_cast<LONG>(rect.left + rect.width);
+		scissorRect_.bottom = static_cast<LONG>(rect.top + rect.height);
+	}
+
+	void DirectXCommon::Resize(uint32_t width, uint32_t height) {
+		if (width == 0 || height == 0 || (width == backBufferWidth_ && height == backBufferHeight_)) {
+			return;
+		}
+		// バックバッファと深度を、GPU が使い終わってから作り直す
+		WaitIdle();
+		swapChain_->Resize(device_->Get(), width, height);
+		CreateDepthStencil(width, height);
+		backBufferWidth_ = width;
+		backBufferHeight_ = height;
+		UpdateViewport();
+		DebugUtil::Log("[DirectXCommon] 画面の大きさ: " + std::to_string(width) + " x " + std::to_string(height) + "\n");
 	}
 
 	void DirectXCommon::InitializeHeapsAndDepthStencil(uint32_t width, uint32_t height) {
@@ -58,7 +83,12 @@ namespace Engine {
 		descriptorSizeRTV_ = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 		descriptorSizeDSV_ = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
 
-		depthStencilResource_ = CreateDepthStencilTextureResource(device, width, height);
+		CreateDepthStencil(width, height);
+	}
+
+	void DirectXCommon::CreateDepthStencil(uint32_t width, uint32_t height) {
+		ID3D12Device* device = device_->Get();
+		depthStencilResource_ = CreateDepthStencilTextureResource(device, static_cast<int32_t>(width), static_cast<int32_t>(height));
 
 		D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
 		dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
@@ -120,6 +150,7 @@ namespace Engine {
 		swapChain_->UpdateBackBufferIndex();
 
 		commandContext_->Reset(frameIndex_); // このスロットのGPU処理はWaitForFrameSlot()で完了済み
+		recording_ = true;
 
 		ID3D12GraphicsCommandList* commandList = commandContext_->GetCommandList();
 
@@ -139,10 +170,15 @@ namespace Engine {
 		commandList->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL,
 			1.0f, 0, 0, nullptr);
 
-		// OMセット
-		commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, &dsvHandle);
+		// OMセット・ビューポート / シザー
+		BindBackBuffer();
+	}
 
-		// ビューポート / シザー
+	void DirectXCommon::BindBackBuffer() {
+		ID3D12GraphicsCommandList* commandList = commandContext_->GetCommandList();
+		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = swapChain_->GetCurrentRTVHandle();
+		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
+		commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, &dsvHandle);
 		commandList->RSSetViewports(1, &viewport_);
 		commandList->RSSetScissorRects(1, &scissorRect_);
 	}
@@ -155,6 +191,7 @@ namespace Engine {
 
 		// コマンドリストを閉じて実行
 		commandContext_->CloseAndExecute();
+		recording_ = false;
 
 		// フェンスをシグナルして、このスロットのGPU完了を示す値を記録する（待つのは、次にこのスロットを使う時）
 		frameFenceValues_[frameIndex_] = frameSync_->Signal(commandContext_->GetCommandQueue());
@@ -172,6 +209,7 @@ namespace Engine {
 	// 記録済みのコマンドを即座にGPUへ投入し、完了するまで待つ（初期化処理など、次の描画フレームを待たずに結果が必要な場合に使う）
 	void DirectXCommon::FlushCommands() {
 		commandContext_->CloseAndExecute();
+		recording_ = false;
 		frameSync_->SignalAndWait(commandContext_->GetCommandQueue());
 		// リセットは次の BeginFrame() に委ねる（Close 済みなので安全）
 	}
@@ -179,6 +217,7 @@ namespace Engine {
 	// フレーム外でコマンドを記録できるよう、Close済みのコマンドリストをリセットして開く
 	void DirectXCommon::BeginUpload() {
 		commandContext_->Reset(frameIndex_); // このスロットのGPU処理はWaitForFrameSlot()で完了済み
+		recording_ = true;
 		frameContext_->commandList = commandContext_->GetCommandList();
 	}
 

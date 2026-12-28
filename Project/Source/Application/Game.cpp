@@ -13,26 +13,6 @@
 
 using namespace Engine;
 
-#ifdef USE_IMGUI
-namespace {
-
-// シーンを切り替える画面に並べるシーン（登録名と、ボタンの名前）
-struct SceneButton {
-	const char* name;
-	const char* label;
-};
-constexpr SceneButton kSceneButtons[] = {
-	{ "Title", "Title" },
-	{ "Tutorial", "Tutorial" },
-	{ "Game", "Game" },
-	{ "Clear", "Clear (result)" },
-	{ "GameOver", "Game Over (result)" },
-	{ "Demo", "Demo (engine test)" },
-};
-
-} // namespace
-#endif
-
 void Game::OnInitialize() {
 	// 効果音と BGM を、あらかじめ読み込む（シーンをまたいで使うので、ここで1度だけ）
 	gameAudio_.Initialize(GetAudio());
@@ -56,43 +36,21 @@ void Game::OnInitialize() {
 	sceneMgr->Register("Clear", [this]() { return std::make_unique<GameOverScene>(context_, GameOverScene::Mode::kClear); });
 	sceneMgr->Register<DemoScene>("Demo"); // エンジンの動作確認用（炎のパーティクル）
 
+	// エディタで置ける型（「＋ 置く」メニューに出る。置いた物は、シーンの GetPlacedObjects<型>() で取り出す）
+	RegisterPlaceable<DemoBeacon>("DemoBeacon", "目印（デモ）");
+
 	// 最初のシーン
 	sceneMgr->ChangeScene("Title");
 }
 
 void Game::OnUpdate() {
 	gameAudio_.Update(GetDeltaTime());
-
-	// 開発用の画面: 調整値の変更・保存と、シーンの切り替え（どのシーンでも出す。ImGui のないビルドでは、何も出さない）
-	(void)paramsEditor_.Draw(gameParams_, Shooter::Config::kGameParamsPath, GetDeltaTime());
-	DrawSceneSwitcher();
 }
 
-void Game::DrawSceneSwitcher() {
-#ifdef USE_IMGUI
-	SceneManager* sceneMgr = GetSceneManager();
-	const std::string& current = sceneMgr->GetCurrentSceneName();
-	ImGui::SetNextWindowSize(ImVec2(220.0f, 0.0f), ImGuiCond_FirstUseEver);
-	ImGui::Begin("Scenes");
-	ImGui::Text("Current: %s", current.c_str());
-	ImGui::Separator();
-	const float width = ImGui::GetContentRegionAvail().x;
-	for (const SceneButton& button : kSceneButtons) {
-		const bool isCurrent = current == button.name;
-		// 今のシーンは、色を変えて示す（押すと、作り直す）
-		if (isCurrent) {
-			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.3f, 1.0f));
-		}
-		const std::string label = isCurrent ? std::string(button.label) + " (Reload)" : std::string(button.label);
-		if (ImGui::Button(label.c_str(), ImVec2(width, 0.0f))) {
-			sceneMgr->ChangeScene(button.name);
-		}
-		if (isCurrent) {
-			ImGui::PopStyleColor();
-		}
-	}
-	ImGui::End();
-#endif
+void Game::OnDrawImGui() {
+	// 開発用の画面: 調整値の変更・保存（どのシーンでも出す。ImGui のないビルドでは、何も出さない）。
+	// シーンの切り替えは、エディタのメニュー「シーン」で行う
+	(void)paramsEditor_.Draw(gameParams_, Shooter::Config::kGameParamsPath, GetDeltaTime());
 }
 
 void Game::OnFinalize() {

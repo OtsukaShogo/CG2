@@ -165,6 +165,21 @@ public:
 	/// </summary>
 	[[nodiscard]] size_t GetPendingVertexCount() const { return overlayVertices_.size() + depthVertices_.size(); }
 
+	/// <summary>
+	/// いま貯まっている線を覚えておく（エディタで一時停止したとき、止めたフレームの線を出し続けるため。ゲームを進めたフレームごとに呼ぶ）
+	/// </summary>
+	void SaveFrame();
+
+	/// <summary>
+	/// SaveFrame で覚えた線を、もう一度追加する（一時停止中、ゲームを進めないフレームに呼ぶ）
+	/// </summary>
+	void RestoreFrame();
+
+	/// <summary>
+	/// SaveFrame で覚えた線を捨てる（シーンを切り替えたとき）
+	/// </summary>
+	void ClearSavedFrame();
+
 private:
 	// 頂点: 座標とRGBA8の色（16バイト）
 	struct Vertex {
@@ -183,6 +198,8 @@ private:
 	std::vector<Vertex> overlayVertices_; // 常に手前に描く線
 	std::vector<Vertex> depthVertices_;   // 深度テストする線
 	DebugLineList scratch_;               // 図形の生成に使う作業用（確保し直しを避けるため使い回す）
+	std::vector<Vertex> savedOverlayVertices_; // SaveFrame で覚えた線
+	std::vector<Vertex> savedDepthVertices_;
 };
 
 } // namespace Engine

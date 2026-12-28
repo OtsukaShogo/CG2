@@ -1,6 +1,9 @@
 #include "Camera.h"
 #include "Math/TransformMatrix.h"
 #include "Core/WinApp.h"
+#include "Editor/InspectorUtil.h"
+#include "Serialization/Json.h"
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 #include <cmath>
 
 namespace Engine {
@@ -111,6 +114,37 @@ Vector2 Camera::WorldToScreen(const Vector3& worldPos) const {
         (ndc.x * 0.5f + 0.5f) * float(WinApp::kClientWidth),
         (1.0f - (ndc.y * 0.5f + 0.5f)) * float(WinApp::kClientHeight),
     };
+}
+
+std::optional<InspectorBounds> Camera::GetInspectorBounds() const {
+	// カメラの位置に、小さな箱（奥行き方向に少し長い）を出す
+	InspectorBounds bounds;
+	bounds.min = { -0.3f, -0.2f, -0.4f };
+	bounds.max = { 0.3f, 0.2f, 0.4f };
+	bounds.world = worldMatrix_;
+	return bounds;
+}
+
+void Camera::OnInspect(InspectorFields& fields) {
+	fields.Position("Translate", translate_);
+	fields.Rotation("Rotate", rotate_);
+	static constexpr const char* kProjectionNames[] = { "Perspective", "Orthographic" };
+	int projection = static_cast<int>(projectionType_);
+	fields.Enum("Projection", projection, kProjectionNames, 2);
+	projectionType_ = static_cast<ProjectionType>(projection);
+	// 表示するときは、今の投影で使う方だけ出す（保存・読み込みは、両方）
+	if (!fields.IsDrawing() || projectionType_ == ProjectionType::kPerspective) {
+		fields.Angle("FovY", fovY_, 5.0f, 170.0f);
+	}
+	if (!fields.IsDrawing() || projectionType_ == ProjectionType::kOrthographic) {
+		fields.Float("Ortho Height", orthoHeight_, 0.1f, 0.1f, 1000.0f);
+	}
+	fields.Float("Near Clip", nearClip_, 0.01f, 0.001f, farClip_);
+	fields.Float("Far Clip", farClip_, 1.0f, nearClip_, 100000.0f);
+}
+
+void Camera::OnInspectorChanged() {
+	UpdateRotateMatrix(); // 回転（rotate_）から、回転行列を作り直す
 }
 
 } // namespace Engine

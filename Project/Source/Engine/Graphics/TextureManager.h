@@ -106,6 +106,24 @@ public:
     /// <param name="filePath">LoadTexture で読み込んだファイルのパス</param>
     [[nodiscard]] D3D12_GPU_DESCRIPTOR_HANDLE GetSrvHandleGPU(const std::string& filePath) const;
 
+    /// <summary>
+    /// 読み込み済みか
+    /// </summary>
+    [[nodiscard]] bool IsLoaded(const std::string& filePath) const;
+
+    /// <summary>
+    /// まだテクスチャを読み込めるか（SRV の空きがあるか）
+    /// </summary>
+    [[nodiscard]] bool CanLoadMore() const;
+
+    /// <summary>
+    /// 読み込み済みのテクスチャを、ファイルから読み直す（ホットリロード）。
+    /// SRV の番号はそのままなので、このテクスチャを使っているもの（スプライト・モデル）は、そのまま新しい画像になる。
+    /// GPU の処理が終わるのを待つので、フレームの外（描画を始める前）で呼ぶ
+    /// </summary>
+    /// <returns>読み直せた場合は true（読み込めなかった場合は、前の画像のまま）</returns>
+    bool ReloadTexture(const std::string& filePath);
+
 private:
     // テクスチャ1枚分のデータ
     struct TextureData {
@@ -114,7 +132,11 @@ private:
         uint32_t srvIndex = 0;
         D3D12_CPU_DESCRIPTOR_HANDLE srvHandleCPU{};
         D3D12_GPU_DESCRIPTOR_HANDLE srvHandleGPU{};
+        bool isFallback = false; // 読み込めずに、白テクスチャで代わりにしている（SRV は白テクスチャのもの）
     };
+
+    // 画像ファイルを読み、ミップマップを作る（失敗したら false）
+    [[nodiscard]] static bool LoadImageFile(const std::string& filePath, DirectX::ScratchImage& outImage);
 
     // 画像データからテクスチャリソースを作ってアップロードし、SRVを作成して textureData に書き込む
     void CreateTextureData(TextureData& textureData, const DirectX::ScratchImage& image);

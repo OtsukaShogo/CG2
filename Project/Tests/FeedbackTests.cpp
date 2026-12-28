@@ -1,4 +1,5 @@
 #include "TestFramework.h"
+#include "Audio/SoundThrottle.h"
 #include "Game/AudioTable.h"
 #include "Game/FeedbackEvent.h"
 #include "Game/FeedbackSpec.h"
@@ -299,20 +300,29 @@ TEST_CASE(AudioTable_EveryRequestedSoundExists) {
 
 // ---- 鳴らす間隔の間引き ----
 
+namespace {
+
+// ゲームの音の表（パスと間隔）で、エンジンの間引き（SoundThrottle）を試す
+bool TryPlaySe(SoundThrottle& throttle, SeId id) {
+	return throttle.TryPlay(GetSePath(id), GetSeMinInterval(id));
+}
+
+} // namespace
+
 TEST_CASE(SoundThrottle_FirstPlayIsAllowedThenBlocked) {
 	SoundThrottle throttle;
-	CHECK(throttle.TryPlay(SeId::kShot));    // 最初は鳴らせる
-	CHECK(!throttle.TryPlay(SeId::kShot));   // 直後は、間引く
-	CHECK(throttle.TryPlay(SeId::kEnemyKill)); // 別の種類は、独立
+	CHECK(TryPlaySe(throttle, SeId::kShot));      // 最初は鳴らせる
+	CHECK(!TryPlaySe(throttle, SeId::kShot));     // 直後は、間引く
+	CHECK(TryPlaySe(throttle, SeId::kEnemyKill)); // 別の音は、独立
 }
 
 TEST_CASE(SoundThrottle_AllowsAgainAfterInterval) {
 	SoundThrottle throttle;
-	CHECK(throttle.TryPlay(SeId::kShot));
+	CHECK(TryPlaySe(throttle, SeId::kShot));
 	throttle.Update(GetSeMinInterval(SeId::kShot) * 0.5f);
-	CHECK(!throttle.TryPlay(SeId::kShot));   // 間隔の途中
+	CHECK(!TryPlaySe(throttle, SeId::kShot));     // 間隔の途中
 	throttle.Update(GetSeMinInterval(SeId::kShot) * 0.6f);
-	CHECK(throttle.TryPlay(SeId::kShot));    // 間隔が過ぎた
+	CHECK(TryPlaySe(throttle, SeId::kShot));      // 間隔が過ぎた
 }
 
 TEST_CASE(SoundThrottle_LimitsRapidEventsToIntervalRate) {
@@ -321,22 +331,24 @@ TEST_CASE(SoundThrottle_LimitsRapidEventsToIntervalRate) {
 	int played = 0;
 	for (int i = 0; i < 600; ++i) {
 		throttle.Update(1.0f / 60.0f);
-		played += throttle.TryPlay(SeId::kShot) ? 1 : 0;
+		played += TryPlaySe(throttle, SeId::kShot) ? 1 : 0;
 	}
 	const float expected = 10.0f / GetSeMinInterval(SeId::kShot);
 	CHECK(played >= expected * 0.8f && played <= expected + 1.0f);
 	CHECK(played < 600);
 }
 
-TEST_CASE(SoundThrottle_NoneAndResetAndOutOfRange) {
+TEST_CASE(SoundThrottle_EmptyKeyAndResetAndZeroInterval) {
 	SoundThrottle throttle;
-	CHECK(!throttle.TryPlay(SeId::kNone));    // 鳴らさない指定は、常に false
-	CHECK(!throttle.TryPlay(SeId::kCount));
-	CHECK(throttle.TryPlay(SeId::kConfirm));
+	CHECK(!TryPlaySe(throttle, SeId::kNone));    // 鳴らさない指定（パスが空）は、常に false
+	CHECK(!TryPlaySe(throttle, SeId::kCount));
+	CHECK(TryPlaySe(throttle, SeId::kConfirm));
 	throttle.Reset();
-	CHECK(throttle.TryPlay(SeId::kConfirm));  // リセットすれば、すぐ鳴らせる
-	throttle.Update(100.0f);                  // 長い時間が過ぎても、おかしくならない
-	CHECK(throttle.TryPlay(SeId::kConfirm));
+	CHECK(TryPlaySe(throttle, SeId::kConfirm));  // リセットすれば、すぐ鳴らせる
+	throttle.Update(100.0f);                     // 長い時間が過ぎても、おかしくならない
+	CHECK(TryPlaySe(throttle, SeId::kConfirm));
+	CHECK(throttle.TryPlay("a", 0.0f));          // 間隔 0 なら、間引かない
+	CHECK(throttle.TryPlay("a", 0.0f));
 }
 
 // ---- BGM の切り替え ----

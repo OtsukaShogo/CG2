@@ -1,6 +1,6 @@
 #pragma once
 
-namespace Shooter {
+namespace Engine {
 
 /// <summary>
 /// 画面の暗転（フェード）の状態。シーンの切り替えを、唐突にしないために使う（描画には依存しない、計算だけの部分）。
@@ -57,4 +57,4 @@ private:
 	float duration_ = 0.0f;
 };
 
-} // namespace Shooter
+} // namespace Engine

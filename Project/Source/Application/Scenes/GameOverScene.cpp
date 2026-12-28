@@ -51,7 +51,7 @@ void GameOverScene::Initialize() {
 	menu_.Initialize(assetFactory, context_.audio, { "Resource/UI/menu_retry.png", "Resource/UI/menu_title.png" }, kMenuTop, kMenuSpacing);
 
 	context_.audio->PlayBgm(cleared ? Shooter::BgmId::kClear : Shooter::BgmId::kGameOver);
-	fade_.Initialize(assetFactory);
+	fade_.Initialize(assetFactory, Shooter::Config::kFadeInTime);
 }
 
 void GameOverScene::Update() {
@@ -59,24 +59,12 @@ void GameOverScene::Update() {
 	const float deltaTime = framework->GetDeltaTime();
 	elapsed_ += deltaTime;
 
-#ifdef USE_IMGUI
-	const Shooter::GameSession& session = *context_.session;
-	const Shooter::GameResult& last = session.GetLast();
-	const Shooter::GameResult& best = session.GetBest();
-	ImGui::Begin("Result");
-	ImGui::Text("%s", mode_ == Mode::kClear ? "CLEAR" : "GAME OVER");
-	ImGui::Text("Phases: %d / %d   Kills: %d   Time: %.1f s%s", last.phasesCleared, last.phaseCount, last.kills, last.survivalTime, session.IsLastNewBest() ? "   NEW BEST!" : "");
-	ImGui::Text("Best:  %s  %d phases   %d kills   %.1f s", best.cleared ? "CLEAR" : "-", best.phasesCleared, best.kills, best.survivalTime);
-	ImGui::Text("W/S / Up/Down / D-pad / Left stick : Select   Space / A : Decide");
-	ImGui::End();
-#endif
-
 	// 選ぶ・決める（開始直後は受け付けない。決めたあとは、二重に受け付けない）
 	const bool acceptInput = !nextScene_ && elapsed_ > Shooter::Config::kSceneInputLockTime;
 	const int decided = menu_.Update(deltaTime, framework->GetInput(), acceptInput);
 	if (decided >= 0) {
 		nextScene_ = decided == kMenuRetry ? "Game" : "Title"; // もう一度は、チュートリアルを飛ばして、ゲームから
-		fade_.StartFadeOut();
+		fade_.StartFadeOut(Shooter::Config::kFadeOutTime);
 	}
 	fade_.Update(deltaTime);
 	if (nextScene_ && fade_.IsFadeOutFinished()) {
@@ -91,6 +79,20 @@ void GameOverScene::Update() {
 	// 中央の文字を、ゆっくり脈打たせる
 	const float scale = 1.0f + kHeadlinePulse * std::sin(elapsed_ * 2.5f);
 	headline_->SetSize(Vector2{ headlineSize_.x * scale, headlineSize_.y * scale });
+}
+
+void GameOverScene::DrawImGui() {
+#ifdef USE_IMGUI
+	const Shooter::GameSession& session = *context_.session;
+	const Shooter::GameResult& last = session.GetLast();
+	const Shooter::GameResult& best = session.GetBest();
+	ImGui::Begin("Result");
+	ImGui::Text("%s", mode_ == Mode::kClear ? "CLEAR" : "GAME OVER");
+	ImGui::Text("Phases: %d / %d   Kills: %d   Time: %.1f s%s", last.phasesCleared, last.phaseCount, last.kills, last.survivalTime, session.IsLastNewBest() ? "   NEW BEST!" : "");
+	ImGui::Text("Best:  %s  %d phases   %d kills   %.1f s", best.cleared ? "CLEAR" : "-", best.phasesCleared, best.kills, best.survivalTime);
+	ImGui::Text("W/S / Up/Down / D-pad / Left stick : Select   Space / A : Decide");
+	ImGui::End();
+#endif
 }
 
 void GameOverScene::Draw(ID3D12GraphicsCommandList* commandList) {

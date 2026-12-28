@@ -1,88 +1,44 @@
 #include "GameAudio.h"
+#include <string>
 
 using namespace Engine;
 
 namespace Shooter {
 
-Sound GameAudio::GetSound(const std::string& path) {
-	auto it = sounds_.find(path);
-	if (it != sounds_.end()) {
-		return it->second;
-	}
-	Sound sound = audio_ ? audio_->Load(path) : nullptr;
-	sounds_[path] = sound; // 失敗（nullptr）も覚えておく（毎回、読み込みを試さないように）
-	return sound;
-}
-
 void GameAudio::Initialize(AudioManager* audio) {
-	audio_ = audio;
-	sounds_.clear();
-	throttle_.Reset();
-	bgmVoice_ = kInvalidVoiceId;
-	bgmPath_.clear();
+	player_.Initialize(audio);
 
 	// 表にあるすべてのファイルを読み込む
 	for (int i = static_cast<int>(SeId::kShot); i < static_cast<int>(SeId::kCount); ++i) {
-		(void)GetSound(GetSePath(static_cast<SeId>(i)));
+		player_.Preload(GetSePath(static_cast<SeId>(i)));
 	}
 	for (int i = 0; i < static_cast<int>(BgmId::kCount); ++i) {
-		(void)GetSound(GetBgmPath(static_cast<BgmId>(i)));
+		player_.Preload(GetBgmPath(static_cast<BgmId>(i)));
 	}
 }
 
 void GameAudio::Shutdown() {
-	StopBgm();
-	sounds_.clear();
-	audio_ = nullptr;
+	player_.Shutdown();
 }
 
 void GameAudio::Update(float deltaTime) {
-	throttle_.Update(deltaTime);
+	player_.Update(deltaTime);
 }
 
 void GameAudio::PlaySe(SeId id) {
-	if (!audio_ || !throttle_.TryPlay(id)) {
+	if (id == SeId::kNone || id == SeId::kCount) {
 		return;
 	}
-	const Sound sound = GetSound(GetSePath(id));
-	if (!sound) {
-		return;
-	}
-	PlayParams params;
-	params.volume = GetSeVolume(id);
-	(void)audio_->Play(sound, params);
+	// 間引きは、効果音の種類ごと（同じファイルを使う種類どうしでも、別々に間引く）
+	player_.PlaySe(GetSePath(id), GetSeVolume(id), GetSeMinInterval(id), "se" + std::to_string(static_cast<int>(id)));
 }
 
 void GameAudio::PlayBgm(BgmId id, bool restart) {
-	if (!audio_) {
-		return;
-	}
-	const std::string path = GetBgmPath(id);
-	const bool playing = audio_->IsPlaying(bgmVoice_);
-
-	if (DecideBgmTransition(bgmPath_, playing, path, restart) == BgmTransition::kKeep) {
-		audio_->SetVolume(bgmVoice_, GetBgmVolume(id)); // 曲は続けたまま、音量だけ、新しい指定に合わせる
-		return;
-	}
-
-	StopBgm();
-	const Sound sound = GetSound(path);
-	if (!sound) {
-		return;
-	}
-	PlayParams params;
-	params.volume = GetBgmVolume(id);
-	params.loop = true;
-	bgmVoice_ = audio_->Play(sound, params);
-	bgmPath_ = path;
+	player_.PlayBgm(GetBgmPath(id), GetBgmVolume(id), restart);
 }
 
 void GameAudio::StopBgm() {
-	if (audio_ && bgmVoice_ != kInvalidVoiceId) {
-		audio_->Stop(bgmVoice_);
-	}
-	bgmVoice_ = kInvalidVoiceId;
-	bgmPath_.clear();
+	player_.StopBgm();
 }
 
 } // namespace Shooter

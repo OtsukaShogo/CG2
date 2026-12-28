@@ -6,6 +6,9 @@
 #include "Math/TransformMatrix.h"
 #include "Core/PipelineStateManager.h"
 #include "Graphics/ConstantBufferAllocator.h"
+#include "Editor/InspectorUtil.h"
+#include "Serialization/Json.h"
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 namespace Engine {
 
@@ -28,6 +31,14 @@ std::unique_ptr<Object3d> Object3d::Create(
     // カメラは、生成時は「今のカメラに従う」（CameraManager で切り替えると、一緒に切り替わる。SetCamera で固定できる）
 
     return object;
+}
+
+void Object3d::SetModel(std::shared_ptr<const Model> model) {
+    if (model == nullptr) {
+        return;
+    }
+    material_.SetTexture(model->GetTexture());
+    model_ = std::move(model);
 }
 
 void Object3d::Draw() {
@@ -73,6 +84,27 @@ void Object3d::Draw() {
         commandList->SetGraphicsRootConstantBufferView(
             static_cast<UINT>(PipelineStateManager::RootParameter::kCamera), common_->GetDefaultCameraAddress());
     }
+}
+
+std::optional<InspectorBounds> Object3d::GetInspectorBounds() const {
+	if (model_ == nullptr) {
+		return std::nullopt;
+	}
+	InspectorBounds bounds;
+	if (!model_->GetMesh().ComputeLocalBounds(bounds.min, bounds.max)) {
+		return std::nullopt;
+	}
+	bounds.world = MakeAffineMatrix(worldTransform_.scale, worldTransform_.rotate, worldTransform_.translate);
+	return bounds;
+}
+
+void Object3d::OnInspect(InspectorFields& fields) {
+	fields.Transform("Transform", worldTransform_);
+	fields.Color("Color", material_.GetColor());
+	bool lighting = material_.IsLightingEnabled();
+	fields.Bool("Enable Lighting", lighting);
+	material_.SetEnableLighting(lighting);
+	fields.Float("Shininess", material_.GetShininess(), 0.5f, 1.0f, 1000.0f);
 }
 
 } // namespace Engine

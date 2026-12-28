@@ -1,7 +1,7 @@
 #include "ScreenFade.h"
 #include <algorithm>
 
-namespace Shooter {
+namespace Engine {
 
 void ScreenFade::StartFadeIn(float duration) {
 	alpha_ = 1.0f;
@@ -38,4 +38,4 @@ void ScreenFade::Update(float deltaTime) {
 	}
 }
 
-} // namespace Shooter
+} // namespace Engine

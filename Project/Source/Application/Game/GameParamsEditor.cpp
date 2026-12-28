@@ -16,7 +16,7 @@ bool EditFloat(const char* label, float& value, float speed, const char* format 
 }
 
 bool EditInt(const char* label, int& value) {
-	return ImGui::InputInt(label, &value);
+	return Engine::ImGuiEx::InputInt(label, &value); // - / + はアクセントカラー
 }
 
 // 割合（0〜1）は、スライダーで

@@ -87,6 +87,16 @@ public:
 	/// </summary>
 	void SetMouseBlocked(bool blocked) { mouse_.SetBlocked(blocked); }
 
+	/// <summary>
+	/// ゲーム画面を表示している矩形を設定する（Mouse::SetScreenRect。エディタのビューポートなど）
+	/// </summary>
+	void SetMouseScreenRect(float left, float top, float width, float height) { mouse_.SetScreenRect(left, top, width, height); }
+
+	/// <summary>
+	/// ゲーム画面を、ウィンドウ全体に戻す
+	/// </summary>
+	void ClearMouseScreenRect() { mouse_.ClearScreenRect(); }
+
 private:
 	Microsoft::WRL::ComPtr<IDirectInput8> directInput_;
 	Keyboard keyboard_;

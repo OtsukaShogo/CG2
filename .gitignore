@@ -371,3 +371,6 @@ Dumps/
 imgui.ini
 
 Generated/
+
+# エディタの設定（人ごと。CG2 のエディタが終了時に保存する）
+EditorSettings.json

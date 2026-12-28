@@ -1,7 +1,8 @@
 #include "TestFramework.h"
 #include "Game/GameSession.h"
-#include "Game/ScreenFade.h"
+#include "2D/ScreenFade.h"
 
+using namespace Engine;
 using namespace Shooter;
 
 namespace {

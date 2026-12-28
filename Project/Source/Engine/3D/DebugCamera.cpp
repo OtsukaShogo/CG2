@@ -8,7 +8,12 @@ void DebugCamera::Initialize(const Input* input) {
 	camera_.Initialize();
 }
 
-void DebugCamera::Update() {
+void DebugCamera::Update(bool acceptInput) {
+	if (!acceptInput) {
+		camera_.Update();
+		return;
+	}
+
 	const Keyboard& keyboard = input_->GetKeyboard();
 	const Mouse& mouse = input_->GetMouse();
 	Vector3 translate = camera_.GetTranslate(); // 動かした位置は、最後に SetTranslate で戻す
@@ -55,6 +60,19 @@ void DebugCamera::Update() {
 	}
 
 	camera_.SetTranslate(translate);
+	camera_.Update();
+}
+
+void DebugCamera::SetPose(const Vector3& translate, const Vector3& rotate) {
+	camera_.SetTranslate(translate);
+	camera_.SetRotate(rotate);
+	camera_.Update();
+}
+
+void DebugCamera::Focus(const Vector3& target, float distance) {
+	const Matrix4x4& rot = camera_.GetRotateMatrix();
+	const Vector3 forward = { rot.m[2][0], rot.m[2][1], rot.m[2][2] };
+	camera_.SetTranslate(target - forward * distance);
 	camera_.Update();
 }
 

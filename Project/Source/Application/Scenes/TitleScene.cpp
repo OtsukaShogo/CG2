@@ -63,7 +63,7 @@ void TitleScene::Initialize() {
 	menu_.Initialize(assetFactory, context_.audio, { "Resource/UI/title_start.png", "Resource/UI/title_exit.png" }, kMenuTop, kMenuSpacing);
 
 	context_.audio->PlayBgm(Shooter::BgmId::kTitle);
-	fade_.Initialize(assetFactory);
+	fade_.Initialize(assetFactory, Shooter::Config::kFadeInTime);
 }
 
 void TitleScene::Update() {
@@ -72,21 +72,12 @@ void TitleScene::Update() {
 	Input* input = framework->GetInput();
 	elapsed_ += deltaTime;
 
-#ifdef USE_IMGUI
-	ImGui::Begin("Title");
-	ImGui::Text("W/S / Up/Down / D-pad / Left stick : Select   Space / A : Decide");
-	if (ImGui::Button("Open Demo Scene")) {
-		ChangeScene("Demo");
-	}
-	ImGui::End();
-#endif
-
 	// 選ぶ・決める（シーンの開始直後は、前のシーンの操作が効かないよう、受け付けない。決めたあとは、操作しない）
 	const int decided = menu_.Update(deltaTime, input, !leaving_ && elapsed_ > Shooter::Config::kSceneInputLockTime);
 	if (decided >= 0) {
 		leaving_ = true;
 		chosen_ = decided;
-		fade_.StartFadeOut();
+		fade_.StartFadeOut(Shooter::Config::kFadeOutTime);
 	}
 	fade_.Update(deltaTime);
 	if (leaving_ && fade_.IsFadeOutFinished()) {
@@ -102,6 +93,17 @@ void TitleScene::Update() {
 	ship_.SetYaw(shipYaw_);
 	backdrop_.SetFocus(Vector3{ 0.0f, kShipCenterHeight - kBobHeight * std::sin(elapsed_ * kBobSpeed), 0.0f });
 	backdrop_.Update(deltaTime);
+}
+
+void TitleScene::DrawImGui() {
+#ifdef USE_IMGUI
+	ImGui::Begin("Title");
+	ImGui::Text("W/S / Up/Down / D-pad / Left stick : Select   Space / A : Decide");
+	if (ImGui::Button("Open Demo Scene")) {
+		ChangeScene("Demo");
+	}
+	ImGui::End();
+#endif
 }
 
 void TitleScene::Draw(ID3D12GraphicsCommandList* commandList) {

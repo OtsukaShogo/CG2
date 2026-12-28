@@ -16,24 +16,6 @@ float Lerp(float a, float b, float t) {
 
 } // namespace
 
-float EaseOutCubic(float t) {
-	const float u = 1.0f - Clamp01(t);
-	return 1.0f - u * u * u;
-}
-
-float EaseInCubic(float t) {
-	const float u = Clamp01(t);
-	return u * u * u;
-}
-
-float EaseOutBack(float t) {
-	// 越える量の、標準的な値（終わりの値を、約1割越える）
-	constexpr float kOvershoot = 1.70158f;
-	constexpr float kC3 = kOvershoot + 1.0f;
-	const float u = Clamp01(t) - 1.0f;
-	return 1.0f + kC3 * u * u * u + kOvershoot * u * u;
-}
-
 CountdownView EvaluateCountdown(float timeLeft, int countFrom) {
 	CountdownView view;
 	if (countFrom <= 0 || timeLeft <= 0.0f || timeLeft > static_cast<float>(countFrom)) {

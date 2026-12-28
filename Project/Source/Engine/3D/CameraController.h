@@ -2,6 +2,7 @@
 #include "Camera.h"
 #include "Math/Vector2.h"
 #include "Math/Vector3.h"
+#include "Editor/InspectorFields.h"
 
 namespace Engine {
 
@@ -9,12 +10,13 @@ namespace Engine {
 /// 指定した対象を、一定の角度・距離から追従するカメラコントローラ。
 /// 真上から見下ろす（pitch = 90度）ことも、斜め上から見る（pitch = 50〜70度程度）こともできる。
 /// 注意: カメラの位置は Update() 内で決まる。追従対象の更新が終わった後に毎フレーム Update() を呼ぶこと
-/// （Update() は内部で Camera::Update() も呼ぶので、直後の座標変換にも最新のカメラが使われる）
+/// （Update() は内部で Camera::Update() も呼ぶので、直後の座標変換にも最新のカメラが使われる）。
+/// エディタで扱える（Inspectable。角度・距離・追従の速さなどを編集・上書きできる）
 /// </summary>
-class CameraController {
+class CameraController : public Inspectable {
 public:
 	CameraController() = default;
-	~CameraController() = default;
+	~CameraController() override = default;
 
 	/// <summary>
 	/// 操作対象のカメラを設定する
@@ -113,6 +115,12 @@ public:
 	/// </summary>
 	void DrawImGui();
 #endif
+
+public: // エディタ（Inspectable。編集する項目は OnInspect に並べる）
+	[[nodiscard]] const char* GetInspectorTypeName() const override { return "CameraController"; }
+
+protected:
+	void OnInspect(InspectorFields& fields) override;
 
 private:
 	/// <summary>

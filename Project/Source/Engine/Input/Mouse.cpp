@@ -47,14 +47,38 @@ void Mouse::UpdatePosition() {
 		return;
 	}
 
-	inside_ = cursor.x >= 0 && cursor.y >= 0 &&
-		static_cast<float>(cursor.x) < clientWidth && static_cast<float>(cursor.y) < clientHeight;
+	// ゲーム画面を、ウィンドウの一部の矩形に表示している（エディタのビューポートなど）: その矩形を描画解像度に見立てる
+	if (hasScreenRect_ && screenWidth_ > 0.0f && screenHeight_ > 0.0f) {
+		const float localX = static_cast<float>(cursor.x) - screenLeft_;
+		const float localY = static_cast<float>(cursor.y) - screenTop_;
+		inside_ = localX >= 0.0f && localY >= 0.0f && localX < screenWidth_ && localY < screenHeight_;
+		position_ = {
+			localX * static_cast<float>(WinApp::kClientWidth) / screenWidth_,
+			localY * static_cast<float>(WinApp::kClientHeight) / screenHeight_,
+		};
+		return;
+	}
 
-	// ウィンドウが描画解像度と違うサイズに拡大縮小されていても、描画解像度基準の座標にそろえる
+	// ゲーム画面は、ウィンドウの中に縦横比を保って表示している（余りは黒い帯）: その矩形を、描画解像度基準の座標にそろえる
+	const GameScreenRect game = WinApp::FitGameScreen(clientWidth, clientHeight);
+	const float localX = static_cast<float>(cursor.x) - game.left;
+	const float localY = static_cast<float>(cursor.y) - game.top;
+	inside_ = game.width > 0.0f && game.height > 0.0f && localX >= 0.0f && localY >= 0.0f && localX < game.width && localY < game.height;
+	if (game.width <= 0.0f || game.height <= 0.0f) {
+		return;
+	}
 	position_ = {
-		static_cast<float>(cursor.x) * static_cast<float>(WinApp::kClientWidth) / clientWidth,
-		static_cast<float>(cursor.y) * static_cast<float>(WinApp::kClientHeight) / clientHeight,
+		localX * static_cast<float>(WinApp::kClientWidth) / game.width,
+		localY * static_cast<float>(WinApp::kClientHeight) / game.height,
 	};
+}
+
+void Mouse::SetScreenRect(float left, float top, float width, float height) {
+	hasScreenRect_ = true;
+	screenLeft_ = left;
+	screenTop_ = top;
+	screenWidth_ = width;
+	screenHeight_ = height;
 }
 
 void Mouse::Finalize() {

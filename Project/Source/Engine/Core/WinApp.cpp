@@ -23,6 +23,19 @@ namespace Engine {
 			return true;
 		}
 
+		// このウィンドウの WinApp（CreateWindow に渡したものを、WM_NCCREATE で覚える）
+		if (msg == WM_NCCREATE) {
+			const CREATESTRUCT* create = reinterpret_cast<const CREATESTRUCT*>(lparam);
+			SetWindowLongPtr(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+		}
+		if (WinApp* app = reinterpret_cast<WinApp*>(GetWindowLongPtr(hwnd, GWLP_USERDATA))) {
+			bool handled = false;
+			const LRESULT result = app->HandleMessage(hwnd, msg, wparam, lparam, handled);
+			if (handled) {
+				return result;
+			}
+		}
+
 		// メッセージに応じてゲーム固有の処理を行う
 		switch (msg) {
 			// ウィンドウが破棄された
@@ -34,6 +47,167 @@ namespace Engine {
 
 		// 標準のメッセージ処理を行う
 		return DefWindowProc(hwnd, msg, wparam, lparam);
+	}
+
+	LRESULT WinApp::HandleMessage(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, bool& handled) {
+		switch (msg) {
+		case WM_SIZE:
+			// 大きさが変わった: 描画の合間に、描画先を作り直す（最小化したときは、作り直さない）
+			if (wparam != SIZE_MINIMIZED && LOWORD(lparam) > 0 && HIWORD(lparam) > 0) {
+				resizePending_ = true;
+				pendingWidth_ = LOWORD(lparam);
+				pendingHeight_ = HIWORD(lparam);
+			}
+			break;
+
+		case WM_GETMINMAXINFO: {
+			// 枠をドラッグして小さくできる限度
+			RECT minRect = { 0, 0, kMinClientWidth, kMinClientHeight };
+			AdjustWindowRect(&minRect, static_cast<DWORD>(GetWindowLongPtr(hwnd, GWL_STYLE)), FALSE);
+			MINMAXINFO* info = reinterpret_cast<MINMAXINFO*>(lparam);
+			info->ptMinTrackSize.x = minRect.right - minRect.left;
+			info->ptMinTrackSize.y = minRect.bottom - minRect.top;
+			handled = true;
+			return 0;
+		}
+
+		case WM_KEYDOWN:
+			// F11: 全画面の切り替え（押しっぱなしの繰り返しは無視する）
+			if (wparam == VK_F11 && (lparam & (1 << 30)) == 0) {
+				ToggleFullscreen();
+				handled = true;
+				return 0;
+			}
+			break;
+
+		case WM_SYSKEYDOWN:
+			// Alt+Enter: 全画面の切り替え（Windows の「ピッ」という音を鳴らさないよう、ここで受け取る）
+			if (wparam == VK_RETURN && (lparam & (1 << 29)) != 0) {
+				if ((lparam & (1 << 30)) == 0) {
+					ToggleFullscreen();
+				}
+				handled = true;
+				return 0;
+			}
+			break;
+
+		case WM_SYSCHAR:
+			// Alt+Enter の文字（これも、音を鳴らさないよう受け取る）
+			if (wparam == VK_RETURN) {
+				handled = true;
+				return 0;
+			}
+			break;
+		}
+		return 0;
+	}
+
+	GameScreenRect WinApp::FitGameScreen(float clientWidth, float clientHeight) {
+		GameScreenRect rect;
+		if (clientWidth <= 0.0f || clientHeight <= 0.0f) {
+			return rect;
+		}
+		const float scaleX = clientWidth / static_cast<float>(kClientWidth);
+		const float scaleY = clientHeight / static_cast<float>(kClientHeight);
+		const float scale = scaleX < scaleY ? scaleX : scaleY;
+		// ぼやけないよう、ピクセルの境目にそろえる
+		rect.width = static_cast<float>(static_cast<int32_t>(static_cast<float>(kClientWidth) * scale + 0.5f));
+		rect.height = static_cast<float>(static_cast<int32_t>(static_cast<float>(kClientHeight) * scale + 0.5f));
+		rect.left = static_cast<float>(static_cast<int32_t>((clientWidth - rect.width) * 0.5f));
+		rect.top = static_cast<float>(static_cast<int32_t>((clientHeight - rect.height) * 0.5f));
+		return rect;
+	}
+
+	void WinApp::GetClientSize(uint32_t& width, uint32_t& height) const {
+		RECT rect{};
+		if (hwnd_ == nullptr || !GetClientRect(hwnd_, &rect)) {
+			width = 0;
+			height = 0;
+			return;
+		}
+		width = static_cast<uint32_t>(rect.right - rect.left);
+		height = static_cast<uint32_t>(rect.bottom - rect.top);
+	}
+
+	bool WinApp::ConsumeResize(uint32_t& width, uint32_t& height) {
+		if (!resizePending_) {
+			return false;
+		}
+		resizePending_ = false;
+		width = pendingWidth_;
+		height = pendingHeight_;
+		return true;
+	}
+
+	WindowState WinApp::GetWindowState() const {
+		WindowState state;
+		WINDOWPLACEMENT placement{};
+		placement.length = sizeof(placement);
+		if (fullscreen_) {
+			placement = windowedPlacement_; // 全画面にする前の位置と大きさ
+		} else if (hwnd_ == nullptr || !GetWindowPlacement(hwnd_, &placement)) {
+			return state;
+		}
+		state.left = placement.rcNormalPosition.left;
+		state.top = placement.rcNormalPosition.top;
+		state.width = placement.rcNormalPosition.right - placement.rcNormalPosition.left;
+		state.height = placement.rcNormalPosition.bottom - placement.rcNormalPosition.top;
+		state.maximized = placement.showCmd == SW_SHOWMAXIMIZED || (placement.flags & WPF_RESTORETOMAXIMIZED) != 0;
+		state.fullscreen = fullscreen_;
+		return state;
+	}
+
+	void WinApp::ApplyWindowState(const WindowState& state) {
+		if (hwnd_ == nullptr) {
+			return;
+		}
+		if (fullscreen_) {
+			ToggleFullscreen(); // いったん元のウィンドウに戻してから、位置と大きさを決める
+		}
+		if (state.width >= kMinClientWidth && state.height >= kMinClientHeight) {
+			WINDOWPLACEMENT placement{};
+			placement.length = sizeof(placement);
+			if (GetWindowPlacement(hwnd_, &placement)) {
+				placement.rcNormalPosition = { state.left, state.top, state.left + state.width, state.top + state.height };
+				placement.showCmd = state.maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+				SetWindowPlacement(hwnd_, &placement);
+			}
+		}
+		if (state.fullscreen) {
+			ToggleFullscreen();
+		}
+	}
+
+	void WinApp::ToggleFullscreen() {
+		if (hwnd_ == nullptr) {
+			return;
+		}
+		if (!fullscreen_) {
+			// 今の位置と大きさ・ウィンドウの種類を覚えてから、枠をなくして、今いるモニター全体に広げる
+			MONITORINFO monitor{};
+			monitor.cbSize = sizeof(monitor);
+			windowedPlacement_.length = sizeof(windowedPlacement_);
+			if (!GetWindowPlacement(hwnd_, &windowedPlacement_) ||
+				!GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTOPRIMARY), &monitor)) {
+				return;
+			}
+			windowedStyle_ = GetWindowLongPtr(hwnd_, GWL_STYLE);
+			SetWindowLongPtr(hwnd_, GWL_STYLE, windowedStyle_ & ~static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW));
+			SetWindowPos(hwnd_, HWND_TOP,
+				monitor.rcMonitor.left, monitor.rcMonitor.top,
+				monitor.rcMonitor.right - monitor.rcMonitor.left, monitor.rcMonitor.bottom - monitor.rcMonitor.top,
+				SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+			fullscreen_ = true;
+			DebugUtil::Log("[WinApp] 全画面にしました（F11 で戻す）\n");
+		} else {
+			// 元のウィンドウの種類・位置と大きさに戻す（最大化していたなら、最大化に戻る）
+			SetWindowLongPtr(hwnd_, GWL_STYLE, windowedStyle_);
+			SetWindowPlacement(hwnd_, &windowedPlacement_);
+			SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
+				SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+			fullscreen_ = false;
+			DebugUtil::Log("[WinApp] 全画面を戻しました\n");
+		}
 	}
 
 	void WinApp::Initialize() {
@@ -63,8 +237,8 @@ namespace Engine {
 		// ウィンドウクラスを登録する
 		RegisterClass(&wc);
 
-		// 描画解像度（スワップチェーン）は固定なので、ウィンドウのサイズ変更・最大化は許可しない
-		constexpr DWORD kWindowStyle = WS_OVERLAPPEDWINDOW & ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
+		// 枠のドラッグでの大きさの変更・最大化（□）ができる、ふつうのウィンドウ
+		constexpr DWORD kWindowStyle = WS_OVERLAPPEDWINDOW;
 
 		// ウィンドウサイズを表す構造体にクライアント領域を入れる
 		RECT wrc = { 0, 0, kClientWidth, kClientHeight };
@@ -76,7 +250,7 @@ namespace Engine {
 		hwnd_ = CreateWindow(
 			wc.lpszClassName,          // 利用するクラス名
 			L"LE2B_02_オオツカ_ショウゴ", // タイトルバーの文字 (何でも良い)
-			kWindowStyle,              // ウィンドウスタイル（サイズ変更・最大化は不可）
+			kWindowStyle,              // ウィンドウスタイル（サイズ変更・最大化ができる）
 			CW_USEDEFAULT,             // 表示X座標 (WindowsOSに任せる)
 			CW_USEDEFAULT,             // 表示Y座標 (WindowsOSに任せる)
 			wrc.right - wrc.left,      // ウィンドウ横幅
@@ -84,11 +258,18 @@ namespace Engine {
 			nullptr,                   // 親ウィンドウハンドル
 			nullptr,                   // メニューハンドル
 			wc.hInstance,              // インスタンスハンドル
-			nullptr                    // オプション
+			this                       // オプション（WindowProc で、この WinApp を使うため）
 		);
 
 		// ウィンドウを表示する
 		ShowWindow(hwnd_, SW_SHOW);
+		// 描画先は kClientWidth x kClientHeight で作るので、それと違う大きさになっていたら（画面の拡大率など）、最初のフレームで作り直す
+		uint32_t clientWidth = 0;
+		uint32_t clientHeight = 0;
+		GetClientSize(clientWidth, clientHeight);
+		resizePending_ = clientWidth > 0 && clientHeight > 0 && (clientWidth != static_cast<uint32_t>(kClientWidth) || clientHeight != static_cast<uint32_t>(kClientHeight));
+		pendingWidth_ = clientWidth;
+		pendingHeight_ = clientHeight;
 
 		DebugUtil::Log("ShowWindow called\n");
 

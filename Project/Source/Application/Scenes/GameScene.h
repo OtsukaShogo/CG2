@@ -7,14 +7,14 @@
 #include "3D/CameraHandle.h"
 #include "2D/Sprite.h"
 #include "Game/Arena.h"
-#include "Game/FadeOverlay.h"
+#include "2D/FadeOverlay.h"
 #include "Game/BulletManager.h"
 #include "Game/EffectManager.h"
 #include "Game/EnemyManager.h"
 #include "Game/EnemyShotManager.h"
 #include "Game/FeedbackEvent.h"
 #include "Game/HudAnimation.h"
-#include "Game/MenuCursor.h"
+#include "Input/MenuCursor.h"
 #include "Game/PhaseDirector.h"
 #include "Game/Player.h"
 #include "Game/Reticle.h"
@@ -43,6 +43,7 @@ public:
 
 	void Initialize() override;
 	void Update() override;
+	void DrawImGui() override;
 	void Draw(ID3D12GraphicsCommandList* commandList) override;
 	void Finalize() override;
 
@@ -243,7 +244,7 @@ private:
 	// ポーズ: 開いている間は、ゲームの時間を止める。メニューは、上から Resume・Retry（チュートリアルでは Skip）・Title
 	static constexpr int kPauseItemCount = 3;
 	bool paused_ = false;
-	Shooter::MenuCursor pauseCursor_{ kPauseItemCount };
+	Engine::MenuCursor pauseCursor_{ kPauseItemCount };
 	float pauseTime_ = 0.0f; // 選んでいる帯を、脈打たせるための時間
 	std::unique_ptr<Engine::Sprite> pauseDim_;       // 画面全体を暗くする板
 	std::unique_ptr<Engine::Sprite> pausePanel_;     // メニューの背景
@@ -266,7 +267,7 @@ private:
 	Engine::CameraController cameraController_;
 
 	// ゲームの流れ
-	Shooter::FadeOverlay fade_;
+	Engine::FadeOverlay fade_;
 	float survivalTime_ = 0.0f; // 生き延びた時間（倒れるまで進む）
 	float deathTimer_ = 0.0f;   // 倒れてからの時間
 	float clearTimer_ = 0.0f;   // クリアしてからの時間

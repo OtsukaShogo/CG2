@@ -49,9 +49,28 @@ public:
     void WaitIdle();
 
     /// <summary>
+    /// 画面（バックバッファと深度）の大きさを、ウィンドウのクライアント領域に合わせて作り直す（描画の合間に呼ぶ。中で GPU を待つ）。
+    /// ゲームを描く範囲（ビューポート）は、縦横比を保って、その中に収める（余りは黒い帯）
+    /// </summary>
+    /// <param name="width">クライアント領域の幅</param>
+    /// <param name="height">クライアント領域の高さ</param>
+    void Resize(uint32_t width, uint32_t height);
+
+    /// <summary>
+    /// 画面（バックバッファ）の大きさ
+    /// </summary>
+    [[nodiscard]] uint32_t GetBackBufferWidth() const { return backBufferWidth_; }
+    [[nodiscard]] uint32_t GetBackBufferHeight() const { return backBufferHeight_; }
+
+    /// <summary>
     /// 1フレームの描画開始処理（バリア設定・レンダーターゲットのクリアなど）を行う
     /// </summary>
     void BeginFrame();
+
+    /// <summary>
+    /// 描画先をバックバッファ（と深度）に戻す（オフスクリーンのテクスチャに描いた後、ImGui などを画面に描く前に呼ぶ）
+    /// </summary>
+    void BindBackBuffer();
 
     /// <summary>
     /// 1フレームの描画終了処理（コマンド実行・画面表示・FPS調整）を行う。GPUの完了は待たない（次にそのスロットを使う時に待つ）
@@ -73,6 +92,11 @@ public:
     /// WaitIdle() の後に呼び、記録後は FlushCommands() で投入して完了を待つ
     /// </summary>
     void BeginUpload();
+
+    /// <summary>
+    /// コマンドリストが開いていて、コマンドを記録できる状態か（初期化中・BeginUpload 後・BeginFrame〜EndFrame の間）
+    /// </summary>
+    [[nodiscard]] bool IsRecording() const { return recording_; }
 
     /// <summary>
     /// D3D12デバイスを取得する
@@ -119,6 +143,12 @@ private:
     /// <param name="height">深度ステンシルテクスチャの高さ</param>
     void InitializeHeapsAndDepthStencil(uint32_t width, uint32_t height);
 
+    // 深度ステンシルのリソースと DSV を作る（作ったときと、大きさを変えたとき）
+    void CreateDepthStencil(uint32_t width, uint32_t height);
+
+    // ゲームを描く範囲（ビューポート / シザー）を、画面の大きさから決める
+    void UpdateViewport();
+
     //FPS固定初期化
     void InitializeFixFPS();
 
@@ -134,6 +164,7 @@ private:
     //フレームスロットごとの、GPU完了を示すフェンス値
     uint64_t frameFenceValues_[kFrameCount] = {};
     uint32_t frameIndex_ = 0;
+    bool recording_ = true; // コマンドリストが開いているか（作った直後は開いている）
 
 private:
     std::unique_ptr<D3D12Device> device_;
@@ -151,6 +182,8 @@ private:
 
     D3D12_VIEWPORT viewport_{};
     D3D12_RECT scissorRect_{};
+    uint32_t backBufferWidth_ = 0;
+    uint32_t backBufferHeight_ = 0;
 };
 
 } // namespace Engine

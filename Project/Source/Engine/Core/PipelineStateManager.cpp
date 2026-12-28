@@ -48,7 +48,11 @@ std::string MakePipelineName(const std::string& baseName, BlendMode blendMode) {
 
 D3D12_BLEND_DESC PipelineStateManager::MakeBlendDesc(BlendMode blendMode) {
 	D3D12_BLEND_DESC blendDesc{};
-	blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+	// 色（RGB）だけを書き、アルファは書かない（描画先のアルファは、クリアした 1 のまま）。
+	// エディタでは、シーンを描いたテクスチャを ImGui がアルファブレンドで表示するので、粒や文字のふちのアルファ（1 未満）が
+	// 書き込まれると、そこが透けてウィンドウの背景（暗い色）が見え、黒いふちになってしまう
+	blendDesc.RenderTarget[0].RenderTargetWriteMask =
+		D3D12_COLOR_WRITE_ENABLE_RED | D3D12_COLOR_WRITE_ENABLE_GREEN | D3D12_COLOR_WRITE_ENABLE_BLUE;
 
 	switch (blendMode) {
 	case BlendMode::kNone:
@@ -473,6 +477,49 @@ void PipelineStateManager::CreateDebugLinePipeline(ID3D12Device* device, ShaderM
 		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_D24_UNORM_S8_UINT, debugLineRootSignature_.Get(), D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE);
 	CreateGraphicsPipeline(kDebugLine, device, vs, ps, inputLayout, blendDesc, rasterDesc, depthNone,
 		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, DXGI_FORMAT_D24_UNORM_S8_UINT, debugLineRootSignature_.Get(), D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE);
+	debugLineCreated_ = true;
+}
+
+bool PipelineStateManager::ReloadShaders(ID3D12Device* device, ShaderManager* shaderMgr) {
+	// 使っているシェーダー（ファイルとプロファイル）。パイプラインを作る関数と合わせる
+	struct ShaderSource {
+		const wchar_t* path;
+		const wchar_t* profile;
+		bool debugLine; // デバッグ線のパイプライン用か
+	};
+	static constexpr ShaderSource kShaders[] = {
+		{ L"Resource/Shader/Object3d.VS.hlsl", L"vs_6_0", false },
+		{ L"Resource/Shader/Object3d.PS.hlsl", L"ps_6_0", false },
+		{ L"Resource/Shader/Sprite.PS.hlsl", L"ps_6_0", false },
+		{ L"Resource/Shader/Particle.VS.hlsl", L"vs_6_0", false },
+		{ L"Resource/Shader/Particle.PS.hlsl", L"ps_6_0", false },
+		{ L"Resource/Shader/DebugLine.VS.hlsl", L"vs_6_0", true },
+		{ L"Resource/Shader/DebugLine.PS.hlsl", L"ps_6_0", true },
+	};
+
+	// 先に、すべてコンパイルできるか確かめる（できたものは、キャッシュに残るので、下で作り直すときにそのまま使われる）
+	shaderMgr->ClearCache();
+	shaderMgr->SetFailSoft(true);
+	bool compiled = true;
+	for (const ShaderSource& shader : kShaders) {
+		if (shader.debugLine && !debugLineCreated_) {
+			continue;
+		}
+		compiled = (shaderMgr->Compile(shader.path, shader.profile) != nullptr) && compiled;
+	}
+	shaderMgr->SetFailSoft(false);
+	if (!compiled) {
+		shaderMgr->ClearCache(); // 次に直したときに、もう一度コンパイルし直すように
+		return false;
+	}
+
+	CreateObject3DPipeline(device, shaderMgr);
+	CreateSpritePipeline(device, shaderMgr);
+	CreateParticlePipeline(device, shaderMgr);
+	if (debugLineCreated_) {
+		CreateDebugLinePipeline(device, shaderMgr);
+	}
+	return true;
 }
 
 void PipelineStateManager::SetDebugLinePipeline(ID3D12GraphicsCommandList* commandList, bool depthTest) {

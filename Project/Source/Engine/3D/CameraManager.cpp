@@ -32,7 +32,7 @@ void CameraManager::Update() {
 		}
 	}
 	if (isDebugCamera_) {
-		debugCamera_->Update();
+		debugCamera_->Update(debugCameraInputEnabled_);
 	}
 }
 

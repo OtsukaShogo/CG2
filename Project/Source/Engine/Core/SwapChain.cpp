@@ -26,14 +26,38 @@ void SwapChain::Initialize(IDXGIFactory7* factory, ID3D12Device* device, ID3D12C
     hr = swapChain1.As(&swapChain_);
     assert(SUCCEEDED(hr));
 
+    // Alt+Enter で DXGI が勝手に（排他的な）全画面にしないようにする（全画面の切り替えは WinApp が、枠なしのウィンドウで行う）
+    factory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER);
+
+    // RTVヒープ
+    rtvDescriptorHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kBackBufferCount, false);
+    CreateRenderTargets(device);
+}
+
+void SwapChain::Resize(ID3D12Device* device, uint32_t width, uint32_t height) {
+    // バックバッファを手放してから、大きさを変える（持ったままだと ResizeBuffers が失敗する）
+    for (auto& resource : swapChainResources_) {
+        resource.Reset();
+    }
+    DXGI_SWAP_CHAIN_DESC1 desc{};
+    swapChain_->GetDesc1(&desc);
+    HRESULT hr = swapChain_->ResizeBuffers(kBackBufferCount, width, height, DXGI_FORMAT_UNKNOWN, desc.Flags);
+    assert(SUCCEEDED(hr));
+    (void)hr;
+    backBufferIndex_ = swapChain_->GetCurrentBackBufferIndex();
+    CreateRenderTargets(device);
+}
+
+void SwapChain::CreateRenderTargets(ID3D12Device* device) {
+    HRESULT hr = S_OK;
+
     // バックバッファ取得
     for (uint32_t i = 0; i < kBackBufferCount; ++i) {
         hr = swapChain_->GetBuffer(i, IID_PPV_ARGS(&swapChainResources_[i]));
         assert(SUCCEEDED(hr));
     }
+    (void)hr;
 
-    // RTVヒープ
-    rtvDescriptorHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, kBackBufferCount, false);
     uint32_t descriptorSizeRTV = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 
     // RTV作成

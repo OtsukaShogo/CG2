@@ -215,6 +215,14 @@ size_t ParticleManager::GetParticleCount(const std::string& name) const {
 	return FindGroup(name).particles.size();
 }
 
+size_t ParticleManager::GetTotalParticleCount() const {
+	size_t total = 0;
+	for (const auto& [name, group] : particleGroups_) {
+		total += group.particles.size();
+	}
+	return total;
+}
+
 void ParticleManager::Update(float deltaTime) {
 	// ビュー行列とプロジェクション行列をカメラから取得（今のカメラ。デバッグカメラ使用中はそちら）
 	const Matrix4x4& viewProjection = cameraMgr_->GetViewProjection();

@@ -212,11 +212,17 @@ void GameScene::Initialize() {
 
 	SetupCamera();
 
+	// エディタのアウトライナに登録する（保存した上書きがあれば、ここで戻る。戻した角度・距離に、カメラを合わせ直す）
+	AddToEditor("GameCamera", framework->GetCameraManager()->GetCamera(cameraHandle_), "Camera");
+	AddToEditor("CameraController", &cameraController_, "Camera");
+	AddToEditor("DirectionalLight", &framework->GetObject3dCommon()->GetLight(), "Light");
+	cameraController_.Snap();
+
 	// ゲームの流れ: 新しいプレイの開始（直近の結果を消し、ベストは残す）。暗転から明るくしながら始める
 	context_.session->BeginPlay();
 	// BGM: 始めるたびに、最初から（やり直したときも、同じ曲を最初に戻す）
 	context_.audio->PlayBgm(IsTutorial() ? Shooter::BgmId::kTutorial : Shooter::BgmId::kGame, true);
-	fade_.Initialize(assetFactory);
+	fade_.Initialize(assetFactory, Shooter::Config::kFadeInTime);
 }
 
 void GameScene::SetupCamera() {
@@ -431,7 +437,7 @@ void GameScene::FinishPlay(bool cleared) {
 void GameScene::LeaveTo(const char* sceneName) {
 	leaving_ = true;
 	nextScene_ = sceneName;
-	fade_.StartFadeOut();
+	fade_.StartFadeOut(Shooter::Config::kFadeOutTime);
 }
 
 void GameScene::UpdatePause(float deltaTime) {
@@ -666,7 +672,57 @@ void GameScene::Update() {
 		ApplyArenaSize();
 	}
 
+	// ポーズ: 開閉と、メニューの操作。開いている間は、ゲームの時間を止める（調整の画面は、そのまま使える）
+	// （閉じたフレームも、ゲームは進めない: メニューの決定の Space が、射撃にも効いてしまわないように）
+	const bool wasPaused = paused_;
+	UpdatePause(deltaTime);
+	if (!paused_ && !wasPaused) {
+		UpdateGameplay(deltaTime);
+	} else {
+		UpdatePhaseHud(); // 止まっている間に、調整の画面でフェーズの数を変えても、ゲージが合うように
+	}
+	UpdatePauseMenu();
+
+	fade_.Update(deltaTime);
+	if (leaving_ && fade_.IsFadeOutFinished()) {
+		ChangeScene(nextScene_);
+	}
+
+	// 演出と効果音: このフレームに起きた出来事を、まとめて処理する。そのあと、パーティクルを進める（カメラが動いたあとに）
+	for (const Shooter::FeedbackEvent& event : feedback_.GetEvents()) {
+		if (event.type == Shooter::FeedbackType::kBulletBounced || event.type == Shooter::FeedbackType::kBulletHitWall ||
+			event.type == Shooter::FeedbackType::kEnemyShotBounced) {
+			arena_.FlashNear(event.position); // 弾が当たった壁の線が、白く光る
+		}
+		const Shooter::SeId se = Shooter::GetFeedbackSpec(event.type).se;
+		if (se != Shooter::SeId::kNone) {
+			context_.audio->PlaySe(se);
+		}
+		effects_.Handle(event);
+	}
+	feedback_.Clear();
+	if (!paused_) {
+		framework->GetParticleManager()->Update(deltaTime); // カメラが動いたあとに、粒を進める
+	}
+
+	if (showColliders_) {
+		DebugDraw* debugDraw = framework->GetDebugDraw();
+		arena_.DrawDebug(*debugDraw);
+		player_.DrawDebug(*debugDraw);
+		bullets_.DrawDebug(*debugDraw);
+		enemies_.DrawDebug(*debugDraw);
+		enemyShots_.DrawDebug(*debugDraw);
+		if (reticle_.IsVisible() && aimSource_ == Shooter::AimSource::kMouse) {
+			// 自機から、マウスのカーソルが指す位置までの線（照準は、この線の上の、一定の距離に出る）
+			const Vector3 from = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
+			debugDraw->Line(from, aimPoint_, Vector4{ 1.0f, 0.4f, 0.3f, 0.6f });
+		}
+	}
+}
+
+void GameScene::DrawImGui() {
 #ifdef USE_IMGUI
+	Framework* framework = GetFramework();
 	CameraManager* cameraMgr = framework->GetCameraManager();
 	const Shooter::GameParams& params = Params();
 
@@ -734,53 +790,6 @@ void GameScene::Update() {
 	cameraController_.DrawImGui(); // 見下ろす角度・距離・追従の速さを、動かしながら調整できる
 	ImGui::End();
 #endif
-
-	// ポーズ: 開閉と、メニューの操作。開いている間は、ゲームの時間を止める（調整の画面は、そのまま使える）
-	// （閉じたフレームも、ゲームは進めない: メニューの決定の Space が、射撃にも効いてしまわないように）
-	const bool wasPaused = paused_;
-	UpdatePause(deltaTime);
-	if (!paused_ && !wasPaused) {
-		UpdateGameplay(deltaTime);
-	} else {
-		UpdatePhaseHud(); // 止まっている間に、調整の画面でフェーズの数を変えても、ゲージが合うように
-	}
-	UpdatePauseMenu();
-
-	fade_.Update(deltaTime);
-	if (leaving_ && fade_.IsFadeOutFinished()) {
-		ChangeScene(nextScene_);
-	}
-
-	// 演出と効果音: このフレームに起きた出来事を、まとめて処理する。そのあと、パーティクルを進める（カメラが動いたあとに）
-	for (const Shooter::FeedbackEvent& event : feedback_.GetEvents()) {
-		if (event.type == Shooter::FeedbackType::kBulletBounced || event.type == Shooter::FeedbackType::kBulletHitWall ||
-			event.type == Shooter::FeedbackType::kEnemyShotBounced) {
-			arena_.FlashNear(event.position); // 弾が当たった壁の線が、白く光る
-		}
-		const Shooter::SeId se = Shooter::GetFeedbackSpec(event.type).se;
-		if (se != Shooter::SeId::kNone) {
-			context_.audio->PlaySe(se);
-		}
-		effects_.Handle(event);
-	}
-	feedback_.Clear();
-	if (!paused_) {
-		framework->GetParticleManager()->Update(deltaTime); // カメラが動いたあとに、粒を進める
-	}
-
-	if (showColliders_) {
-		DebugDraw* debugDraw = framework->GetDebugDraw();
-		arena_.DrawDebug(*debugDraw);
-		player_.DrawDebug(*debugDraw);
-		bullets_.DrawDebug(*debugDraw);
-		enemies_.DrawDebug(*debugDraw);
-		enemyShots_.DrawDebug(*debugDraw);
-		if (reticle_.IsVisible() && aimSource_ == Shooter::AimSource::kMouse) {
-			// 自機から、マウスのカーソルが指す位置までの線（照準は、この線の上の、一定の距離に出る）
-			const Vector3 from = player_.GetPosition() + Vector3{ 0.0f, Shooter::Config::kBulletHeight, 0.0f };
-			debugDraw->Line(from, aimPoint_, Vector4{ 1.0f, 0.4f, 0.3f, 0.6f });
-		}
-	}
 }
 
 void GameScene::UpdateGameplay(float deltaTime) {

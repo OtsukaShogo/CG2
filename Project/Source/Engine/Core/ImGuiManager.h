@@ -10,6 +10,7 @@
 #include "imgui.h"
 #include "imgui_impl_dx12.h"
 #include "imgui_impl_win32.h"
+#include "ImGuizmo.h"
 #endif
 
 namespace Engine {
@@ -82,5 +83,23 @@ private:
     // ImGuiに貸し出しているSRVの番号（キー: CPUディスクリプタハンドルのptr）
     std::unordered_map<size_t, uint32_t> srvIndices_;
 };
+
+#ifdef USE_IMGUI
+/// <summary>
+/// エディタの配色に合わせた ImGui の部品（USE_IMGUI のビルドだけ）
+/// </summary>
+namespace ImGuiEx {
+
+/// <summary>
+/// 整数の入力欄（ImGui::InputInt と同じ使い方）。- / + のボタンを、エディタのアクセントカラーで表示する
+/// </summary>
+/// <param name="label">ラベル（"##" から後ろは表示しない）</param>
+/// <param name="value">編集する値</param>
+/// <param name="step">- / + で変わる量</param>
+/// <returns>値が変わったら true</returns>
+bool InputInt(const char* label, int* value, int step = 1);
+
+} // namespace ImGuiEx
+#endif
 
 } // namespace Engine

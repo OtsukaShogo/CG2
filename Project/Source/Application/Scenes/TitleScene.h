@@ -2,7 +2,7 @@
 #include <memory>
 #include "Scene/Scene.h"
 #include "2D/Sprite.h"
-#include "Game/FadeOverlay.h"
+#include "2D/FadeOverlay.h"
 #include "Game/SelectionMenu.h"
 #include "Game/Player.h"
 #include "Game/StageBackdrop.h"
@@ -19,6 +19,7 @@ public:
 
 	void Initialize() override;
 	void Update() override;
+	void DrawImGui() override;
 	void Draw(ID3D12GraphicsCommandList* commandList) override;
 	void Finalize() override;
 
@@ -33,7 +34,7 @@ private:
 	};
 
 	Shooter::GameContext context_; // ゲーム全体のもの（効果音・調整値・記録）。実体は Game が持つ
-	Shooter::FadeOverlay fade_;
+	Engine::FadeOverlay fade_;
 	Shooter::StageBackdrop backdrop_; // 背景: ゲームと同じステージ（自機を大きく映すカメラ）
 	Shooter::Player ship_;  // 中央に大きく映す自機（動かさず、回して見せる）
 	float shipYaw_ = 0.0f;

@@ -1,6 +1,7 @@
 #include "ShaderManager.h"
 #include "DebugUtil.h"
 #include <cassert>
+#include <string>
 #include <vector>
 
 #pragma comment(lib, "dxcompiler.lib")
@@ -39,6 +40,10 @@ IDxcBlob* ShaderManager::Compile(const std::wstring& filePath,const wchar_t* pro
     // ファイル読み込み
     Microsoft::WRL::ComPtr<IDxcBlobEncoding> sourceBlob;
     HRESULT hr = dxcUtils_->LoadFile(filePath.c_str(), nullptr, &sourceBlob);
+    if (FAILED(hr) && failSoft_) {
+        DebugUtil::Log("[ShaderManager] シェーダーのファイルを読めませんでした\n");
+        return nullptr;
+    }
     assert(SUCCEEDED(hr));
 
     DxcBuffer sourceBuffer{};
@@ -70,7 +75,17 @@ IDxcBlob* ShaderManager::Compile(const std::wstring& filePath,const wchar_t* pro
     // エラー確認
     Microsoft::WRL::ComPtr<IDxcBlobUtf8> errors;
     result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr);
-    if (errors && errors->GetStringLength() > 0) {
+    if (failSoft_) {
+        // ホットリロード: 失敗したら止めずに nullptr を返す（警告だけなら、ログを出して続ける）
+        HRESULT status = S_OK;
+        result->GetStatus(&status);
+        if (errors && errors->GetStringLength() > 0) {
+            DebugUtil::Log(std::string("[ShaderManager] ") + errors->GetStringPointer() + "\n");
+        }
+        if (FAILED(status)) {
+            return nullptr;
+        }
+    } else if (errors && errors->GetStringLength() > 0) {
         DebugUtil::Log(errors->GetStringPointer());
         assert(false);
     }

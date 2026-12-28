@@ -160,6 +160,12 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Source\Engine\Audio\AudioManager.cpp" />
+    <ClCompile Include="Source\Engine\2D\ScreenFade.cpp" />
+    <ClCompile Include="Source\Engine\2D\FadeOverlay.cpp" />
+    <ClCompile Include="Source\Engine\Input\MenuCursor.cpp" />
+    <ClCompile Include="Source\Engine\Math\Easing.cpp" />
+    <ClCompile Include="Source\Engine\Audio\SoundThrottle.cpp" />
+    <ClCompile Include="Source\Engine\Audio\SoundPlayer.cpp" />
     <ClCompile Include="Source\Engine\Asset\AssetFactory.cpp" />
     <ClCompile Include="Source\Engine\Asset\ModelManager.cpp" />
     <ClCompile Include="Source\Engine\Graphics\AssetPath.cpp" />
@@ -203,13 +209,11 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     </ClCompile>
     <ClCompile Include="Source\Application\Game\Arena.cpp" />
     <ClCompile Include="Source\Application\Game\BulletManager.cpp" />
-    <ClCompile Include="Source\Application\Game\FadeOverlay.cpp" />
     <ClCompile Include="Source\Application\Game\GameInput.cpp" />
     <ClCompile Include="Source\Application\Game\GameSession.cpp" />
     <ClCompile Include="Source\Application\Game\GameParams.cpp" />
     <ClCompile Include="Source\Application\Game\GameParamsEditor.cpp" />
     <ClCompile Include="Source\Application\Game\PhaseDirector.cpp" />
-    <ClCompile Include="Source\Application\Game\MenuCursor.cpp" />
     <ClCompile Include="Source\Application\Game\Reticle.cpp" />
     <ClCompile Include="Source\Application\Game\HudAnimation.cpp" />
     <ClCompile Include="Source\Application\Game\StageBackdrop.cpp" />
@@ -217,7 +221,6 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Application\Game\EnemyShotManager.cpp" />
     <ClCompile Include="Source\Application\Game\TutorialDirector.cpp" />
     <ClCompile Include="Source\Application\Game\TutorialOverlay.cpp" />
-    <ClCompile Include="Source\Application\Game\ScreenFade.cpp" />
     <ClCompile Include="Source\Application\Scenes\TitleScene.cpp" />
     <ClCompile Include="Source\Application\Scenes\GameOverScene.cpp" />
     <ClCompile Include="Source\Application\Game\AudioTable.cpp" />
@@ -258,9 +261,31 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\Math\TransformMatrix.cpp" />
     <ClCompile Include="Source\Engine\Core\WinApp.cpp" />
     <ClCompile Include="Source\Engine\Graphics\SrvManager.cpp" />
+    <ClCompile Include="Source\Engine\Graphics\RenderTexture.cpp" />
+    <ClCompile Include="Source\Engine\Editor\EditorManager.cpp" />
+    <ClCompile Include="Source\Engine\Editor\InspectorUtil.cpp" />
+    <ClCompile Include="Source\Engine\Editor\Outliner.cpp" />
+    <ClCompile Include="Source\Engine\Editor\LogWindow.cpp" />
+    <ClCompile Include="Source\Engine\Editor\StatsWindow.cpp" />
+    <ClCompile Include="Source\Engine\Editor\AssetCatalog.cpp" />
+    <ClCompile Include="Source\Engine\Editor\ContentBrowser.cpp" />
+    <ClCompile Include="Source\Engine\Core\FileWatcher.cpp" />
+    <ClCompile Include="Source\Engine\Scene\PlacedObject.cpp" />
+    <ClCompile Include="Source\Engine\Scene\ScenePlacement.cpp" />
+    <ClCompile Include="Source\Engine\Scene\PlacedModel.cpp" />
+    <ClCompile Include="Source\Engine\Scene\DataSceneList.cpp" />
+    <ClCompile Include="Source\Engine\Scene\PlacementScene.cpp" />
+    <ClCompile Include="Source\Engine\Editor\InspectorFields.cpp" />
+    <ClCompile Include="Source\Engine\Graphics\Light.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Engine\Audio\AudioManager.h" />
+    <ClInclude Include="Source\Engine\2D\ScreenFade.h" />
+    <ClInclude Include="Source\Engine\2D\FadeOverlay.h" />
+    <ClInclude Include="Source\Engine\Input\MenuCursor.h" />
+    <ClInclude Include="Source\Engine\Math\Easing.h" />
+    <ClInclude Include="Source\Engine\Audio\SoundThrottle.h" />
+    <ClInclude Include="Source\Engine\Audio\SoundPlayer.h" />
     <ClInclude Include="Source\Engine\Asset\AssetFactory.h" />
     <ClInclude Include="Source\Engine\Asset\ModelManager.h" />
     <ClInclude Include="Source\Engine\Graphics\AssetPath.h" />
@@ -280,14 +305,12 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Application\Game\ShooterConfig.h" />
     <ClInclude Include="Source\Application\Game\Arena.h" />
     <ClInclude Include="Source\Application\Game\BulletManager.h" />
-    <ClInclude Include="Source\Application\Game\FadeOverlay.h" />
     <ClInclude Include="Source\Application\Game\GameInput.h" />
     <ClInclude Include="Source\Application\Game\GameSession.h" />
     <ClInclude Include="Source\Application\Game\GameContext.h" />
     <ClInclude Include="Source\Application\Game\GameParams.h" />
     <ClInclude Include="Source\Application\Game\GameParamsEditor.h" />
     <ClInclude Include="Source\Application\Game\PhaseDirector.h" />
-    <ClInclude Include="Source\Application\Game\MenuCursor.h" />
     <ClInclude Include="Source\Application\Game\Reticle.h" />
     <ClInclude Include="Source\Application\Game\HudAnimation.h" />
     <ClInclude Include="Source\Application\Game\StageBackdrop.h" />
@@ -295,7 +318,6 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Application\Game\EnemyShotManager.h" />
     <ClInclude Include="Source\Application\Game\TutorialDirector.h" />
     <ClInclude Include="Source\Application\Game\TutorialOverlay.h" />
-    <ClInclude Include="Source\Application\Game\ScreenFade.h" />
     <ClInclude Include="Source\Application\Scenes\TitleScene.h" />
     <ClInclude Include="Source\Application\Scenes\GameOverScene.h" />
     <ClInclude Include="Source\Application\Game\AudioTable.h" />
@@ -365,6 +387,24 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Math\Vector3.h" />
     <ClInclude Include="Source\Engine\Math\Vector4.h" />
     <ClInclude Include="Source\Engine\Graphics\SrvManager.h" />
+    <ClInclude Include="Source\Engine\Graphics\RenderTexture.h" />
+    <ClInclude Include="Source\Engine\Editor\EditorManager.h" />
+    <ClInclude Include="Source\Engine\Editor\Inspectable.h" />
+    <ClInclude Include="Source\Engine\Editor\InspectorUtil.h" />
+    <ClInclude Include="Source\Engine\Editor\Outliner.h" />
+    <ClInclude Include="Source\Engine\Editor\LogWindow.h" />
+    <ClInclude Include="Source\Engine\Editor\StatsWindow.h" />
+    <ClInclude Include="Source\Engine\Editor\AssetCatalog.h" />
+    <ClInclude Include="Source\Engine\Editor\ContentBrowser.h" />
+    <ClInclude Include="Source\Engine\Core\FileWatcher.h" />
+    <ClInclude Include="Source\Engine\Scene\PlacedObject.h" />
+    <ClInclude Include="Source\Engine\Scene\ScenePlacement.h" />
+    <ClInclude Include="Source\Engine\Scene\PlacedModel.h" />
+    <ClInclude Include="Source\Engine\Scene\PlaceableRegistry.h" />
+    <ClInclude Include="Source\Engine\Scene\DataSceneList.h" />
+    <ClInclude Include="Source\Engine\Scene\PlacementScene.h" />
+    <ClInclude Include="Source\Engine\Scene\PlacedCamera.h" />
+    <ClInclude Include="Source\Engine\Editor\InspectorFields.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resource\Shader\Object3d.PS.hlsl">

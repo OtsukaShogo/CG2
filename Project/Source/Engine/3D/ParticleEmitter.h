@@ -4,6 +4,7 @@
 #include <string>
 #include "ParticleEffectMath.h"
 #include "Math/Vector3.h"
+#include "Editor/InspectorFields.h"
 
 namespace Engine {
 
@@ -12,9 +13,10 @@ class ParticleManager;
 /// <summary>
 /// パーティクルを発生させるエミッタ。指定したパーティクルグループに、一定の間隔（frequency 秒ごと）で count 個ずつ出す。
 /// 出し方は、SetEmitSettings で設定していればそれを、なければグループの「出し方の初期値」（ParticleManager::SetEmitSettings）を使う。
-/// どちらの場合も、1回に出す数は count
+/// どちらの場合も、1回に出す数は count。
+/// エディタで扱える（Inspectable。位置・数・間隔を編集・上書きできる）
 /// </summary>
-class ParticleEmitter {
+class ParticleEmitter : public Inspectable {
 public:
 	/// <summary>
 	/// 発生させる先を設定する
@@ -32,6 +34,12 @@ public:
 	/// その場で、count 個発生させる
 	/// </summary>
 	void Emit();
+
+public: // エディタ（Inspectable。編集する項目は OnInspect に並べる）
+	[[nodiscard]] const char* GetInspectorTypeName() const override { return "ParticleEmitter"; }
+
+protected:
+	void OnInspect(InspectorFields& fields) override;
 
 public: // setter / getter
 	void SetPosition(const Vector3& position) { position_ = position; }

@@ -5,6 +5,8 @@
 #include<chrono>
 #include<format>
 #include<filesystem>
+#include<mutex>
+#include<vector>
 #include<strsafe.h>
 
 #include "DebugUtil.h"
@@ -13,10 +15,40 @@ namespace Engine {
 
 std::ofstream DebugUtil::logStream_;
 
-// ログメッセージをログファイルとVisual Studioの出力ウィンドウの両方に出力する
+namespace {
+
+// ログを受け取る関数と、それを設定する前のログ（どのスレッドからでも Log できるよう、ロックして使う）
+std::mutex gLogMutex;
+DebugUtil::LogListener gLogListener;
+std::vector<std::string> gBufferedLogs;
+
+} // namespace
+
+// ログメッセージをログファイルとVisual Studioの出力ウィンドウの両方に出力する（受け取る関数があれば、それにも渡す）
 void DebugUtil::Log(const std::string& message) {
+	std::lock_guard<std::mutex> lock(gLogMutex);
 	logStream_ << message << std::endl;
 	OutputDebugStringA(message.c_str());
+	if (gLogListener) {
+		gLogListener(message);
+		return;
+	}
+	// まだ受け取る関数がない: 直近のものだけ残しておく
+	if (gBufferedLogs.size() >= kMaxBufferedLogs) {
+		gBufferedLogs.erase(gBufferedLogs.begin());
+	}
+	gBufferedLogs.push_back(message);
+}
+
+void DebugUtil::SetLogListener(LogListener listener) {
+	std::lock_guard<std::mutex> lock(gLogMutex);
+	gLogListener = std::move(listener);
+	if (gLogListener) {
+		for (const std::string& message : gBufferedLogs) {
+			gLogListener(message);
+		}
+		gBufferedLogs.clear();
+	}
 }
 
 void DebugUtil::CreateLogFile() {

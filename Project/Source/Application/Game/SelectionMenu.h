@@ -1,7 +1,7 @@
 #pragma once
 #include <memory>
 #include <vector>
-#include "MenuCursor.h"
+#include "Input/MenuCursor.h"
 #include "2D/Sprite.h"
 #include "Asset/AssetFactory.h"
 #include "Input/Input.h"
@@ -51,7 +51,7 @@ private:
 	std::vector<std::unique_ptr<Engine::Sprite>> items_; // 選択肢の文字
 	std::unique_ptr<Engine::Sprite> highlight_;          // 選んでいる項目の、帯
 	std::unique_ptr<Engine::Sprite> confirmHint_;        // 決定のボタン（[SPACE] / (A)。画面の右下）
-	std::unique_ptr<MenuCursor> cursor_;
+	std::unique_ptr<Engine::MenuCursor> cursor_;
 	float time_ = 0.0f; // 帯を脈打たせるための時間
 	GameAudio* audio_ = nullptr; // 選ぶ・決めるときの効果音
 };

@@ -1,7 +1,7 @@
 #include "TestFramework.h"
-#include "Game/MenuCursor.h"
+#include "Input/MenuCursor.h"
 
-using namespace Shooter;
+using namespace Engine;
 
 namespace {
 

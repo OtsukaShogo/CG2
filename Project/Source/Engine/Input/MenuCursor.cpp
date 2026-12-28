@@ -1,6 +1,6 @@
 #include "MenuCursor.h"
 
-namespace Shooter {
+namespace Engine {
 
 void MenuCursor::Reset(int index) {
 	index_ = (index >= 0 && index < itemCount_) ? index : 0;
@@ -57,4 +57,4 @@ bool MenuCursor::Update(const MenuNavInput& input, float deltaTime) {
 	return index_ != before;
 }
 
-} // namespace Shooter
+} // namespace Engine

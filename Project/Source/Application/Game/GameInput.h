@@ -1,6 +1,6 @@
 #pragma once
 #include <memory>
-#include "MenuCursor.h"
+#include "Input/MenuCursor.h"
 #include "2D/Sprite.h"
 #include "Asset/AssetFactory.h"
 #include "Input/Input.h"
@@ -32,7 +32,7 @@ namespace Shooter {
 /// <summary>
 /// メニューを上下に選ぶ操作を読む（W/S・↑/↓・十字キーは押した瞬間、左スティックは傾き）
 /// </summary>
-[[nodiscard]] MenuNavInput ReadMenuNav(Engine::Input* input);
+[[nodiscard]] Engine::MenuNavInput ReadMenuNav(Engine::Input* input);
 
 /// <summary>
 /// 画面のピクセル位置・大きさを指定して、単色の板（スプライト）を作る。

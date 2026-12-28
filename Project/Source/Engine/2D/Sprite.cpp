@@ -4,6 +4,9 @@
 #include "Math/TransformMatrix.h"
 #include "Core/PipelineStateManager.h"
 #include "Graphics/ConstantBufferAllocator.h"
+#include "Editor/InspectorUtil.h"
+#include "Serialization/Json.h"
+#include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
 namespace Engine {
 
@@ -100,6 +103,19 @@ void Sprite::Draw() {
 	material_.Bind(commandList, constantBuffers);
 
 	common_->GetQuad().Draw(commandList);
+}
+
+void Sprite::OnInspect(InspectorFields& fields) {
+	fields.Bool("Visible", isVisible_);
+	fields.Float2("Position", position_, 1.0f);
+	fields.Angle("Rotation", rotation_);
+	fields.Float2("Size", size_, 1.0f);
+	fields.Float2("Anchor Point", anchorPoint_, 0.01f);
+	fields.Color("Color", color_);
+	fields.Bool("Flip X", isFlipX_);
+	fields.Bool("Flip Y", isFlipY_);
+	fields.Float2("Texture Left Top", textureLeftTop_, 1.0f);
+	fields.Float2("Texture Size", textureSize_, 1.0f);
 }
 
 } // namespace Engine

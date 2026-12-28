@@ -1,6 +1,6 @@
 #pragma once
 
-namespace Shooter {
+namespace Engine {
 
 /// <summary>
 /// メニューを選ぶ操作の、1フレーム分
@@ -48,4 +48,4 @@ private:
 	float repeatTimer_ = 0.0f; // 次に繰り返して動くまでの時間
 };
 
-} // namespace Shooter
+} // namespace Engine
