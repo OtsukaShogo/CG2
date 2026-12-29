@@ -65,7 +65,7 @@ public:
 	/// <summary>
 	/// 素材を扱う機能（コンテンツブラウザ）に、テクスチャと音を渡す（テクスチャ・音の準備ができた後に呼ぶ）
 	/// </summary>
-	void InitializeAssets(TextureManager* textureManager, AudioManager* audio);
+	void InitializeAssets(TextureManager* textureManager, AudioManager* audio, SoundLoader* soundLoader);
 
 	/// <summary>
 	/// ウィンドウを渡す（メニューの「全画面」で使う）
@@ -226,7 +226,14 @@ private:
 	void StopAtStart();            // 止まった状態（停止中）にする（シーンが最初の状態のとき）
 	void HandleViewportShortcuts(bool editorCamera);
 	void DrawGizmo(float x, float y, float width, float height);
+	// 複数を選んでいるときのギズモ（選んだものの真ん中に出し、全体を 1 つの物のように、移動・回転・拡大する）。
+	// imguizmoOperation / mode は ImGuizmo::OPERATION / MODE
+	void DrawGroupGizmo(IInspectable* primary, const std::vector<IInspectable*>& group, uint32_t operation, int imguizmoOperation, int mode, const float* snap);
 	void PickInViewport(float x, float y, float width, float height);
+	// ビューポートの左ドラッグ: クリックなら、その位置のものを選ぶ。ドラッグなら、四角の範囲の中のものを選ぶ（Ctrl で足す）
+	void HandleViewportSelection(float x, float y, float width, float height, bool hovered);
+	// 四角（画面の座標）の中に、中心が見えているものを選ぶ
+	void BoxSelect(float x, float y, float width, float height, float minX, float minY, float maxX, float maxY, bool additive);
 	void FocusSelected();
 	void AcceptViewportDrop(float x, float y, float width, float height);
 	void DeleteSelected();
@@ -274,6 +281,11 @@ private:
 	// ギズモ（エディタカメラのときだけ出す）
 	uint32_t gizmoOperation_ = 1;    // 今の操作（GizmoOperation の1つ。W: 移動 / E: 回転 / R: 拡大）
 	bool gizmoWorld_ = true;         // 軸をワールドに合わせる（false ならローカル。拡大は常にローカル）
+	bool pivotCenter_ = true;        // 複数を選んでいるとき、選んだものの中心で、まとめて回す・拡大する（false なら、それぞれの場所で）
+	Vector3 groupGizmoScale_ = { 1.0f, 1.0f, 1.0f }; // まとめて拡大しているときの、ドラッグを始めてからの倍率
+	bool selectPressed_ = false;     // ビューポートで左ボタンを押して、まだ離していない（クリックか範囲選択か）
+	bool boxSelecting_ = false;      // 範囲選択のドラッグ中
+	float selectStart_[2] = {};      // 押した位置（画面の座標）
 	bool snapEnabled_ = false;       // スナップ（Ctrl を押している間は、逆になる）
 	bool gizmoActive_ = false;       // ギズモの上にカーソルがある、またはドラッグ中（前のフレームの結果）
 	float imageRect_[4] = {};        // ビューポートに出しているシーンの画像の範囲（x, y, 幅, 高さ）

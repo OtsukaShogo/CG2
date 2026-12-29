@@ -13,6 +13,7 @@ namespace Engine {
 
 class IInspectable;
 class Outliner;
+struct InspectorBounds;
 
 /// <summary>
 /// Outliner::Add の戻り値。持っている間だけ、アウトライナに並ぶ（破棄・Reset で外れる）。
@@ -178,6 +179,17 @@ public:
 	/// <param name="additive">true なら、当たったものを、選んでいるものに足す・外す（Ctrl+クリック。何にも当たらなければ、そのまま）</param>
 	/// <returns>何かに当たった場合は true</returns>
 	bool PickByRay(const Vector3& origin, const Vector3& direction, bool additive = false);
+
+	/// <summary>
+	/// 枠（GetInspectorBounds）を持つもののうち、inside が true を返すものを選ぶ（ビューポートの範囲選択）。
+	/// additive なら、今の選択に足す（false なら、選び直す。当てはまるものがなければ、選択を外す）
+	/// </summary>
+	void SelectWhere(const std::function<bool(const InspectorBounds&)>& inside, bool additive);
+
+	/// <summary>
+	/// すべてを選ぶ（Ctrl+A）。onlyWithBounds なら、枠を持つもの（ビューポートで選べるもの）だけ
+	/// </summary>
+	void SelectAll(bool onlyWithBounds);
 
 	/// <summary>
 	/// 選んでいるもの（複数ならすべて）を、エディタの外（ギズモなど）で変えたことを伝える（上書きとして記録する）

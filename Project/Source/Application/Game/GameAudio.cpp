@@ -5,8 +5,8 @@ using namespace Engine;
 
 namespace Shooter {
 
-void GameAudio::Initialize(AudioManager* audio) {
-	player_.Initialize(audio);
+void GameAudio::Initialize(AudioManager* audio, SoundLoader* loader) {
+	player_.Initialize(audio, loader);
 
 	// 表にあるすべてのファイルを読み込む
 	for (int i = static_cast<int>(SeId::kShot); i < static_cast<int>(SeId::kCount); ++i) {

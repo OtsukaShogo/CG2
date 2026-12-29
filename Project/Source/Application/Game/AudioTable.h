@@ -64,6 +64,6 @@ enum class BgmId {
 /// </summary>
 [[nodiscard]] float GetBgmVolume(BgmId id);
 
-// 鳴らす間隔の間引き（SoundThrottle）と、BGM の切り替えの判断（DecideBgmTransition）は、エンジン（Audio/SoundThrottle.h）にある
+// 鳴らす間隔の間引き（Audio/SoundThrottle.h）と、BGM の切り替えの判断（Audio/BgmTransition.h）は、エンジンにある
 
 } // namespace Shooter

@@ -13,6 +13,7 @@ struct ImDrawList;
 
 namespace Engine {
 
+class SoundLoader;
 class TextureManager;
 
 /// <summary>
@@ -37,10 +38,10 @@ public:
 	/// <summary>
 	/// サムネイルの画像と、音の試し聞きに使うものを渡す
 	/// </summary>
-	void Initialize(TextureManager* textureManager, AudioManager* audio);
+	void Initialize(TextureManager* textureManager, AudioManager* audio, SoundLoader* soundLoader);
 
 	/// <summary>
-	/// 試し聞きの音を止めて、読み込んだ音を手放す（オーディオの終了より前に呼ぶ）
+	/// 試し聞きの音を止める（オーディオの終了より前に呼ぶ）
 	/// </summary>
 	void Finalize();
 
@@ -87,7 +88,6 @@ private:
 	void SelectFolder(const std::string& folder);
 	[[nodiscard]] bool PassesFilter(const Item& item) const;
 	void StopPreview();
-	[[nodiscard]] const Sound* GetSound(const std::string& path);
 	void ToggleSound(const std::string& path);
 	[[nodiscard]] bool IsSoundPlaying(const std::string& path) const;
 	void OpenItem(const Item& item);
@@ -105,6 +105,7 @@ private:
 private:
 	TextureManager* textures_ = nullptr;
 	AudioManager* audio_ = nullptr;
+	SoundLoader* soundLoader_ = nullptr; // 読み込んだ音は、ゲームと共有する
 
 	std::string currentFolder_ = AssetCatalog::kRootDirectory; // 今見ているフォルダ
 	std::vector<Item> items_;   // 今見ているフォルダの中身（検索しているときは、Resource の中のすべて）
@@ -135,7 +136,6 @@ private:
 	};
 	std::vector<CreateMenuItem> createMenuItems_;
 	// 音の試し聞き
-	std::unordered_map<std::string, Sound> sounds_;
 	VoiceId previewVoice_ = kInvalidVoiceId;
 	std::string previewSoundPath_;
 };

@@ -1,14 +1,15 @@
 #pragma once
 #include <string>
-#include <unordered_map>
 #include "AudioManager.h"
 #include "SoundThrottle.h"
 
 namespace Engine {
 
+class SoundLoader;
+
 /// <summary>
 /// 効果音と BGM を、ファイルのパスで鳴らす（ゲームごとの「音の表」から使う）。
-/// ・同じファイルは1度だけ読み込んで使い回す（Preload で、あらかじめ読んでおける）
+/// ・ファイルの読み込みと保持は SoundLoader に任せる（Preload で、あらかじめ読んでおける）
 /// ・効果音は、同じ音を続けて鳴らす間隔を、間引ける（SoundThrottle）
 /// ・BGM は1曲だけ。同じ曲が再生中なら、切り替えの指示があっても、途切れずに続ける
 /// シーンをまたいで残る場所（アプリのクラスなど）に1つ持つ。
@@ -22,10 +23,13 @@ public:
 	SoundPlayer(const SoundPlayer&) = delete;
 	SoundPlayer& operator=(const SoundPlayer&) = delete;
 
-	void Initialize(AudioManager* audio);
+	/// <summary>
+	/// 再生に使うもの（audio）と、読み込みに使うもの（loader）を渡す。どちらも借りるだけで、所有はしない
+	/// </summary>
+	void Initialize(AudioManager* audio, SoundLoader* loader);
 
 	/// <summary>
-	/// BGM を止めて、読み込んだ音を、すべて手放す
+	/// BGM を止めて、借りているものを手放す（読み込んだ音は SoundLoader が持ち続ける）
 	/// </summary>
 	void Shutdown();
 
@@ -64,14 +68,8 @@ public:
 	[[nodiscard]] const std::string& GetBgmPath() const { return bgmPath_; }
 
 private:
-	/// <summary>
-	/// ファイルを読み込む（同じファイルは、1度だけ読んで、使い回す。読めなかったことも覚える）
-	/// </summary>
-	[[nodiscard]] Sound GetSound(const std::string& path);
-
-private:
 	AudioManager* audio_ = nullptr;
-	std::unordered_map<std::string, Sound> sounds_;
+	SoundLoader* loader_ = nullptr;
 	SoundThrottle throttle_;
 	VoiceId bgmVoice_ = kInvalidVoiceId;
 	std::string bgmPath_;

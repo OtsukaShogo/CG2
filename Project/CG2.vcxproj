@@ -166,6 +166,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\Math\Easing.cpp" />
     <ClCompile Include="Source\Engine\Audio\SoundThrottle.cpp" />
     <ClCompile Include="Source\Engine\Audio\SoundPlayer.cpp" />
+    <ClCompile Include="Source\Engine\Audio\SoundLoader.cpp" />
+    <ClCompile Include="Source\Engine\Audio\BgmTransition.cpp" />
     <ClCompile Include="Source\Engine\Asset\AssetFactory.cpp" />
     <ClCompile Include="Source\Engine\Animation\AnimationClip.cpp" />
     <ClCompile Include="Source\Engine\Animation\Animator.cpp" />
@@ -296,6 +298,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Math\Easing.h" />
     <ClInclude Include="Source\Engine\Audio\SoundThrottle.h" />
     <ClInclude Include="Source\Engine\Audio\SoundPlayer.h" />
+    <ClInclude Include="Source\Engine\Audio\SoundLoader.h" />
+    <ClInclude Include="Source\Engine\Audio\BgmTransition.h" />
+    <ClInclude Include="Source\Engine\Audio\SoundData.h" />
     <ClInclude Include="Source\Engine\Asset\AssetFactory.h" />
     <ClInclude Include="Source\Engine\Animation\AnimationClip.h" />
     <ClInclude Include="Source\Engine\Animation\Animator.h" />

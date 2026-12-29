@@ -2,6 +2,7 @@
 #include <cmath>
 
 #include "Core/Framework.h"
+#include "Audio/SoundLoader.h"
 #include "3D/CameraManager.h"
 #include "3D/ParticleManager.h"
 #include "3D/ParticleTemplates.h"
@@ -23,9 +24,8 @@ void DemoScene::Initialize() {
 	sphereTex_ = assetFactory->LoadTexture("Resource/monsterBall.png");
 
 	// === 音声 ===
-	AudioManager* audio = framework->GetAudio();
-	soundData1_ = audio->LoadWave("Resource/Alarm01.wav");
-	voice1_ = audio->Play(soundData1_);
+	soundData1_ = framework->GetSoundLoader()->Load("Resource/Alarm01.wav");
+	voice1_ = framework->GetAudio()->Play(soundData1_);
 
 	// === スプライト ===
 	sprite_ = assetFactory->CreateSprite(tex_); // テクスチャと同じ大きさで作られる

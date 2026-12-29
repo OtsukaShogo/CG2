@@ -1,4 +1,5 @@
 #include "TestFramework.h"
+#include "Audio/BgmTransition.h"
 #include "Audio/SoundThrottle.h"
 #include "Game/AudioTable.h"
 #include "Game/FeedbackEvent.h"

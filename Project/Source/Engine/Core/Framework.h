@@ -20,6 +20,7 @@ namespace Engine {
 class WinApp;
 class Input;
 class AudioManager;
+class SoundLoader;
 class CameraManager;
 class SrvManager;
 class ParticleManager;
@@ -96,6 +97,7 @@ public:
 	[[nodiscard]] WinApp* GetWinApp() const { return winApp_.get(); }
 	[[nodiscard]] Input* GetInput() const { return input_.get(); }
 	[[nodiscard]] AudioManager* GetAudio() const { return audio_.get(); }
+	[[nodiscard]] SoundLoader* GetSoundLoader() const { return soundLoader_.get(); }
 	[[nodiscard]] CameraManager* GetCameraManager() const { return cameraMgr_.get(); }
 	[[nodiscard]] SceneManager* GetSceneManager() { return &sceneMgr_; }
 	[[nodiscard]] EditorManager* GetEditor() const { return editor_.get(); }
@@ -161,7 +163,8 @@ private:
 	// Framework が持つサブシステム（メンバーは宣言と逆の順に破棄されるので、他が依存するものほど先に宣言する）
 	std::unique_ptr<WinApp> winApp_;
 	std::unique_ptr<Input> input_;
-	std::unique_ptr<AudioManager> audio_;
+	std::unique_ptr<SoundLoader> soundLoader_; // 音声ファイルの読み込みと保持
+	std::unique_ptr<AudioManager> audio_;      // 音声の再生
 	std::unique_ptr<CameraManager> cameraMgr_;
 	std::unique_ptr<ImGuiManager> imgui_;
 

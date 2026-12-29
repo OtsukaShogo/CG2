@@ -45,7 +45,7 @@ public:
 private:
 	Engine::TextureHandle tex_;
 	Engine::TextureHandle sphereTex_;
-	Engine::Sound soundData1_;                              // 読み込んだ音声（手放せば自動で解放される）
+	Engine::Sound soundData1_;                              // 読み込んだ音声（SoundLoader と共有）
 	Engine::VoiceId voice1_ = Engine::kInvalidVoiceId;      // 再生中の音声の識別子
 
 	std::shared_ptr<Engine::Model> sphereModel_;

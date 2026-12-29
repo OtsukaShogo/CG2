@@ -8,6 +8,7 @@
 #include "3D/ParticleManager.h"
 #include "Input/Input.h"
 #include "Audio/AudioManager.h"
+#include "Audio/SoundLoader.h"
 #include "3D/CameraManager.h"
 #include "Scene/PlacedModel.h"
 #include "Animation/AnimationController.h"
@@ -86,6 +87,8 @@ void Framework::Initialize() {
 	imgui_->Initialize(winApp_.get(), dx_.get(), srvMgr_.get());
 
 	// === Audio ===
+	soundLoader_ = std::make_unique<SoundLoader>();
+	soundLoader_->Initialize();
 	audio_ = std::make_unique<AudioManager>();
 	audio_->Initialize();
 
@@ -108,7 +111,7 @@ void Framework::Initialize() {
 	modelMgr_ = std::make_unique<ModelManager>();
 	modelMgr_->Initialize(&assetFactory_);
 	assetFactory_.SetModelManager(modelMgr_.get());
-	editor_->InitializeAssets(textureMgr_.get(), audio_.get()); // コンテンツブラウザ（サムネイル・音の試し聞き）
+	editor_->InitializeAssets(textureMgr_.get(), audio_.get(), soundLoader_.get()); // コンテンツブラウザ（サムネイル・音の試し聞き）
 	editor_->SetWindow(winApp_.get()); // メニューの「全画面」
 
 	// エディタで置ける型（モデルは最初から。ゲームの型は OnInitialize で RegisterPlaceable する）
@@ -372,6 +375,7 @@ void Framework::Finalize() {
 	modelMgr_->Finalize();   // Model（メッシュ・テクスチャ）を解放（TextureManagerより先）
 	textureMgr_->Finalize(); // デフォルトテクスチャ・キャッシュを解放
 	audio_->Finalize();
+	soundLoader_->Finalize(); // 再生をすべて止めた後に、音声データを手放す
 	input_->Finalize();
 	psoMgr_.reset();       // ID3D12PipelineState + ID3D12RootSignature
 	srvMgr_.reset();       // SRV用ディスクリプタヒープ（SRVを使う機能をすべて解放した後）

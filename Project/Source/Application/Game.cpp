@@ -16,7 +16,7 @@ using namespace Engine;
 
 void Game::OnInitialize() {
 	// 効果音と BGM を、あらかじめ読み込む（シーンをまたいで使うので、ここで1度だけ）
-	gameAudio_.Initialize(GetAudio());
+	gameAudio_.Initialize(GetAudio(), GetSoundLoader());
 
 	// 調整値を、ファイルから読む（ファイルがない・壊れている場合は、既定値で遊べる。調整の画面から保存し直せる）
 	Shooter::GameParamsStore& params = gameParams_;
@@ -61,6 +61,6 @@ void Game::OnDrawImGui() {
 }
 
 void Game::OnFinalize() {
-	// オーディオの終了より前に、BGM を止めて、読み込んだ音を手放す
+	// オーディオの終了より前に、BGM を止める
 	gameAudio_.Shutdown();
 }

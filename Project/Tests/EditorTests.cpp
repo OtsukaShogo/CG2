@@ -6,7 +6,9 @@
 #include <string>
 
 #include "Core/FileWatcher.h"
+#include "Editor/Inspectable.h"
 #include "Editor/Outliner.h"
+#include "Math/TransformMatrix.h"
 #include "Scene/DataSceneList.h"
 #include "Scene/PlaceableRegistry.h"
 #include "Scene/PlacedCamera.h"
@@ -210,6 +212,35 @@ TEST_CASE(Outliner_PickByRayAdditive) {
 	CHECK(outliner.GetSelectionCount() == 1);
 	CHECK(!outliner.PickByRay({ 0.0f, 10.0f, 0.0f }, { 0.0f, -1.0f, 0.0f })); // 何もない（Ctrl なし）: 外す
 	CHECK(outliner.GetSelectionCount() == 0);
+}
+
+TEST_CASE(Outliner_SelectWhereAndSelectAll) {
+	Outliner outliner;
+	outliner.SetCurrentScene(kScene);
+	PlaceableRegistry registry = MakeRegistry();
+	ScenePlacement placement;
+	placement.Initialize(&registry, PlaceableContext{}, &outliner, kScene);
+	PlacedObject* left = placement.Add("TestSpawn", { -3.0f, 0.0f, 0.0f });
+	PlacedObject* middle = placement.Add("TestSpawn", { 0.0f, 0.0f, 0.0f });
+	PlacedObject* right = placement.Add("TestSpawn", { 3.0f, 0.0f, 0.0f });
+	auto centerX = [](const InspectorBounds& bounds) { return Transform((bounds.min + bounds.max) * 0.5f, bounds.world).x; };
+
+	// 範囲選択: 中心が X > -1 のもの（真ん中と右）
+	outliner.SelectWhere([&](const InspectorBounds& bounds) { return centerX(bounds) > -1.0f; }, false);
+	CHECK(outliner.GetSelectionCount() == 2);
+	CHECK(!outliner.IsSelected(left) && outliner.IsSelected(middle) && outliner.IsSelected(right));
+	// Ctrl で足す（左）
+	outliner.SelectWhere([&](const InspectorBounds& bounds) { return centerX(bounds) < -1.0f; }, true);
+	CHECK(outliner.GetSelectionCount() == 3);
+	// 何も入っていない範囲（Ctrl なし）: 選択を外す
+	outliner.SelectWhere([](const InspectorBounds&) { return false; }, false);
+	CHECK(outliner.GetSelectionCount() == 0);
+
+	// すべて選ぶ: 詳細パネルに出していたものは、そのまま
+	outliner.SetSelected(middle);
+	outliner.SelectAll(true);
+	CHECK(outliner.GetSelectionCount() == 3);
+	CHECK(outliner.GetSelected() == middle);
 }
 
 // ===== ScenePlacement =====

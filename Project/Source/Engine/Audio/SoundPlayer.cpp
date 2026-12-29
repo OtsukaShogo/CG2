@@ -1,23 +1,12 @@
 #include "SoundPlayer.h"
+#include "BgmTransition.h"
+#include "SoundLoader.h"
 
 namespace Engine {
 
-Sound SoundPlayer::GetSound(const std::string& path) {
-	if (path.empty()) {
-		return nullptr;
-	}
-	auto it = sounds_.find(path);
-	if (it != sounds_.end()) {
-		return it->second;
-	}
-	Sound sound = audio_ ? audio_->Load(path) : nullptr;
-	sounds_[path] = sound; // 失敗（nullptr）も覚えておく（毎回、読み込みを試さないように）
-	return sound;
-}
-
-void SoundPlayer::Initialize(AudioManager* audio) {
+void SoundPlayer::Initialize(AudioManager* audio, SoundLoader* loader) {
 	audio_ = audio;
-	sounds_.clear();
+	loader_ = loader;
 	throttle_.Reset();
 	bgmVoice_ = kInvalidVoiceId;
 	bgmPath_.clear();
@@ -25,8 +14,8 @@ void SoundPlayer::Initialize(AudioManager* audio) {
 
 void SoundPlayer::Shutdown() {
 	StopBgm();
-	sounds_.clear();
 	audio_ = nullptr;
+	loader_ = nullptr;
 }
 
 void SoundPlayer::Update(float deltaTime) {
@@ -34,14 +23,16 @@ void SoundPlayer::Update(float deltaTime) {
 }
 
 void SoundPlayer::Preload(const std::string& path) {
-	(void)GetSound(path);
+	if (loader_) {
+		(void)loader_->Load(path);
+	}
 }
 
 void SoundPlayer::PlaySe(const std::string& path, float volume, float minInterval, const std::string& throttleKey) {
-	if (!audio_ || path.empty() || !throttle_.TryPlay(throttleKey.empty() ? path : throttleKey, minInterval)) {
+	if (!audio_ || !loader_ || path.empty() || !throttle_.TryPlay(throttleKey.empty() ? path : throttleKey, minInterval)) {
 		return;
 	}
-	const Sound sound = GetSound(path);
+	const Sound sound = loader_->Load(path);
 	if (!sound) {
 		return;
 	}
@@ -51,7 +42,7 @@ void SoundPlayer::PlaySe(const std::string& path, float volume, float minInterva
 }
 
 void SoundPlayer::PlayBgm(const std::string& path, float volume, bool restart) {
-	if (!audio_) {
+	if (!audio_ || !loader_) {
 		return;
 	}
 	const bool playing = audio_->IsPlaying(bgmVoice_);
@@ -60,7 +51,7 @@ void SoundPlayer::PlayBgm(const std::string& path, float volume, bool restart) {
 		return;
 	}
 	StopBgm();
-	const Sound sound = GetSound(path);
+	const Sound sound = loader_->Load(path);
 	if (!sound) {
 		return;
 	}

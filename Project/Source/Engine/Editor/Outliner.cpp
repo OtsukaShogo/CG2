@@ -345,6 +345,30 @@ void Outliner::SelectId(uint32_t id, bool additive) {
 	reselectKey_.clear();
 }
 
+void Outliner::SelectWhere(const std::function<bool(const InspectorBounds&)>& inside, bool additive) {
+	if (!additive) {
+		ClearSelection();
+	}
+	for (const Entry& entry : entries_) {
+		const std::optional<InspectorBounds> bounds = entry.target->GetInspectorBounds();
+		if (bounds && inside(*bounds)) {
+			SelectId(entry.id, true);
+		}
+	}
+}
+
+void Outliner::SelectAll(bool onlyWithBounds) {
+	const uint32_t primary = selectedId_; // 詳細パネルに出しているものは、そのまま
+	for (const Entry& entry : entries_) {
+		if (!onlyWithBounds || entry.target->GetInspectorBounds()) {
+			SelectId(entry.id, true);
+		}
+	}
+	if (primary != 0 && std::find(selection_.begin(), selection_.end(), primary) != selection_.end()) {
+		SelectId(primary, true); // 最後に回して、詳細パネルに出すものにする
+	}
+}
+
 void Outliner::Deselect(uint32_t id) {
 	std::erase(selection_, id);
 	selectedId_ = selection_.empty() ? 0 : selection_.back();
@@ -802,6 +826,12 @@ void Outliner::DrawOutlinerWindow() {
 	if (HasUnsavedChanges()) {
 		ImGui::SameLine();
 		ImGui::TextColored(ImGui::GetStyleColorVec4(ImGuiCol_CheckMark), "（未保存）");
+	}
+
+	// Ctrl+A: すべてを選ぶ（このウィンドウを選んでいて、文字を入力していないとき）
+	if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && !ImGui::GetIO().WantTextInput &&
+		ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_A)) {
+		SelectAll(false);
 	}
 
 	ImGui::SetNextItemWidth(-FLT_MIN);

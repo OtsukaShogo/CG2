@@ -128,6 +128,7 @@
     <ClCompile Include="..\Source\Application\Game\HudAnimation.cpp" />
     <ClCompile Include="..\Source\Engine\Math\Easing.cpp" />
     <ClCompile Include="..\Source\Engine\Audio\SoundThrottle.cpp" />
+    <ClCompile Include="..\Source\Engine\Audio\BgmTransition.cpp" />
     <ClCompile Include="..\Source\Application\Game\TutorialDirector.cpp" />
     <!-- エディタの処理（EditorTests）。本体と同じ警告のレベル（3）でコンパイルする -->
     <ClCompile Include="..\Source\Engine\Core\DebugUtil.cpp">

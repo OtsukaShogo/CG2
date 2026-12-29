@@ -221,9 +221,9 @@ EditorManager::~EditorManager() {
 #endif
 }
 
-void EditorManager::InitializeAssets([[maybe_unused]] TextureManager* textureManager, [[maybe_unused]] AudioManager* audio) {
+void EditorManager::InitializeAssets([[maybe_unused]] TextureManager* textureManager, [[maybe_unused]] AudioManager* audio, [[maybe_unused]] SoundLoader* soundLoader) {
 #ifdef USE_IMGUI
-	content_.Initialize(textureManager, audio);
+	content_.Initialize(textureManager, audio, soundLoader);
 	// アニメーションの切り替え: ダブルクリックで、編集のウィンドウで開く。何もないところの右クリックで、新しく作る
 	content_.SetOpenHandler(AssetKind::kAnimationController, [this](const std::string& path) { controllerEditor_.Open(path); });
 	content_.AddCreateMenuItem("新しいアニメーションの切り替え", [this](const std::string& folder) { return controllerEditor_.CreateNew(folder); });
@@ -674,10 +674,11 @@ void EditorManager::DrawViewport() {
 		}
 		DrawGizmo(imageMin.x, imageMin.y, imageSize.x, imageSize.y);
 
-		// ギズモの外を左クリックしたら、その位置にあるものを選ぶ（何もなければ、選択を外す）
-		if (hovered && !gizmoActive_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-			PickInViewport(imageMin.x, imageMin.y, imageSize.x, imageSize.y);
-		}
+		// ギズモの外を左クリックしたら、その位置にあるものを選ぶ（何もなければ、選択を外す）。ドラッグなら、範囲で選ぶ
+		HandleViewportSelection(imageMin.x, imageMin.y, imageSize.x, imageSize.y, hovered);
+	} else {
+		selectPressed_ = false;
+		boxSelecting_ = false;
 	}
 	HandleViewportShortcuts(editorCamera);
 
@@ -754,6 +755,15 @@ void EditorManager::DrawViewportToolbar() {
 		ImGui::SetTooltip("ギズモの軸の向き（クリックで切り替え。拡大は常にローカル）");
 	}
 	ImGui::SameLine();
+	if (ImGui::Button(pivotCenter_ ? "中心: まとめて" : "中心: それぞれ")) {
+		pivotCenter_ = !pivotCenter_;
+	}
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+		ImGui::SetTooltip("複数を選んでいるときの、回転・拡大の中心（クリックで切り替え）\n"
+			"まとめて: 選んだものの真ん中を中心に、全体を回す・広げる（並びごと動く）\n"
+			"それぞれ: それぞれの場所で回す・大きくする");
+	}
+	ImGui::SameLine();
 	ImGui::Checkbox("スナップ", &snapEnabled_);
 	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 		ImGui::SetTooltip("移動 %.1f / 回転 %.0f° / 拡大 %.1f 刻み（Ctrl を押している間は、逆になる）", kSnapTranslate, kSnapRotateDegrees, kSnapScale);
@@ -776,6 +786,8 @@ void EditorManager::DrawViewportToolbar() {
 			"  F: 選んだものにカメラを寄せる（アウトライナのダブルクリックでも）\n"
 			"  Ctrl を押しながらドラッグ: スナップの切り替え\n"
 			"  Ctrl+クリック: 選んでいるものに足す・外す（まとめて動かせる）\n"
+			"  左ドラッグ（何もないところから）: 四角の範囲で選ぶ（Ctrl を押しながらで、足す）\n"
+			"  Ctrl+A: すべて選ぶ / Esc: 選択を外す\n"
 			"\n"
 			"置いた物\n"
 			"  Delete: 消す / Ctrl+D: 複製 / Ctrl+C, Ctrl+V: コピー, 貼り付け\n"
@@ -856,6 +868,13 @@ void EditorManager::HandleViewportShortcuts([[maybe_unused]] bool editorCamera) 
 	if (ImGui::IsKeyPressed(ImGuiKey_F, false)) {
 		FocusSelected();
 	}
+	// Ctrl+A: ビューポートで選べるものを、すべて選ぶ / Esc: 選択を外す
+	if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_A)) {
+		outliner_.SelectAll(true);
+	}
+	if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !boxSelecting_) {
+		outliner_.ClearSelection();
+	}
 #endif
 }
 
@@ -888,6 +907,19 @@ void EditorManager::DrawGizmo([[maybe_unused]] float x, [[maybe_unused]] float y
 	}
 	const ImGuizmo::MODE mode = (gizmoWorld_ && operation != GizmoOperation::kScale) ? ImGuizmo::WORLD : ImGuizmo::LOCAL;
 	const bool snapping = snapEnabled_ != ImGui::GetIO().KeyCtrl;
+
+	// 複数を選んでいて「中心: まとめて」なら、選んだものの真ん中にギズモを出し、全体を 1 つの物のように動かす
+	std::vector<IInspectable*> group;
+	for (IInspectable* target : outliner_.GetSelection()) {
+		if ((target->GetGizmoOperations() & operation) != 0) {
+			group.push_back(target);
+		}
+	}
+	if (pivotCenter_ && group.size() > 1) {
+		DrawGroupGizmo(selected, group, operation, static_cast<int>(imguizmoOperation), static_cast<int>(mode), snapping ? snap : nullptr);
+		return;
+	}
+	groupGizmoScale_ = { 1.0f, 1.0f, 1.0f };
 
 	const InspectorTransform before = selected->GetGizmoTransform();
 	InspectorTransform transform = before;
@@ -1287,6 +1319,145 @@ bool EditorManager::HasUnsavedChanges() const {
 		}
 	}
 	return false;
+}
+
+void EditorManager::DrawGroupGizmo([[maybe_unused]] IInspectable* primary, [[maybe_unused]] const std::vector<IInspectable*>& group,
+	[[maybe_unused]] uint32_t operation, [[maybe_unused]] int imguizmoOperation, [[maybe_unused]] int mode, [[maybe_unused]] const float* snap) {
+#ifdef USE_IMGUI
+	// ギズモの場所: 選んだものの位置の真ん中。向きは、詳細パネルに出しているもの（ローカルのとき）
+	Vector3 pivot = { 0.0f, 0.0f, 0.0f };
+	for (IInspectable* target : group) {
+		pivot = pivot + target->GetGizmoTransform().translate;
+	}
+	pivot = pivot * (1.0f / static_cast<float>(group.size()));
+	const Vector3 axesRotate = primary->GetGizmoTransform().rotate;
+
+	// 拡大は、ドラッグを始めてからの倍率をギズモに持たせる（ImGuizmo は、ドラッグの始めからの倍率を返すため）
+	if (!ImGuizmo::IsUsing()) {
+		groupGizmoScale_ = { 1.0f, 1.0f, 1.0f };
+	}
+	const Matrix4x4 before = MakeAffineMatrix(groupGizmoScale_, axesRotate, pivot);
+	Matrix4x4 matrix = before;
+	const Camera* camera = cameraMgr_->GetActiveCamera();
+	const bool changed = ImGuizmo::Manipulate(&camera->GetViewMatrix().m[0][0], &camera->GetProjectionMatrix().m[0][0],
+		static_cast<ImGuizmo::OPERATION>(imguizmoOperation), static_cast<ImGuizmo::MODE>(mode), &matrix.m[0][0], nullptr, snap);
+	gizmoActive_ = ImGuizmo::IsOver() || ImGuizmo::IsUsing();
+	if (!changed) {
+		return;
+	}
+	static constexpr const char* kActionNames[] = { "移動", "回転", "拡大" };
+	outliner_.BeginSelectedEdit(kActionNames[operation == GizmoOperation::kTranslate ? 0 : operation == GizmoOperation::kRotate ? 1 : 2]);
+
+	if (operation == GizmoOperation::kTranslate) {
+		// 移動: みんな同じだけ動かす
+		const Vector3 delta = { matrix.m[3][0] - pivot.x, matrix.m[3][1] - pivot.y, matrix.m[3][2] - pivot.z };
+		for (IInspectable* target : group) {
+			InspectorTransform transform = target->GetGizmoTransform();
+			transform.translate = transform.translate + delta;
+			target->SetGizmoTransform(transform);
+		}
+	} else if (operation == GizmoOperation::kRotate) {
+		// 回転: 真ん中を中心に、全体を回す（位置も向きも。このフレームで回した分 = 前の行列の逆 × 今の行列）
+		const Matrix4x4 delta = Multiply(Inverse(before), matrix);
+		for (IInspectable* target : group) {
+			InspectorTransform transform = target->GetGizmoTransform();
+			const Matrix4x4 moved = Multiply(MakeAffineMatrix(transform.scale, transform.rotate, transform.translate), delta);
+			transform.translate = { moved.m[3][0], moved.m[3][1], moved.m[3][2] };
+			transform.rotate = ExtractRotation(moved, transform.rotate);
+			target->SetGizmoTransform(transform);
+		}
+	} else {
+		// 拡大: 真ん中からの距離を、ギズモの軸の向きで広げ、それぞれの大きさにも同じ倍率を掛ける
+		const Vector3 scale = ExtractScale(matrix);
+		auto ratio = [](float now, float old) { return std::fabs(old) > 1e-6f ? now / old : 1.0f; };
+		const Vector3 factor = { ratio(scale.x, groupGizmoScale_.x), ratio(scale.y, groupGizmoScale_.y), ratio(scale.z, groupGizmoScale_.z) };
+		groupGizmoScale_ = scale;
+		const Matrix4x4 axes = MakeAffineMatrix({ 1.0f, 1.0f, 1.0f }, axesRotate, { 0.0f, 0.0f, 0.0f }); // 行 = ギズモの軸（ワールドでの向き）
+		for (IInspectable* target : group) {
+			InspectorTransform transform = target->GetGizmoTransform();
+			const Vector3 offset = transform.translate - pivot;
+			Vector3 moved = pivot;
+			for (int axis = 0; axis < 3; ++axis) {
+				const Vector3 direction = { axes.m[axis][0], axes.m[axis][1], axes.m[axis][2] };
+				const float along = offset.x * direction.x + offset.y * direction.y + offset.z * direction.z;
+				const float f = axis == 0 ? factor.x : axis == 1 ? factor.y : factor.z;
+				moved = moved + direction * (along * f);
+			}
+			transform.translate = moved;
+			transform.scale = { transform.scale.x * factor.x, transform.scale.y * factor.y, transform.scale.z * factor.z };
+			target->SetGizmoTransform(transform);
+		}
+	}
+	outliner_.NotifySelectedChanged(); // 上書きとして記録する（選んでいるものすべて）
+#endif
+}
+
+void EditorManager::HandleViewportSelection([[maybe_unused]] float x, [[maybe_unused]] float y, [[maybe_unused]] float width, [[maybe_unused]] float height, [[maybe_unused]] bool hovered) {
+#ifdef USE_IMGUI
+	const ImVec2 mouse = ImGui::GetMousePos();
+	if (hovered && !gizmoActive_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+		selectPressed_ = true;
+		boxSelecting_ = false;
+		selectStart_[0] = mouse.x;
+		selectStart_[1] = mouse.y;
+	}
+	if (!selectPressed_) {
+		return;
+	}
+	if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+		// 少し動かしたら、範囲選択にする（四角を出す）
+		constexpr float kDragThreshold = 4.0f;
+		if (!boxSelecting_ && (std::fabs(mouse.x - selectStart_[0]) > kDragThreshold || std::fabs(mouse.y - selectStart_[1]) > kDragThreshold)) {
+			boxSelecting_ = true;
+		}
+		if (boxSelecting_) {
+			ImDrawList* drawList = ImGui::GetWindowDrawList();
+			drawList->PushClipRect(ImVec2(x, y), ImVec2(x + width, y + height), true);
+			const ImVec2 a(selectStart_[0], selectStart_[1]);
+			const ImVec4 accent = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+			drawList->AddRectFilled(a, mouse, ImGui::ColorConvertFloat4ToU32(ImVec4(accent.x, accent.y, accent.z, 0.12f)));
+			drawList->AddRect(a, mouse, ImGui::ColorConvertFloat4ToU32(ImVec4(accent.x, accent.y, accent.z, 0.9f)));
+			drawList->PopClipRect();
+		}
+		return;
+	}
+	// 離した: ドラッグしていたら範囲で、していなければ、その位置のもので選ぶ（Ctrl なら、今の選択に足す）
+	const bool additive = ImGui::GetIO().KeyCtrl;
+	if (boxSelecting_) {
+		BoxSelect(x, y, width, height,
+			(std::min)(selectStart_[0], mouse.x), (std::min)(selectStart_[1], mouse.y),
+			(std::max)(selectStart_[0], mouse.x), (std::max)(selectStart_[1], mouse.y), additive);
+	} else {
+		PickInViewport(x, y, width, height);
+	}
+	selectPressed_ = false;
+	boxSelecting_ = false;
+#endif
+}
+
+void EditorManager::BoxSelect([[maybe_unused]] float x, [[maybe_unused]] float y, [[maybe_unused]] float width, [[maybe_unused]] float height,
+	[[maybe_unused]] float minX, [[maybe_unused]] float minY, [[maybe_unused]] float maxX, [[maybe_unused]] float maxY, [[maybe_unused]] bool additive) {
+#ifdef USE_IMGUI
+	const Camera* camera = cameraMgr_->GetActiveCamera();
+	if (camera == nullptr) {
+		return;
+	}
+	const Matrix4x4& viewProjection = camera->GetViewProjectionMatrix();
+	// 枠の中心を画面に写して、四角の中にあるか（カメラの後ろにあるものは選ばない）
+	outliner_.SelectWhere([&](const InspectorBounds& bounds) {
+		const Vector3 center = Transform((bounds.min + bounds.max) * 0.5f, bounds.world);
+		const Matrix4x4& m = viewProjection;
+		const float clipX = center.x * m.m[0][0] + center.y * m.m[1][0] + center.z * m.m[2][0] + m.m[3][0];
+		const float clipY = center.x * m.m[0][1] + center.y * m.m[1][1] + center.z * m.m[2][1] + m.m[3][1];
+		const float clipW = center.x * m.m[0][3] + center.y * m.m[1][3] + center.z * m.m[2][3] + m.m[3][3];
+		if (clipW <= 1.0e-5f) {
+			return false;
+		}
+		const float screenX = x + (clipX / clipW * 0.5f + 0.5f) * width;
+		const float screenY = y + (0.5f - clipY / clipW * 0.5f) * height;
+		return screenX >= minX && screenX <= maxX && screenY >= minY && screenY <= maxY;
+	}, additive);
+#endif
 }
 
 void EditorManager::PickInViewport([[maybe_unused]] float x, [[maybe_unused]] float y, [[maybe_unused]] float width, [[maybe_unused]] float height) {

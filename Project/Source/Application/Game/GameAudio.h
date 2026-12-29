@@ -23,10 +23,10 @@ public:
 	/// 表にあるすべての音のファイルを、あらかじめ読み込む（鳴らす瞬間に、読み込みで止まらないように）。
 	/// 読み込めなかったファイルは、ログを出して、鳴らさないだけで、ゲームは続く
 	/// </summary>
-	void Initialize(Engine::AudioManager* audio);
+	void Initialize(Engine::AudioManager* audio, Engine::SoundLoader* loader);
 
 	/// <summary>
-	/// BGM を止めて、読み込んだ音を、すべて手放す（オーディオの終了より前に呼ぶ）
+	/// BGM を止める（オーディオの終了より前に呼ぶ。読み込んだ音は SoundLoader が持ち続ける）
 	/// </summary>
 	void Shutdown();
 

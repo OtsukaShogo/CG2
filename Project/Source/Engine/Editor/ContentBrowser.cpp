@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <system_error>
 
+#include "Audio/SoundLoader.h"
 #include "Graphics/TextureManager.h"
 #include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
 
@@ -131,15 +132,16 @@ void DrawCheckerboard(ImDrawList* drawList, const ImVec2& rectMin, const ImVec2&
 
 } // namespace
 
-void ContentBrowser::Initialize(TextureManager* textureManager, AudioManager* audio) {
+void ContentBrowser::Initialize(TextureManager* textureManager, AudioManager* audio, SoundLoader* soundLoader) {
 	textures_ = textureManager;
 	audio_ = audio;
+	soundLoader_ = soundLoader;
 }
 
 void ContentBrowser::Finalize() {
 	StopPreview();
-	sounds_.clear();
 	audio_ = nullptr;
+	soundLoader_ = nullptr;
 	textures_ = nullptr;
 }
 
@@ -149,17 +151,6 @@ void ContentBrowser::StopPreview() {
 	}
 	previewVoice_ = kInvalidVoiceId;
 	previewSoundPath_.clear();
-}
-
-const Sound* ContentBrowser::GetSound(const std::string& path) {
-	if (audio_ == nullptr) {
-		return nullptr;
-	}
-	auto found = sounds_.find(path);
-	if (found == sounds_.end()) {
-		found = sounds_.emplace(path, audio_->Load(path)).first;
-	}
-	return found->second ? &found->second : nullptr;
 }
 
 bool ContentBrowser::IsSoundPlaying(const std::string& path) const {
@@ -172,8 +163,11 @@ void ContentBrowser::ToggleSound(const std::string& path) {
 		return;
 	}
 	StopPreview(); // ほかの音が鳴っていれば、止めてから
-	if (const Sound* sound = GetSound(path)) {
-		previewVoice_ = audio_->Play(*sound);
+	if (audio_ == nullptr || soundLoader_ == nullptr) {
+		return;
+	}
+	if (const Sound sound = soundLoader_->Load(path)) {
+		previewVoice_ = audio_->Play(sound);
 		previewSoundPath_ = path;
 	}
 }
@@ -568,10 +562,10 @@ void ContentBrowser::DrawItemTooltip(const Item& item) {
 	}
 	if (item.kind == AssetKind::kSound) {
 		// 長さは、一度読み込んだ音だけ（乗せただけで読み込んで止まらないように）
-		auto found = sounds_.find(item.path);
-		if (found != sounds_.end() && found->second && found->second->wfex.nAvgBytesPerSec > 0) {
+		const Sound sound = soundLoader_ != nullptr ? soundLoader_->FindLoaded(item.path) : nullptr;
+		if (sound && sound->wfex.nAvgBytesPerSec > 0) {
 			char seconds[32];
-			snprintf(seconds, sizeof(seconds), "  %.2f 秒", static_cast<double>(found->second->buffer.size()) / static_cast<double>(found->second->wfex.nAvgBytesPerSec));
+			snprintf(seconds, sizeof(seconds), "  %.2f 秒", static_cast<double>(sound->buffer.size()) / static_cast<double>(sound->wfex.nAvgBytesPerSec));
 			details += seconds;
 		}
 	}

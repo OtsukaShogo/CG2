@@ -2,28 +2,11 @@
 #include <wrl/client.h>
 #include <xaudio2.h>
 #include <cstdint>
-#include <memory>
-#include <string>
 #include <vector>
 
+#include "SoundData.h"
+
 namespace Engine {
-
-/// <summary>
-/// 読み込んだ音声データ（波形フォーマットとバッファ）。読み込み後は変更されない
-/// </summary>
-struct SoundData {
-	// 波形フォーマット
-	WAVEFORMATEX wfex = {};
-	// 波形データ本体（std::vectorが解放を管理するため手動delete不要）
-	std::vector<BYTE> buffer;
-};
-
-/// <summary>
-/// 音声データへの共有ハンドル。再生中のボイスもコピーを保持するため、
-/// 持ち主（シーンなど）が先に手放しても、再生が終わるまでバッファは解放されない。
-/// 読み込みに失敗した場合は nullptr になる
-/// </summary>
-using Sound = std::shared_ptr<const SoundData>;
 
 /// <summary>
 /// 再生中の音声を指す識別子。0 は無効。再生が終わったあとに使っても、何も起きずに安全に無視される
@@ -40,7 +23,7 @@ struct PlayParams {
 };
 
 /// <summary>
-/// XAudio2を使った音声の読み込み・再生・停止を管理するクラス
+/// XAudio2を使った音声の再生・停止を管理するクラス（ファイルの読み込みは SoundLoader が行う）
 /// </summary>
 class AudioManager {
 public:
@@ -64,23 +47,6 @@ public:
 	/// 毎フレーム呼び、再生が終わったボイスを破棄する
 	/// </summary>
 	void Update();
-
-	/// <summary>
-	/// wavファイルを読み込み、音声データとして返す。
-	/// ファイルが存在しない・対応していない形式の場合はログを出して nullptr を返す。
-	/// 解放は、返されたハンドルをすべて手放したときに自動で行われる（再生中のものは再生終了まで残る）
-	/// </summary>
-	/// <param name="filePath">読み込むwavファイルのパス（UTF-8）</param>
-	/// <returns>読み込んだ音声データ</returns>
-	[[nodiscard]] Sound LoadWave(const std::string& filePath);
-
-	/// <summary>
-	/// 音声ファイルを読み込み、音声データとして返す。拡張子で形式を判断する（.wav は LoadWave、mp3 などは Media Foundation で展開する）。
-	/// ファイルが存在しない・対応していない形式の場合はログを出して nullptr を返す。
-	/// 長い曲（BGM）は、展開すると、数十MBになることがある（読み込みに、数百ミリ秒かかる場合がある）
-	/// </summary>
-	/// <param name="filePath">読み込むファイルのパス（UTF-8）</param>
-	[[nodiscard]] Sound Load(const std::string& filePath);
 
 	/// <summary>
 	/// 音声データを再生する。sound が nullptr の場合は何もしない
@@ -146,7 +112,6 @@ private:
 	IXAudio2MasteringVoice* masterVoice_ = nullptr;
 	std::vector<ActiveVoice> activeVoices_;
 	VoiceId nextVoiceId_ = 1;
-	bool mediaFoundationStarted_ = false;
 };
 
 } // namespace Engine
