@@ -17,7 +17,11 @@
 
 namespace Engine {
 
-Framework::Framework() = default;
+Framework::Framework() {
+	SetUnhandledExceptionFilter(DebugUtil::ExportDump);
+	DebugUtil::CreateLogFile();
+}
+
 Framework::~Framework() = default;
 
 void Framework::Run() {
@@ -38,7 +42,7 @@ void Framework::Run() {
 void Framework::Initialize() {
 	// === WinApp ===
 	winApp_ = std::make_unique<WinApp>();
-	winApp_->Initialize();
+	winApp_->Initialize(GetWindowTitle());
 
 	// === DirectX ===
 	dx_ = std::make_unique<DirectXCommon>();

@@ -52,7 +52,7 @@
         "Shadow": true,
         "Shadow Opacity": 0.4,
         "Shadow Height": 0,
-        "Animation Controller": "Resource/Animation/Locomotion.controller.json",
+        "Animation Controller": "Resource/Animation/Sora.controller.json",
         "Animation File": "",
         "Animation": "",
         "Loop": true,

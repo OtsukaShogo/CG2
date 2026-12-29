@@ -83,6 +83,13 @@ public:
 	void SetSceneManager(SceneManager* sceneManager) { sceneManager_ = sceneManager; }
 
 	/// <summary>
+	/// ゲームやシーンが作る ImGui のウィンドウを、最初の配置で右下に並べるように登録する（Game::OnInitialize の中で呼ぶ）。
+	/// 登録しないウィンドウは、ドッキングせずに浮いて出る
+	/// </summary>
+	/// <param name="windowName">ImGui::Begin に渡す名前（"###" 付きのウィンドウは、"###" から後ろ）</param>
+	void AddRightPanelWindow(const std::string& windowName) { rightPanelWindows_.push_back(windowName); }
+
+	/// <summary>
 	/// 設定のファイル（作業フォルダ。imgui.ini と同じ場所）
 	/// </summary>
 	static constexpr const char* kSettingsPath = "EditorSettings.json";
@@ -320,6 +327,7 @@ private:
 	Outliner outliner_;
 	LogWindow log_; // DebugUtil::Log の内容を表示する
 	StatsWindow stats_; // フレームの時間と、その内訳
+	std::vector<std::string> rightPanelWindows_; // 最初の配置で、右下に並べるウィンドウ（ゲーム側が登録する）
 	ContentBrowser content_; // 素材のフォルダの中身
 	AnimationControllerEditor controllerEditor_; // アニメーションの切り替えの編集
 	SpringBoneEditor springEditor_;              // 揺れものの設定（モデルごと）の編集

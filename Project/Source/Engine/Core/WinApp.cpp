@@ -212,7 +212,7 @@ namespace Engine {
 		}
 	}
 
-	void WinApp::Initialize() {
+	void WinApp::Initialize(const wchar_t* title) {
 
 		// COM初期化（Finalize の CoUninitialize と対応）
 		HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -251,7 +251,7 @@ namespace Engine {
 		// ウィンドウの生成
 		hwnd_ = CreateWindow(
 			wc.lpszClassName,          // 利用するクラス名
-			L"LE2B_02_オオツカ_ショウゴ", // タイトルバーの文字 (何でも良い)
+			title,                     // タイトルバーの文字（ゲーム側で決める）
 			kWindowStyle,              // ウィンドウスタイル（サイズ変更・最大化ができる）
 			CW_USEDEFAULT,             // 表示X座標 (WindowsOSに任せる)
 			CW_USEDEFAULT,             // 表示Y座標 (WindowsOSに任せる)

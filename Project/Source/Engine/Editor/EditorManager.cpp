@@ -32,9 +32,6 @@ namespace Engine {
 
 namespace {
 
-// 最初の配置で、右下に並べるウィンドウ（ゲームやシーンが作るもの。"###" 付きのウィンドウは、"###" から後ろの名前で指定する）
-[[maybe_unused]] constexpr const char* kRightPanelWindows[] = { "Scenes", "###Tuning", "Debug", "Shooter", "Title", "Result" };
-
 // 選んだものの枠の色（アクセントの緑 #86D9C4。シーンは sRGB のテクスチャに描くので、線形の値で指定する）
 [[maybe_unused]] constexpr Vector4 kSelectionColor = { 0.238f, 0.693f, 0.552f, 1.0f };
 
@@ -392,8 +389,8 @@ void EditorManager::BuildDefaultLayout([[maybe_unused]] unsigned int dockspaceId
 	ImGui::DockBuilderDockWindow(kViewportWindowName, center);
 	ImGui::DockBuilderDockWindow(Outliner::kOutlinerWindowName, left);
 	ImGui::DockBuilderDockWindow(Outliner::kDetailsWindowName, rightTop);
-	for (const char* name : kRightPanelWindows) {
-		ImGui::DockBuilderDockWindow(name, right);
+	for (const std::string& name : rightPanelWindows_) {
+		ImGui::DockBuilderDockWindow(name.c_str(), right);
 	}
 	ImGui::DockBuilderFinish(dockspaceId);
 #endif

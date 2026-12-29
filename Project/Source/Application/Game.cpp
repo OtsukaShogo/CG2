@@ -43,6 +43,11 @@ void Game::OnInitialize() {
 	// 調整値の画面の、保存していない変更も、エディタのメニューバーの「未保存の変更があります」に含める
 	GetEditor()->AddUnsavedChangesSource("調整値（Tuning）", [this]() { return paramsEditor_.HasUnsavedChanges(); });
 
+	// ゲームとシーンが作る、調整・確認用のウィンドウ（エディタの最初の配置で、右下に並べる）
+	for (const char* windowName : { "###Tuning", "Debug", "Shooter", "Result" }) {
+		GetEditor()->AddRightPanelWindow(windowName);
+	}
+
 	// 最初のシーン
 	sceneMgr->ChangeScene("Title");
 }

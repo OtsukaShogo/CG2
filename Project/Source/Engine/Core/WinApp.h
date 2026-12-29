@@ -47,7 +47,8 @@ public:
 	/// <summary>
 	/// COMを初期化し、ウィンドウを生成し表示する
 	/// </summary>
-	void Initialize();
+	/// <param name="title">タイトルバーの文字</param>
+	void Initialize(const wchar_t* title);
 
 	/// <summary>
 	/// OSのメッセージを1件処理する。終了メッセージを受け取った場合はtrueを返す

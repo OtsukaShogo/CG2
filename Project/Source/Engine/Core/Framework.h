@@ -3,6 +3,7 @@
 #include <memory>
 #include <chrono>
 
+#include "D3DResourceLeakChecker.h"
 #include "DirectXCommon.h"
 #include "ShaderManager.h"
 #include "PipelineStateManager.h"
@@ -33,6 +34,9 @@ class EditorManager;
 /// </summary>
 class Framework {
 public:
+	/// <summary>
+	/// クラッシュダンプの出力とログファイルを準備する（ゲーム側のメンバーが作られるより前）
+	/// </summary>
 	Framework();
 	virtual ~Framework();
 
@@ -56,6 +60,11 @@ public:
 	[[nodiscard]] float GetDeltaTime() const { return deltaTime_; }
 
 protected:
+	/// <summary>
+	/// ウィンドウのタイトルバーの文字。ゲーム側で決める（Run() の最初に1度だけ呼ばれる）
+	/// </summary>
+	[[nodiscard]] virtual const wchar_t* GetWindowTitle() const { return L"Game"; }
+
 	/// <summary>
 	/// エンジン初期化後に1度だけ呼ばれる。シーンの登録や最初のシーンの指定、共通アセットの読み込みを行う
 	/// （ここで行ったテクスチャ読み込み等は呼び出し後に自動でGPUへ反映される）
@@ -159,6 +168,9 @@ private:
 
 	// エディタの「1コマ送り」で進める時間（秒）
 	static constexpr float kStepDeltaTime = 1.0f / 60.0f;
+
+	// リソースのリークの確認（ゲーム側と、下のすべてのメンバーが破棄された後に調べるので、必ず最初に宣言する）
+	D3DResourceLeakChecker leakChecker_;
 
 	// Framework が持つサブシステム（メンバーは宣言と逆の順に破棄されるので、他が依存するものほど先に宣言する）
 	std::unique_ptr<WinApp> winApp_;

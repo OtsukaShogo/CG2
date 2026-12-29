@@ -12,6 +12,7 @@
 /// </summary>
 class Game : public Engine::Framework {
 protected:
+	const wchar_t* GetWindowTitle() const override { return L"LE2B_02_オオツカ_ショウゴ"; }
 	void OnInitialize() override;
 	void OnUpdate() override;
 	void OnDrawImGui() override;

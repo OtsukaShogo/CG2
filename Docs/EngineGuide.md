@@ -34,6 +34,7 @@
 // Application/Game.h
 class Game : public Engine::Framework {
 protected:
+    const wchar_t* GetWindowTitle() const override { return L"タイトルバーの文字"; }
     void OnInitialize() override;
 };
 
@@ -50,7 +51,9 @@ void Game::OnInitialize() {
 }
 ```
 
-- `main.cpp` では、`Game` を作って `Run()` を呼びます。
+- `main.cpp` では、`Game` を作って `Run()` を呼ぶだけです。ログ・クラッシュダンプ・リソースのリークの確認は、`Framework` が用意します。
+- ゲームが ImGui のウィンドウを作るときは、`OnInitialize` で `GetEditor()->AddRightPanelWindow("ウィンドウの名前")` と登録すると、エディタの最初の配置で右下に並びます。
+- **依存の向き**: `Application` から `Engine` は使えますが、`Engine` から `Application` のファイルやゲーム固有の名前は使いません。
 - エディタありのビルドでは、「前に開いていたシーン」から始まることがあります（エディタのメニュー「エディタ」→「起動したときに、前のシーンを開く」で切り替え）。
 
 ---
@@ -68,7 +71,7 @@ public:
 };
 ```
 
-- エンジンの機能は `GetFramework()` から取ります（`GetAssetFactory()`, `GetModelManager()`, `GetAudio()`, `GetInput()`, `GetCameraManager()`, `GetParticleManager()`, `GetDebugDraw()` など）。
+- エンジンの機能は `GetFramework()` から取ります（`GetAssetFactory()`, `GetModelManager()`, `GetSoundLoader()`, `GetAudio()`, `GetInput()`, `GetCameraManager()`, `GetParticleManager()`, `GetDebugDraw()` など）。
 - シーンを変えるときは `ChangeScene("名前")` です。切り替えは次のフレームの最初に行われます。
 - 1 フレームの時間は `GetFramework()->GetDeltaTime()` です。
 
@@ -79,7 +82,7 @@ TextureHandle tex = assets->LoadTexture("Resource/uvChecker.png");
 auto sprite = assets->CreateSprite(tex);                                  // 2D
 auto model = GetFramework()->GetModelManager()->LoadModel("Resource/Model/axis.obj");
 auto object = assets->CreateObject3d(model);                              // 3D
-Sound se = GetFramework()->GetAudio()->Load("Resource/fanfare.wav");
+Sound se = GetFramework()->GetSoundLoader()->Load("Resource/fanfare.wav");
 GetFramework()->GetAudio()->Play(se);
 ```
 
