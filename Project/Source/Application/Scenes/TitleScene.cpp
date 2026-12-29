@@ -1,4 +1,5 @@
 #include "TitleScene.h"
+#include "SceneNames.h"
 
 #include <cmath>
 
@@ -83,7 +84,7 @@ void TitleScene::Update() {
 		if (chosen_ == kMenuExit) {
 			framework->RequestEnd(); // アプリを終える
 		} else {
-			ChangeScene("Tutorial"); // まずチュートリアル。終えたら、ゲームへ進む
+			ChangeScene(SceneNames::kTutorial); // まずチュートリアル。終えたら、ゲームへ進む
 		}
 	}
 

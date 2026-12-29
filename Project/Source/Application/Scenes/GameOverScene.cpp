@@ -1,4 +1,5 @@
 #include "GameOverScene.h"
+#include "SceneNames.h"
 
 #include <cmath>
 
@@ -63,7 +64,7 @@ void GameOverScene::Update() {
 	const bool acceptInput = !nextScene_ && elapsed_ > Shooter::Config::kSceneInputLockTime;
 	const int decided = menu_.Update(deltaTime, framework->GetInput(), acceptInput);
 	if (decided >= 0) {
-		nextScene_ = decided == kMenuRetry ? "Game" : "Title"; // もう一度は、チュートリアルを飛ばして、ゲームから
+		nextScene_ = decided == kMenuRetry ? SceneNames::kGame : SceneNames::kTitle; // もう一度は、チュートリアルを飛ばして、ゲームから
 		fade_.StartFadeOut(Shooter::Config::kFadeOutTime);
 	}
 	fade_.Update(deltaTime);

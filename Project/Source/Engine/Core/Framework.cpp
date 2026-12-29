@@ -122,13 +122,14 @@ void Framework::Initialize() {
 	RegisterPlaceable<PlacedModel>(PlacedModel::kTypeName, "モデル（箱）");
 	RegisterPlaceable<PlacedCamera>(PlacedCamera::kTypeName, "カメラ");
 	editor_->SetPlaceableRegistry(&placeables_);
-	editor_->SetSceneManager(&sceneMgr_);
+	editor_->SetSceneManagers(&sceneMgr_, &dataSceneMgr_, &unsavedPlacements_);
 
 	// === Particle ===（Update / Draw はシーンが呼ぶ）
 	particleMgr_ = std::make_unique<ParticleManager>();
 	particleMgr_->Initialize(dx_.get(), srvMgr_.get(), textureMgr_.get(), modelMgr_.get(), psoMgr_.get(), &object3dCommon_, cameraMgr_.get());
 
-	sceneMgr_.Initialize(this);
+	sceneMgr_.Initialize(this, &unsavedPlacements_);
+	dataSceneMgr_.Initialize(&sceneMgr_, &unsavedPlacements_);
 	SetupHotReload();
 
 	initialized_ = true;
@@ -137,7 +138,7 @@ void Framework::Initialize() {
 	OnInitialize();
 
 	// エディタで作った、データだけのシーン（Resource/Data/SceneList.json）を登録する（ゲームのシーンと同じ名前なら、ゲームのものを使う）
-	sceneMgr_.RegisterDataScenes();
+	dataSceneMgr_.RegisterScenes();
 
 	// エディタの設定（前の起動のもの）を戻す。前に開いていたシーンがあれば、そこから始める
 	const std::string startScene = editor_->LoadSettings();

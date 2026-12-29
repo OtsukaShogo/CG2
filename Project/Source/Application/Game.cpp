@@ -8,6 +8,7 @@
 #include "Scenes/DemoScene.h"
 #include "Scenes/GameOverScene.h"
 #include "Scenes/GameScene.h"
+#include "Scenes/SceneNames.h"
 #include "Scenes/TitleScene.h"
 
 #include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
@@ -30,12 +31,12 @@ void Game::OnInitialize() {
 	// → Clear・GameOver から（RETRY）→ Game / （TITLE）→ Title
 	SceneManager* sceneMgr = GetSceneManager();
 	// （シーンには、ゲーム全体のもの context_ を渡す）
-	sceneMgr->Register("Title", [this]() { return std::make_unique<TitleScene>(context_); });
-	sceneMgr->Register("Tutorial", [this]() { return std::make_unique<GameScene>(context_, GameScene::Mode::kTutorial); });
-	sceneMgr->Register("Game", [this]() { return std::make_unique<GameScene>(context_, GameScene::Mode::kGame); });
-	sceneMgr->Register("GameOver", [this]() { return std::make_unique<GameOverScene>(context_, GameOverScene::Mode::kGameOver); });
-	sceneMgr->Register("Clear", [this]() { return std::make_unique<GameOverScene>(context_, GameOverScene::Mode::kClear); });
-	sceneMgr->Register<DemoScene>("Demo"); // エンジンの動作確認用（炎のパーティクル）
+	sceneMgr->Register(SceneNames::kTitle, [this]() { return std::make_unique<TitleScene>(context_); });
+	sceneMgr->Register(SceneNames::kTutorial, [this]() { return std::make_unique<GameScene>(context_, GameScene::Mode::kTutorial); });
+	sceneMgr->Register(SceneNames::kGame, [this]() { return std::make_unique<GameScene>(context_, GameScene::Mode::kGame); });
+	sceneMgr->Register(SceneNames::kGameOver, [this]() { return std::make_unique<GameOverScene>(context_, GameOverScene::Mode::kGameOver); });
+	sceneMgr->Register(SceneNames::kClear, [this]() { return std::make_unique<GameOverScene>(context_, GameOverScene::Mode::kClear); });
+	sceneMgr->Register<DemoScene>(SceneNames::kDemo); // エンジンの動作確認用（炎のパーティクル）
 
 	// エディタで置ける型（「＋ 置く」メニューに出る。置いた物は、シーンの GetPlacedObjects<型>() で取り出す）
 	RegisterPlaceable<DemoBeacon>("DemoBeacon", "目印（デモ）");
@@ -49,7 +50,7 @@ void Game::OnInitialize() {
 	}
 
 	// 最初のシーン
-	sceneMgr->ChangeScene("Title");
+	sceneMgr->ChangeScene(SceneNames::kTitle);
 }
 
 void Game::OnUpdate() {
@@ -60,7 +61,7 @@ void Game::OnDrawImGui() {
 	// 開発用の画面: 調整値の変更・保存（ゲームのシーン（チュートリアル・ゲーム）のときだけ出す。ImGui のないビルドでは、何も出さない）。
 	// シーンの切り替えは、エディタのメニュー「シーン」で行う
 	const std::string& scene = GetSceneManager()->GetCurrentSceneName();
-	if (scene == "Game" || scene == "Tutorial") {
+	if (scene == SceneNames::kGame || scene == SceneNames::kTutorial) {
 		(void)paramsEditor_.Draw(gameParams_, Shooter::Config::kGameParamsPath, GetDeltaTime());
 	}
 }

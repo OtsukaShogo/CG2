@@ -24,6 +24,8 @@ class Input;
 class DebugDraw;
 class PlaceableRegistry;
 class SceneManager;
+class DataSceneManager;
+class UnsavedPlacements;
 class WinApp;
 
 /// <summary>
@@ -78,9 +80,16 @@ public:
 	void SetPlaceableRegistry(const PlaceableRegistry* registry) { registry_ = registry; }
 
 	/// <summary>
-	/// シーンの管理を渡す（メニューの「シーン」で、切り替え・新しいシーンを作る）
+	/// シーンの管理を渡す（メニューの「シーン」で、切り替え・新しいシーンを作る。3つとも、必ず一緒に渡す）
 	/// </summary>
-	void SetSceneManager(SceneManager* sceneManager) { sceneManager_ = sceneManager; }
+	/// <param name="sceneManager">シーンの切り替え</param>
+	/// <param name="dataSceneManager">データだけのシーンを、作る・名前を変える・消す</param>
+	/// <param name="unsavedPlacements">保存せずに出たシーンの配置</param>
+	void SetSceneManagers(SceneManager* sceneManager, DataSceneManager* dataSceneManager, UnsavedPlacements* unsavedPlacements) {
+		sceneManager_ = sceneManager;
+		dataSceneManager_ = dataSceneManager;
+		unsavedPlacements_ = unsavedPlacements;
+	}
 
 	/// <summary>
 	/// ゲームやシーンが作る ImGui のウィンドウを、最初の配置で右下に並べるように登録する（Game::OnInitialize の中で呼ぶ）。
@@ -298,7 +307,9 @@ private:
 	float imageRect_[4] = {};        // ビューポートに出しているシーンの画像の範囲（x, y, 幅, 高さ）
 
 	const PlaceableRegistry* registry_ = nullptr;          // 置ける型
-	SceneManager* sceneManager_ = nullptr;                 // シーンの切り替え・新しいシーン
+	SceneManager* sceneManager_ = nullptr;                 // シーンの切り替え
+	DataSceneManager* dataSceneManager_ = nullptr;         // データだけのシーンを、作る・名前を変える・消す
+	UnsavedPlacements* unsavedPlacements_ = nullptr;       // 保存せずに出たシーンの配置
 	bool reopenLastScene_ = true;                          // 起動したときに、前に開いていたシーンを開く
 	bool newScenePopupRequested_ = false;
 	bool manageScenesPopupRequested_ = false;

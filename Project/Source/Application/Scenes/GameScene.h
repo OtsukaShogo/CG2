@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <vector>
+#include "SceneNames.h"
 #include "Scene/Scene.h"
 #include "3D/Camera.h"
 #include "3D/CameraController.h"
@@ -114,7 +115,7 @@ private:
 	/// <summary>
 	/// このシーンの登録名（やり直すときに、同じシーンを作り直すため）
 	/// </summary>
-	[[nodiscard]] const char* GetSceneName() const { return IsTutorial() ? "Tutorial" : "Game"; }
+	[[nodiscard]] const char* GetSceneName() const { return IsTutorial() ? SceneNames::kTutorial : SceneNames::kGame; }
 
 	/// <summary>
 	/// チュートリアルを進める（段階を達成したら、音と光で知らせる。敵を倒す段階が始まったら、的を出す。終えたら、ゲームへ）
@@ -272,7 +273,7 @@ private:
 	float deathTimer_ = 0.0f;   // 倒れてからの時間
 	float clearTimer_ = 0.0f;   // クリアしてからの時間
 	bool leaving_ = false;      // 次のシーンへ進む暗転に入ったか
-	const char* nextScene_ = "GameOver"; // 暗転が終わったら移るシーン（結果の画面・やり直し・タイトル）
+	const char* nextScene_ = SceneNames::kGameOver; // 暗転が終わったら移るシーン（結果の画面・やり直し・タイトル）
 
 	bool showColliders_ = true; // 当たり判定のデバッグ表示（Debug/Developmentのみ有効）
 };

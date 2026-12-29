@@ -252,6 +252,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <PreprocessorDefinitions Condition="'$(Configuration)|$(Platform)'=='Development|x64'">_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <ClCompile Include="Source\Engine\Scene\SceneManager.cpp" />
+    <ClCompile Include="Source\Engine\Scene\Scene.cpp" />
+    <ClCompile Include="Source\Engine\Scene\DataSceneManager.cpp" />
+    <ClCompile Include="Source\Engine\Scene\UnsavedPlacements.cpp" />
     <ClCompile Include="Source\Engine\3D\CameraController.cpp" />
     <ClCompile Include="Source\Engine\Graphics\Material.cpp" />
     <ClCompile Include="Source\Engine\Math\Matrix4x4.cpp" />
@@ -363,6 +366,9 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Math\Ray.h" />
     <ClInclude Include="Source\Engine\3D\CameraController.h" />
     <ClInclude Include="Source\Engine\Scene\SceneManager.h" />
+    <ClInclude Include="Source\Application\Scenes\SceneNames.h" />
+    <ClInclude Include="Source\Engine\Scene\DataSceneManager.h" />
+    <ClInclude Include="Source\Engine\Scene\UnsavedPlacements.h" />
     <ClInclude Include="Source\Engine\Core\FrameContext.h" />
     <ClInclude Include="Source\Engine\Core\SwapChain.h" />
     <ClInclude Include="Source\Engine\Core\ImGuiManager.h" />

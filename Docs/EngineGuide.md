@@ -41,13 +41,13 @@ protected:
 // Application/Game.cpp
 void Game::OnInitialize() {
     Engine::SceneManager* sceneMgr = GetSceneManager();
-    sceneMgr->Register<TitleScene>("Title");   // シーンを名前で登録する
-    sceneMgr->Register<StageScene>("Stage");
+    sceneMgr->Register<TitleScene>(SceneNames::kTitle);   // シーンを名前で登録する
+    sceneMgr->Register<StageScene>(SceneNames::kStage);
 
     // エディタで置ける型（4 章）
     RegisterPlaceable<EnemySpawn>("EnemySpawn", "敵の出る位置");
 
-    sceneMgr->ChangeScene("Title");             // 最初のシーン
+    sceneMgr->ChangeScene(SceneNames::kTitle);             // 最初のシーン
 }
 ```
 
@@ -73,6 +73,7 @@ public:
 
 - エンジンの機能は `GetFramework()` から取ります（`GetAssetFactory()`, `GetModelManager()`, `GetSoundLoader()`, `GetAudio()`, `GetInput()`, `GetCameraManager()`, `GetParticleManager()`, `GetDebugDraw()` など）。
 - シーンを変えるときは `ChangeScene("名前")` です。切り替えは次のフレームの最初に行われます。
+- コードのシーンの名前は `Application/Scenes/SceneNames.h` に定数でまとめ、登録と切り替えの両方で使います（`ChangeScene(SceneNames::kTitle)`）。登録していない名前を指定すると、ログに出ます（Debug では止まります）。
 - 1 フレームの時間は `GetFramework()->GetDeltaTime()` です。
 
 ### よく使うもの

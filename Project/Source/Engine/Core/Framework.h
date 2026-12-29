@@ -11,6 +11,8 @@
 #include "Asset/AssetFactory.h"
 #include "Asset/ModelManager.h"
 #include "Scene/SceneManager.h"
+#include "Scene/DataSceneManager.h"
+#include "Scene/UnsavedPlacements.h"
 #include "Scene/PlaceableRegistry.h"
 #include "DebugTools/DebugDraw.h"
 #include "2D/SpriteCommon.h"
@@ -194,7 +196,9 @@ private:
 	Object3dCommon object3dCommon_;
 	AssetFactory assetFactory_;
 	PlaceableRegistry placeables_; // エディタで置ける型（シーンの置いた物より後に破棄されるよう、sceneMgr_ より前に宣言する）
+	UnsavedPlacements unsavedPlacements_; // 保存せずに出たシーンの配置（下の2つが使うので、先に宣言する）
 	SceneManager sceneMgr_;
+	DataSceneManager dataSceneMgr_;       // エディタで作るシーンの管理
 
 	std::chrono::steady_clock::time_point lastFrameTime_;
 	float deltaTime_ = 1.0f / 60.0f;

@@ -9,6 +9,8 @@
 #include "Scene/ScenePlacement.h"
 #include "Scene/PlaceableRegistry.h"
 #include "Scene/SceneManager.h"
+#include "Scene/DataSceneManager.h"
+#include "Scene/UnsavedPlacements.h"
 #include "Scene/DataSceneList.h"
 #include "Serialization/Json.h"
 #include "InspectorUtil.h"
@@ -1201,8 +1203,8 @@ std::vector<std::string> EditorManager::GetRevertTargets() const {
 	if (placement_ != nullptr && placement_->HasUnsavedChanges()) {
 		targets.emplace_back("置いた物（" + placement_->GetSceneName() + "）");
 	}
-	if (sceneManager_ != nullptr) {
-		for (const std::string& name : sceneManager_->GetOtherUnsavedPlacementScenes()) {
+	if (unsavedPlacements_ != nullptr) {
+		for (const std::string& name : unsavedPlacements_->GetSceneNames()) {
 			targets.emplace_back("置いた物（" + name + "）");
 		}
 	}
@@ -1211,8 +1213,8 @@ std::vector<std::string> EditorManager::GetRevertTargets() const {
 
 void EditorManager::RevertToSaved() {
 	outliner_.ReloadOverrides(); // 上書き: すべてのシーンの分を、ファイルから読み直す
-	if (sceneManager_ != nullptr) {
-		sceneManager_->DiscardUnsavedPlacements(); // 置いた物: 保存していない分を捨てる
+	if (unsavedPlacements_ != nullptr) {
+		unsavedPlacements_->DiscardAll(); // 置いた物: 保存していない分を捨てる
 	}
 	// 今のシーンを作り直す（置いた物を、保存したファイルから作る）。止まった状態から始める
 	StopAtStart();
@@ -1265,8 +1267,8 @@ void EditorManager::DrawUnsavedIndicator() {
 		labels.emplace_back("揺れものの設定（" + AssetCatalog::FileNameOf(springEditor_.GetProfilePath()) + "）");
 	}
 	bool onlyCtrlS = true; // Ctrl+S で、すべて保存できるか
-	if (sceneManager_ != nullptr) {
-		for (const std::string& name : sceneManager_->GetOtherUnsavedPlacementScenes()) {
+	if (unsavedPlacements_ != nullptr) {
+		for (const std::string& name : unsavedPlacements_->GetSceneNames()) {
 			labels.push_back("置いた物（" + name + "。そのシーンを開いて保存）");
 			onlyCtrlS = false;
 		}
@@ -1307,7 +1309,7 @@ bool EditorManager::HasUnsavedChanges() const {
 		springEditor_.HasUnsavedChanges()) {
 		return true;
 	}
-	if (sceneManager_ != nullptr && !sceneManager_->GetOtherUnsavedPlacementScenes().empty()) {
+	if (unsavedPlacements_ != nullptr && !unsavedPlacements_->IsEmpty()) {
 		return true;
 	}
 	for (const UnsavedSource& source : unsavedSources_) {
@@ -1554,7 +1556,7 @@ void EditorManager::DrawSceneMenu() {
 	// 登録したシーン（押すと切り替える。保存していない置いた物は、また入ったときに戻る）
 	const std::string& current = sceneManager_->GetCurrentSceneName();
 	for (const std::string& name : sceneManager_->GetSceneNames()) {
-		const std::string label = sceneManager_->IsDataScene(name) ? name + "（データ）" : name;
+		const std::string label = dataSceneManager_->IsDataScene(name) ? name + "（データ）" : name;
 		if (ImGui::MenuItem(label.c_str(), nullptr, name == current)) {
 			sceneManager_->ChangeScene(name);
 			StopAtStart(); // 切り替えたシーンは、止まった状態から始める
@@ -1569,13 +1571,10 @@ void EditorManager::DrawSceneMenu() {
 	if (ImGui::IsItemHovered()) {
 		ImGui::SetTooltip("コードを書かずに、置いた物だけで作るシーン（PlacementScene）を作る\n一覧は %s に保存される", DataSceneList::kFilePath);
 	}
-	bool hasDataScene = false;
-	for (const std::string& name : sceneManager_->GetSceneNames()) {
-		hasDataScene = hasDataScene || sceneManager_->IsDataScene(name);
-	}
+	const bool hasDataScene = !dataSceneManager_->GetSceneNames().empty();
 	if (ImGui::MenuItem("データのシーンの名前を変える・消す...", nullptr, false, hasDataScene)) {
 		manageScenesPopupRequested_ = true;
-		manageSelected_ = sceneManager_->IsDataScene(current) ? current : std::string();
+		manageSelected_ = dataSceneManager_->IsDataScene(current) ? current : std::string();
 		snprintf(manageRenameBuffer_, sizeof(manageRenameBuffer_), "%s", manageSelected_.c_str());
 		manageError_.clear();
 	}
@@ -1606,7 +1605,7 @@ void EditorManager::DrawNewScenePopup() {
 	ImGui::Spacing();
 	if (ImGui::Button("作る") || entered) {
 		const std::string name = newSceneName_;
-		if (sceneManager_ != nullptr && sceneManager_->CreateDataScene(name, &newSceneError_)) {
+		if (sceneManager_ != nullptr && dataSceneManager_->Create(name, &newSceneError_)) {
 			DebugUtil::Log("[Editor] 新しいシーンを作りました: " + name + "（置いた物は Ctrl+S で保存）\n");
 			sceneManager_->ChangeScene(name);
 			StopAtStart(); // 作ったシーンも、止まった状態から始める
@@ -1637,10 +1636,7 @@ void EditorManager::DrawManageScenesPopup() {
 
 	// 左: シーンの一覧
 	if (ImGui::BeginChild("##scenes", ImVec2(220.0f, 200.0f), ImGuiChildFlags_Borders)) {
-		for (const std::string& name : sceneManager_->GetSceneNames()) {
-			if (!sceneManager_->IsDataScene(name)) {
-				continue;
-			}
+		for (const std::string& name : dataSceneManager_->GetSceneNames()) {
 			const bool isCurrent = name == sceneManager_->GetCurrentSceneName();
 			const std::string label = isCurrent ? name + "（今のシーン）" : name;
 			if (ImGui::Selectable(label.c_str(), name == manageSelected_)) {
@@ -1655,7 +1651,7 @@ void EditorManager::DrawManageScenesPopup() {
 
 	// 右: 選んだシーンの名前を変える・消す
 	ImGui::BeginGroup();
-	if (manageSelected_.empty() || !sceneManager_->IsDataScene(manageSelected_)) {
+	if (manageSelected_.empty() || !dataSceneManager_->IsDataScene(manageSelected_)) {
 		ImGui::TextDisabled("左の一覧から、シーンを選んでください");
 	} else {
 		ImGui::Text("シーン: %s", manageSelected_.c_str());
@@ -1667,7 +1663,7 @@ void EditorManager::DrawManageScenesPopup() {
 			const std::string from = manageSelected_;
 			const std::string to = manageRenameBuffer_;
 			const bool isCurrent = from == sceneManager_->GetCurrentSceneName();
-			if (sceneManager_->RenameDataScene(from, to, &manageError_)) {
+			if (dataSceneManager_->Rename(from, to, &manageError_)) {
 				// エディタカメラの位置も、新しい名前で覚える（今のシーンなら、今の位置）
 				if (isCurrent) {
 					StoreEditorCameraPose(to);
@@ -1697,7 +1693,7 @@ void EditorManager::DrawManageScenesPopup() {
 			ImGui::Spacing();
 			if (ImGui::Button("消す")) {
 				const std::string name = manageSelected_;
-				if (sceneManager_->DeleteDataScene(name, &manageError_)) {
+				if (dataSceneManager_->Delete(name, &manageError_)) {
 					cameraPoses_.erase(name);
 					DebugUtil::Log("[Editor] シーンを消しました: " + name + "\n");
 					manageSelected_.clear();

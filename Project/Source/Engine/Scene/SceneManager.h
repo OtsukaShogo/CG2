@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "Scene.h"
@@ -11,9 +12,10 @@
 namespace Engine {
 
 class Framework;
+class UnsavedPlacements;
 
 /// <summary>
-/// シーンの登録・切り替え・更新・描画を管理するクラス。
+/// シーンの登録・切り替え・更新・描画を管理するクラス（エディタで作るシーンの管理は DataSceneManager が行う）。
 /// 切り替えは要求した次のフレームの頭で行われるため、Update中に ChangeScene() を呼んでも安全
 /// </summary>
 class SceneManager {
@@ -31,7 +33,8 @@ public:
 	/// 初期化する
 	/// </summary>
 	/// <param name="framework">シーンへ渡すFramework</param>
-	void Initialize(Framework* framework);
+	/// <param name="unsavedPlacements">保存せずに出たシーンの配置を預けるもの（借りるだけで、所有はしない）</param>
+	void Initialize(Framework* framework, UnsavedPlacements* unsavedPlacements);
 
 	/// <summary>
 	/// シーンを名前付きで登録する
@@ -107,72 +110,37 @@ public:
 	[[nodiscard]] bool IsRegistered(const std::string& name) const { return factories_.contains(name); }
 
 	/// <summary>
-	/// データだけのシーン（エディタで作ったシーン。PlacementScene）か
+	/// シーンの登録を外す（今のシーンには使わない。先に、ほかのシーンへ切り替える）
 	/// </summary>
-	[[nodiscard]] bool IsDataScene(const std::string& name) const;
+	void Unregister(const std::string& name);
 
 	/// <summary>
-	/// データだけのシーンの一覧（Resource/Data/SceneList.json）を読み、まだ登録されていない名前を、PlacementScene として登録する。
-	/// ゲームのシーンを登録した後（OnInitialize の後）に、Framework が呼ぶ
+	/// 登録したシーンの名前を変える（登録した順の位置は、そのまま）
 	/// </summary>
-	void RegisterDataScenes();
+	void RenameRegistration(const std::string& from, const std::string& to);
 
 	/// <summary>
-	/// データだけのシーンを新しく作る（一覧に足して保存し、登録する。中身は空。切り替えはしない）
+	/// 今のシーンを終えて、新しい名前で作り直すことを要求する。
+	/// 新しい名前は、まだ登録されていなくてよい（SetOnSceneFinished の処理の中で、RenameRegistration で付け替える）
 	/// </summary>
-	/// <param name="name">シーンの名前（英数字と _ -。登録済みの名前は使えない）</param>
-	/// <param name="error">作れなかったときの理由</param>
-	/// <returns>作れた場合は true</returns>
-	bool CreateDataScene(const std::string& name, std::string* error = nullptr);
+	void RestartCurrentSceneAs(const std::string& newName);
 
 	/// <summary>
-	/// データだけのシーンの名前を変える（一覧と、ファイル（置いた物・上書き）の名前も）。
-	/// 今のシーンなら、シーンを作り直す（保存していない置いた物は、そのまま残る）
+	/// 切り替えの途中（前のシーンを終えた後、次のシーンを作る前）に行う処理を決める
 	/// </summary>
-	/// <returns>できた（今のシーンなら、次のフレームで行う）場合は true</returns>
-	bool RenameDataScene(const std::string& from, const std::string& to, std::string* error = nullptr);
-
-	/// <summary>
-	/// データだけのシーンを消す（一覧から外し、ファイル（置いた物・上書き）も消す。元に戻せない）。
-	/// 今のシーンなら、ほかのシーン（登録した順で最初のもの）に切り替えてから消す
-	/// </summary>
-	/// <returns>できた（今のシーンなら、次のフレームで行う）場合は true</returns>
-	bool DeleteDataScene(const std::string& name, std::string* error = nullptr);
-
-	/// <summary>
-	/// 保存していない置いた物を、すべて捨てる（ほかのシーンのものも）。
-	/// 今のシーンの分は、次にシーンを作り直したとき（エディタの停止など）に捨て、保存したファイルから作る
-	/// </summary>
-	void DiscardUnsavedPlacements();
-
-	/// <summary>
-	/// 保存していない置いた物を持ったまま出た、ほかのシーンの名前（また入ると、保存していない状態で戻る）
-	/// </summary>
-	[[nodiscard]] std::vector<std::string> GetOtherUnsavedPlacementScenes() const;
+	/// <param name="handler">次のシーンの名前を受け取る（書き換えると、切り替え先が変わる）</param>
+	void SetOnSceneFinished(std::function<void(std::string& nextSceneName)> handler) { onSceneFinished_ = std::move(handler); }
 
 private:
 	Framework* framework_ = nullptr;
+	UnsavedPlacements* unsavedPlacements_ = nullptr;
 	std::unordered_map<std::string, SceneFactory> factories_;
 	std::vector<std::string> sceneNames_; // 登録した順
-	std::vector<std::string> dataScenes_; // データだけのシーンの名前
+	std::function<void(std::string&)> onSceneFinished_;
 
-	// 今のシーンの名前を変える・消すときは、シーンを終えてから行う（ApplyPendingChange の中）
-	struct PendingSceneEdit {
-		enum class Kind { kNone, kRename, kDelete };
-		Kind kind = Kind::kNone;
-		std::string from;
-		std::string to;
-	};
-	PendingSceneEdit pendingEdit_;
-
-	bool ApplyRename(const std::string& from, const std::string& to, std::string* error);
-	bool ApplyDelete(const std::string& name, std::string* error);
 	std::unique_ptr<Scene> currentScene_;
 	std::string currentSceneName_;
 	std::string nextSceneName_;
-	// 保存せずに出たシーンの配置（シーンの名前 → 内容）。また入ったときに、保存していない状態で戻す
-	std::unordered_map<std::string, std::string> unsavedPlacements_;
-	bool discardPlacementOnFinalize_ = false; // 次に今のシーンを終えるとき、保存していない置いた物を残さない
 };
 
 } // namespace Engine

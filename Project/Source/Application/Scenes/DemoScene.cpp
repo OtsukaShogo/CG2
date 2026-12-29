@@ -1,4 +1,5 @@
 #include "DemoScene.h"
+#include "SceneNames.h"
 #include <cmath>
 
 #include "Core/Framework.h"
@@ -181,10 +182,10 @@ void DemoScene::DrawImGui() {
 
 	// シーンの作り直し
 	if (ImGui::Button("Open Game Scene")) {
-		ChangeScene("Game");
+		ChangeScene(SceneNames::kGame);
 	}
 	if (ImGui::Button("Reload Scene")) {
-		ChangeScene("Demo");
+		ChangeScene(SceneNames::kDemo);
 	}
 
 	framework->GetCameraManager()->DrawImGui();

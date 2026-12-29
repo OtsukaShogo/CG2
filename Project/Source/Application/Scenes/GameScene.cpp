@@ -406,7 +406,7 @@ void GameScene::HandleTutorialResult(const Shooter::TutorialUpdateResult& result
 		SpawnTutorialTargets();
 	}
 	if (result.finished && !leaving_) {
-		LeaveTo("Game"); // すべて終えたら、ゲーム本体へ
+		LeaveTo(SceneNames::kGame); // すべて終えたら、ゲーム本体へ
 	}
 }
 
@@ -431,7 +431,7 @@ void GameScene::FinishPlay(bool cleared) {
 	result.phasesCleared = phases_.GetClearedCount();
 	result.phaseCount = static_cast<int>(Params().flow.phases.size());
 	context_.session->Record(result); // 結果の画面が読む結果を、ここで確定する
-	LeaveTo(cleared ? "Clear" : "GameOver");
+	LeaveTo(cleared ? SceneNames::kClear : SceneNames::kGameOver);
 }
 
 void GameScene::LeaveTo(const char* sceneName) {
@@ -481,10 +481,10 @@ void GameScene::UpdatePause(float deltaTime) {
 		case kPauseRetry:
 			// ゲーム: 最初からやり直す（結果は記録しない。途中でやめたプレイなので）。
 			// チュートリアル: SKIP。チュートリアルを飛ばして、ゲームへ
-			LeaveTo(IsTutorial() ? "Game" : GetSceneName());
+			LeaveTo(IsTutorial() ? SceneNames::kGame : GetSceneName());
 			break;
 		case kPauseTitle:
-			LeaveTo("Title");
+			LeaveTo(SceneNames::kTitle);
 			break;
 		default:
 			break;
@@ -783,7 +783,7 @@ void GameScene::DrawImGui() {
 	}
 	ImGui::Checkbox("Show Colliders", &showColliders_);
 	if (ImGui::Button("Open Demo Scene")) {
-		ChangeScene("Demo");
+		ChangeScene(SceneNames::kDemo);
 	}
 	ImGui::Separator();
 	cameraMgr->DrawImGui();
