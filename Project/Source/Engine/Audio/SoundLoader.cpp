@@ -15,6 +15,7 @@
 
 #include "Core/ConvertString.h"
 #include "Core/DebugUtil.h"
+#include "Core/UniqueResource.h"
 
 #pragma comment(lib,"mfplat.lib")
 #pragma comment(lib,"mfreadwrite.lib")
@@ -140,16 +141,16 @@ namespace {
 			errorMessage = "出力形式を取得できません";
 			return false;
 		}
-		WAVEFORMATEX* format = nullptr;
+		WAVEFORMATEX* rawFormat = nullptr;
 		UINT32 formatSize = 0;
-		hr = MFCreateWaveFormatExFromMFMediaType(actual.Get(), &format, &formatSize);
+		hr = MFCreateWaveFormatExFromMFMediaType(actual.Get(), &rawFormat, &formatSize);
+		const UniqueCoTaskMem<WAVEFORMATEX> format(rawFormat); // 途中で抜けても、自動で解放される
 		if (FAILED(hr) || !format) {
 			errorMessage = "波形フォーマットを取得できません";
 			return false;
 		}
 		out.wfex = {};
-		std::memcpy(&out.wfex, format, (std::min)(static_cast<size_t>(formatSize), sizeof(WAVEFORMATEX)));
-		CoTaskMemFree(format);
+		std::memcpy(&out.wfex, format.get(), (std::min)(static_cast<size_t>(formatSize), sizeof(WAVEFORMATEX)));
 		if (out.wfex.wFormatTag != WAVE_FORMAT_PCM && out.wfex.wFormatTag != WAVE_FORMAT_IEEE_FLOAT) {
 			errorMessage = "非対応の出力形式です";
 			return false;

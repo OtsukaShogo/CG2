@@ -63,6 +63,14 @@ public:
 	void StopBgm();
 
 	/// <summary>
+	/// シーンの切り替えの前（BeginSceneChange）と後（EndSceneChange）に呼ぶ。
+	/// 新しいシーンが、始まるとき（Initialize）に PlayBgm を呼ばなければ、前のシーンの BGM を止める。
+	/// 同じ曲を PlayBgm すれば、途切れずに続く
+	/// </summary>
+	void BeginSceneChange() { bgmRequested_ = false; }
+	void EndSceneChange();
+
+	/// <summary>
 	/// 再生中の BGM のファイル（なければ空）
 	/// </summary>
 	[[nodiscard]] const std::string& GetBgmPath() const { return bgmPath_; }
@@ -73,6 +81,7 @@ private:
 	SoundThrottle throttle_;
 	VoiceId bgmVoice_ = kInvalidVoiceId;
 	std::string bgmPath_;
+	bool bgmRequested_ = false; // シーンの切り替えを始めてから、PlayBgm が呼ばれたか
 };
 
 } // namespace Engine

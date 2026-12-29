@@ -73,6 +73,7 @@ public:
 
 - エンジンの機能は `GetFramework()` から取ります（`GetAssetFactory()`, `GetModelManager()`, `GetSoundLoader()`, `GetAudio()`, `GetInput()`, `GetCameraManager()`, `GetParticleManager()`, `GetDebugDraw()` など）。
 - シーンを変えるときは `ChangeScene("名前")` です。切り替えは次のフレームの最初に行われます。
+- BGM は、新しいシーンの `Initialize` で同じ曲を `PlayBgm` すれば途切れずに続き、`PlayBgm` を呼ばなければ止まります（`GameAudio` / `SoundPlayer`）。
 - コードのシーンの名前は `Application/Scenes/SceneNames.h` に定数でまとめ、登録と切り替えの両方で使います（`ChangeScene(SceneNames::kTitle)`）。登録していない名前を指定すると、ログに出ます（Debug では止まります）。
 - 1 フレームの時間は `GetFramework()->GetDeltaTime()` です。
 
@@ -306,7 +307,7 @@ PlacedCamera* camera = FindPlacedObject<PlacedCamera>("カメラ"); // 名前と
 | Ctrl+S | 保存（上書き・置いた物・アニメーションの切り替え）。保存していない変更があると、メニューバーの右に「(未保存の変更があります)」と出る（カーソルを乗せると、何が未保存か） |
 | Ctrl+Z / Ctrl+Y | 元に戻す / やり直す |
 | メニュー「エディタ → 保存した状態に戻す」 | 保存していない、詳細パネルの上書きと置いた物の変更を捨てて、保存したファイルから読み直す（今のシーンを作り直し、停止中から始める。捨てる変更があるときは、確かめてから） |
-| F5 / Shift+F5 / F6 | 一時停止・再開 / 停止（シーンを最初から） / 1 コマ送り。エディタを起動したとき・メニュー「シーン」で切り替えたときは、停止中（F5 で再生）から始まる |
+| F5 / Shift+F5 / F6 | 一時停止・再開 / 停止（シーンを最初から） / 1 コマ送り。エディタを起動したとき・メニュー「シーン」で切り替えたときは、停止中（F5 で再生）から始まる。止めている間は、ゲームの音も止まる |
 | F1 | ゲームカメラ / エディタカメラ |
 | ビューポートの「リセット」 | エディタカメラを初めの位置と向きに戻す（メニュー「表示」にもある） |
 

@@ -14,6 +14,8 @@ class Game : public Engine::Framework {
 protected:
 	const wchar_t* GetWindowTitle() const override { return L"LE2B_02_オオツカ_ショウゴ"; }
 	void OnInitialize() override;
+	void OnBeforeSceneChange() override { gameAudio_.BeginSceneChange(); }
+	void OnAfterSceneChange() override { gameAudio_.EndSceneChange(); }
 	void OnUpdate() override;
 	void OnDrawImGui() override;
 	void OnFinalize() override;

@@ -10,6 +10,7 @@
 #include<strsafe.h>
 
 #include "DebugUtil.h"
+#include "UniqueResource.h"
 
 namespace Engine {
 
@@ -96,7 +97,7 @@ LONG WINAPI DebugUtil::ExportDump(EXCEPTION_POINTERS* exception) {
 		time.wMinute
 	);
 
-	HANDLE dumpFileHandle = CreateFile(
+	const UniqueHandle dumpFile(CreateFile(
 		filePath,
 		GENERIC_READ | GENERIC_WRITE,
 		FILE_SHARE_WRITE | FILE_SHARE_READ,
@@ -104,7 +105,7 @@ LONG WINAPI DebugUtil::ExportDump(EXCEPTION_POINTERS* exception) {
 		CREATE_ALWAYS,
 		0,
 		0
-	);
+	));
 
 	// processId（このexeのID）とスレッド（例外）の発生したthreadIdを取得
 	DWORD processId = GetCurrentProcessId();
@@ -121,7 +122,7 @@ LONG WINAPI DebugUtil::ExportDump(EXCEPTION_POINTERS* exception) {
 	minidumpInformation.ClientPointers = TRUE;
 
 	// ファイルを作れなかった場合（Dumpsフォルダがない等）は、ダンプの出力を諦める
-	if (dumpFileHandle == INVALID_HANDLE_VALUE) {
+	if (dumpFile.get() == INVALID_HANDLE_VALUE) {
 		return EXCEPTION_EXECUTE_HANDLER;
 	}
 
@@ -129,16 +130,14 @@ LONG WINAPI DebugUtil::ExportDump(EXCEPTION_POINTERS* exception) {
 	MiniDumpWriteDump(
 		GetCurrentProcess(),
 		processId,
-		dumpFileHandle,
+		dumpFile.get(),
 		MiniDumpNormal,
 		&minidumpInformation,
 		nullptr,
 		nullptr
 	);
 
-	// 書き込みを確定させてファイルを閉じる
-	CloseHandle(dumpFileHandle);
-
+	// ファイルは、関数を抜けるときに自動で閉じる
 	return EXCEPTION_EXECUTE_HANDLER;
 }
 

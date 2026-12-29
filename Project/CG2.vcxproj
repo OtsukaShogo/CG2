@@ -328,6 +328,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Core\DebugUtil.h" />
     <ClInclude Include="Source\Engine\Core\DirectXCommon.h" />
     <ClInclude Include="Source\Engine\Core\FrameSync.h" />
+    <ClInclude Include="Source\Engine\Core\UniqueResource.h" />
     <ClInclude Include="Source\Engine\Core\Framework.h" />
     <ClInclude Include="Source\Application\Game\ShooterConfig.h" />
     <ClInclude Include="Source\Application\Game\Arena.h" />

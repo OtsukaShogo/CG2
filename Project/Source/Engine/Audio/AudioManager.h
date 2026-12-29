@@ -2,7 +2,8 @@
 #include <wrl/client.h>
 #include <xaudio2.h>
 #include <cstdint>
-#include <vector>
+#include <memory>
+#include <unordered_map>
 
 #include "SoundData.h"
 
@@ -20,7 +21,18 @@ constexpr VoiceId kInvalidVoiceId = 0;
 struct PlayParams {
 	float volume = 1.0f; // 音量（1.0で原音、0で無音）
 	bool loop = false;   // trueで Stop() されるまでループ再生する
+	bool playWhilePaused = false; // trueで SetPaused(true) の間も鳴らす（エディタの試し聞きなど、ゲームの外の音）
 };
+
+/// <summary>
+/// XAudio2 のボイスを DestroyVoice で破棄する（COM ではないので、ComPtr は使えない）。
+/// DestroyVoice は、XAudio2 の処理スレッドがボイスを使い終えるまで待つ
+/// </summary>
+struct VoiceDeleter {
+	void operator()(IXAudio2Voice* voice) const noexcept { voice->DestroyVoice(); }
+};
+using SourceVoicePtr = std::unique_ptr<IXAudio2SourceVoice, VoiceDeleter>;
+using MasteringVoicePtr = std::unique_ptr<IXAudio2MasteringVoice, VoiceDeleter>;
 
 /// <summary>
 /// XAudio2を使った音声の再生・停止を管理するクラス（ファイルの読み込みは SoundLoader が行う）
@@ -67,6 +79,17 @@ public:
 	void StopAll();
 
 	/// <summary>
+	/// ゲームの音（playWhilePaused でないもの）だけを、すべて停止する
+	/// </summary>
+	void StopGameVoices();
+
+	/// <summary>
+	/// ゲームの音（playWhilePaused でないもの）を、すべて一時停止・再開する（再開すると、続きから鳴る）。
+	/// 一時停止中に Play() した音は、再開したときに鳴り始める
+	/// </summary>
+	void SetPaused(bool paused);
+
+	/// <summary>
 	/// 指定の再生の音量を変更する
 	/// </summary>
 	/// <param name="id">Play() が返した識別子</param>
@@ -85,11 +108,12 @@ public:
 	void SetMasterVolume(float volume);
 
 private:
-	// 再生中のボイス1つ分の情報
+	// 再生中のボイス1つ分の情報。
+	// メンバーは宣言と逆の順に破棄されるので、voice を後に宣言し、必ず「ボイス → 音声データ」の順に破棄する
 	struct ActiveVoice {
-		VoiceId id = kInvalidVoiceId;
-		IXAudio2SourceVoice* voice = nullptr;
 		Sound sound; // 再生中は音声データを生かしておく（バッファをXAudio2が直接読むため）
+		SourceVoicePtr voice;
+		bool playWhilePaused = false;
 	};
 
 	/// <summary>
@@ -102,16 +126,13 @@ private:
 	/// </summary>
 	[[nodiscard]] const ActiveVoice* Find(VoiceId id) const;
 
-	/// <summary>
-	/// ボイスを停止して破棄する
-	/// </summary>
-	static void DestroyVoice(ActiveVoice& active);
-
 private:
+	// 破棄は宣言と逆の順（再生中のボイス → マスターボイス → エンジン）に行う必要があるので、この順に宣言する
 	Microsoft::WRL::ComPtr<IXAudio2> xAudio2_;
-	IXAudio2MasteringVoice* masterVoice_ = nullptr;
-	std::vector<ActiveVoice> activeVoices_;
+	MasteringVoicePtr masterVoice_;
+	std::unordered_map<VoiceId, ActiveVoice> activeVoices_; // 要素を消しても、ほかの要素は移動しない（vector だと、詰めるときの代入で破棄の順が変わる）
 	VoiceId nextVoiceId_ = 1;
+	bool paused_ = false; // ゲームの音を一時停止しているか
 };
 
 } // namespace Engine

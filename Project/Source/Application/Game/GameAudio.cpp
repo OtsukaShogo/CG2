@@ -41,4 +41,12 @@ void GameAudio::StopBgm() {
 	player_.StopBgm();
 }
 
+void GameAudio::BeginSceneChange() {
+	player_.BeginSceneChange();
+}
+
+void GameAudio::EndSceneChange() {
+	player_.EndSceneChange();
+}
+
 } // namespace Shooter

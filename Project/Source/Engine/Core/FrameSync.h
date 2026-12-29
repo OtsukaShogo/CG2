@@ -4,6 +4,8 @@
 #include <wrl/client.h>
 #include <cstdint>
 
+#include "UniqueResource.h"
+
 namespace Engine {
 
 /// <summary>
@@ -48,7 +50,7 @@ public:
 private:
     Microsoft::WRL::ComPtr<ID3D12Fence> fence_;
     uint64_t fenceValue_ = 0;
-    HANDLE fenceEvent_ = nullptr;
+    UniqueHandle fenceEvent_; // GPUの完了を待つイベント
 };
 
 } // namespace Engine

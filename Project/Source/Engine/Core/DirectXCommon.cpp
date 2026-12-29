@@ -130,7 +130,7 @@ namespace Engine {
 	{
 		reference_ = std::chrono::steady_clock::now();
 		// 高精度タイマー（1ms未満の精度で待てる）。使えない環境では nullptr のまま、スピンのみで待つ
-		limiterTimer_ = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+		limiterTimer_.reset(CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS));
 	}
 
 	void DirectXCommon::UpdateFixFPS()
@@ -147,8 +147,8 @@ namespace Engine {
 			// 目標の少し手前までは、CPUを使わずにタイマーで寝る
 			LARGE_INTEGER dueTime;
 			dueTime.QuadPart = -std::chrono::duration_cast<std::chrono::nanoseconds>(target - kSpinMargin - now).count() / 100; // 100ns単位・負の値=相対時間
-			SetWaitableTimer(limiterTimer_, &dueTime, 0, nullptr, nullptr, FALSE);
-			WaitForSingleObject(limiterTimer_, INFINITE);
+			SetWaitableTimer(limiterTimer_.get(), &dueTime, 0, nullptr, nullptr, FALSE);
+			WaitForSingleObject(limiterTimer_.get(), INFINITE);
 		}
 		// 残りの短い時間だけスピンで待つ
 		while (Clock::now() < target) {
@@ -284,10 +284,7 @@ namespace Engine {
 		// Present後にDXGIが投入したGPU作業（バックバッファのcomposite等）も含めて完了を待つ
 		frameSync_->SignalAndWait(commandContext_->GetCommandQueue());
 		frameSync_->Finalize();
-		if (limiterTimer_) {
-			CloseHandle(limiterTimer_);
-			limiterTimer_ = nullptr;
-		}
+		limiterTimer_.reset();
 
 		// コマンドリスト解放後にダングリングポインタが残らないようにする
 		frameContext_->commandList = nullptr;

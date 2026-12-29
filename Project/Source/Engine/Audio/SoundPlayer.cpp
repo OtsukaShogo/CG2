@@ -45,6 +45,7 @@ void SoundPlayer::PlayBgm(const std::string& path, float volume, bool restart) {
 	if (!audio_ || !loader_) {
 		return;
 	}
+	bgmRequested_ = true;
 	const bool playing = audio_->IsPlaying(bgmVoice_);
 	if (DecideBgmTransition(bgmPath_, playing, path, restart) == BgmTransition::kKeep) {
 		audio_->SetVolume(bgmVoice_, volume); // 曲は続けたまま、音量だけ、新しい指定に合わせる
@@ -60,6 +61,12 @@ void SoundPlayer::PlayBgm(const std::string& path, float volume, bool restart) {
 	params.loop = true;
 	bgmVoice_ = audio_->Play(sound, params);
 	bgmPath_ = path;
+}
+
+void SoundPlayer::EndSceneChange() {
+	if (!bgmRequested_) {
+		StopBgm();
+	}
 }
 
 void SoundPlayer::StopBgm() {

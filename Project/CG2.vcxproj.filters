@@ -480,6 +480,9 @@
     <ClInclude Include="Source\Engine\Core\FrameSync.h">
       <Filter>Source\Engine\Core</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\Core\UniqueResource.h">
+      <Filter>Source\Engine\Core</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Engine\Core\FrameContext.h">
       <Filter>Source\Engine\Core</Filter>
     </ClInclude>

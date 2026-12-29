@@ -52,6 +52,14 @@ public:
 	/// </summary>
 	void StopBgm();
 
+	/// <summary>
+	/// シーンの切り替えの前（BeginSceneChange）と後（EndSceneChange）に呼ぶ。
+	/// 新しいシーンが、始まるとき（Initialize）に PlayBgm を呼ばなければ、前のシーンの BGM を止める。
+	/// 同じ曲を PlayBgm すれば、途切れずに続く
+	/// </summary>
+	void BeginSceneChange();
+	void EndSceneChange();
+
 private:
 	Engine::SoundPlayer player_; // ファイルの読み込み・間引き・BGM の切り替え（エンジンの部品）
 };

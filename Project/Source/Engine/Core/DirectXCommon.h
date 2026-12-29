@@ -12,6 +12,7 @@
 #include "SwapChain.h"
 #include "FrameSync.h"
 #include "FrameContext.h"
+#include "UniqueResource.h"
 #include "Graphics/ConstantBufferAllocator.h"
 
 namespace Engine {
@@ -184,7 +185,7 @@ private:
     std::chrono::steady_clock::time_point reference_;
 
     //待機用の高精度タイマー（FPS固定用）
-    HANDLE limiterTimer_ = nullptr;
+    UniqueHandle limiterTimer_;
 
     //フレームスロットごとの、GPU完了を示すフェンス値
     uint64_t frameFenceValues_[kFrameCount] = {};

@@ -167,7 +167,9 @@ void ContentBrowser::ToggleSound(const std::string& path) {
 		return;
 	}
 	if (const Sound sound = soundLoader_->Load(path)) {
-		previewVoice_ = audio_->Play(sound);
+		PlayParams params;
+		params.playWhilePaused = true; // ゲームを止めていても、試し聞きできる
+		previewVoice_ = audio_->Play(sound, params);
 		previewSoundPath_ = path;
 	}
 }

@@ -147,8 +147,7 @@ void Framework::Initialize() {
 	}
 
 	// 最初のシーンを生成する（コマンドリストは初期化直後で開いているのでそのままアップロードできる）
-	editor_->GetOutliner().SetCurrentScene(sceneMgr_.GetPendingSceneName()); // シーンが登録するものに、保存した上書きを戻せるように
-	sceneMgr_.ApplyPendingChange();
+	ApplySceneChange();
 
 	// 初期化中に積まれたアップロード等のコマンドをGPUに送信し完了を待つ
 	dx_->FlushCommands();
@@ -214,6 +213,20 @@ void Framework::UpdateDeltaTime() {
 	deltaTime_ = dt > kMaxDeltaTime ? kMaxDeltaTime : dt;
 }
 
+void Framework::ApplySceneChange() {
+	// エディタで止まっているとき（起動した直後・停止・メニューでの切り替え）は、前のシーンの音を残さない。
+	// 新しいシーンが Initialize で鳴らした音は、再生するまで待たせる
+	audio_->SetPaused(editor_->IsPaused());
+	if (editor_->IsPaused()) {
+		audio_->StopGameVoices();
+	}
+
+	editor_->GetOutliner().SetCurrentScene(sceneMgr_.GetPendingSceneName()); // シーンが登録するものに、保存した上書きを戻せるように
+	OnBeforeSceneChange();
+	sceneMgr_.ApplyPendingChange();
+	OnAfterSceneChange();
+}
+
 void Framework::Update() {
 	// Windowsのメッセージ処理（終了メッセージを受け取ったらループを抜ける）
 	if (winApp_->ProcessMessage()) {
@@ -249,8 +262,7 @@ void Framework::Update() {
 		dx_->WaitIdle(); // 旧シーンのリソースをGPUが使用中でないことを保証する
 		dx_->BeginUpload();
 		object3dCommon_.ResetLight(); // 前のシーンのライト設定を引き継がない
-		editor_->GetOutliner().SetCurrentScene(sceneMgr_.GetPendingSceneName());
-		sceneMgr_.ApplyPendingChange();
+		ApplySceneChange();
 		debugDraw_.ClearSavedFrame(); // 一時停止中に出し続ける線は、前のシーンのものなので捨てる
 		dx_->FlushCommands();
 		textureMgr_->ReleaseUploadBuffers();
@@ -275,6 +287,7 @@ void Framework::Update() {
 
 	sectionStart = StatsClock::now();
 	input_->Update();
+	audio_->SetPaused(editor_->IsPaused()); // エディタで止めている間は、ゲームの音も止める
 	audio_->Update(); // 再生が終わった音声の後始末
 
 	// カメラ更新（F1でデバッグカメラ切り替え）。ゲーム側のOnUpdateより先に行う。

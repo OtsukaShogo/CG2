@@ -7,7 +7,7 @@ void FrameSync::Initialize(ID3D12Device* device) {
     HRESULT hr = device->CreateFence(fenceValue_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
     assert(SUCCEEDED(hr));
 
-    fenceEvent_ = CreateEvent(NULL, FALSE, FALSE, NULL);
+    fenceEvent_.reset(CreateEvent(NULL, FALSE, FALSE, NULL));
     assert(fenceEvent_ != nullptr);
 }
 
@@ -19,8 +19,8 @@ uint64_t FrameSync::Signal(ID3D12CommandQueue* commandQueue) {
 
 void FrameSync::WaitFor(uint64_t fenceValue) {
     if (fence_->GetCompletedValue() < fenceValue) {
-        fence_->SetEventOnCompletion(fenceValue, fenceEvent_);
-        WaitForSingleObject(fenceEvent_, INFINITE);
+        fence_->SetEventOnCompletion(fenceValue, fenceEvent_.get());
+        WaitForSingleObject(fenceEvent_.get(), INFINITE);
     }
 }
 
@@ -30,10 +30,7 @@ void FrameSync::SignalAndWait(ID3D12CommandQueue* commandQueue) {
 }
 
 void FrameSync::Finalize() {
-    if (fenceEvent_) {
-        CloseHandle(fenceEvent_);
-        fenceEvent_ = nullptr;
-    }
+    fenceEvent_.reset();
     fence_.Reset();
 }
 

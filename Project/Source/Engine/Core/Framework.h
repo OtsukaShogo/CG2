@@ -74,6 +74,13 @@ protected:
 	virtual void OnInitialize() = 0;
 
 	/// <summary>
+	/// シーンの切り替えの前（今のシーンの Finalize より前）と、後（新しいシーンの Initialize より後）に呼ばれる。
+	/// シーンをまたいで残るもの（BGM など）の後始末に使う
+	/// </summary>
+	virtual void OnBeforeSceneChange() {}
+	virtual void OnAfterSceneChange() {}
+
+	/// <summary>
 	/// 毎フレーム、シーンの更新より先に呼ばれる共通の更新処理。入力・カメラは更新済みで、ImGuiのフレームも開始済み
 	/// </summary>
 	virtual void OnUpdate() {}
@@ -153,6 +160,11 @@ private:
 	void Update();
 	void Draw();
 	void Finalize();
+
+	/// <summary>
+	/// 要求されているシーンの切り替えを行う（エディタの上書き・音の後始末も。コマンドリストが開いているときに呼ぶ）
+	/// </summary>
+	void ApplySceneChange();
 
 	/// <summary>
 	/// ファイルの見張り（ホットリロード）を始める（ImGui を使うビルドだけ）
