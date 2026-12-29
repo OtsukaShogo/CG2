@@ -139,6 +139,17 @@ public:
 	/// <returns>できた（今のシーンなら、次のフレームで行う）場合は true</returns>
 	bool DeleteDataScene(const std::string& name, std::string* error = nullptr);
 
+	/// <summary>
+	/// 保存していない置いた物を、すべて捨てる（ほかのシーンのものも）。
+	/// 今のシーンの分は、次にシーンを作り直したとき（エディタの停止など）に捨て、保存したファイルから作る
+	/// </summary>
+	void DiscardUnsavedPlacements();
+
+	/// <summary>
+	/// 保存していない置いた物を持ったまま出た、ほかのシーンの名前（また入ると、保存していない状態で戻る）
+	/// </summary>
+	[[nodiscard]] std::vector<std::string> GetOtherUnsavedPlacementScenes() const;
+
 private:
 	Framework* framework_ = nullptr;
 	std::unordered_map<std::string, SceneFactory> factories_;
@@ -161,6 +172,7 @@ private:
 	std::string nextSceneName_;
 	// 保存せずに出たシーンの配置（シーンの名前 → 内容）。また入ったときに、保存していない状態で戻す
 	std::unordered_map<std::string, std::string> unsavedPlacements_;
+	bool discardPlacementOnFinalize_ = false; // 次に今のシーンを終えるとき、保存していない置いた物を残さない
 };
 
 } // namespace Engine

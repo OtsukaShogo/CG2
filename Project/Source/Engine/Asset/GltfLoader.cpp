@@ -1,6 +1,7 @@
 #include "GltfLoader.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -570,6 +571,15 @@ namespace {
 					result.shadeColor = { shade[0], shade[1], shade[2] };
 					result.shadeUsesTexture = mtoon->Find("shadeMultiplyTexture") != nullptr;
 					SetToonRange(result, -1.0f + toony - shift, 1.0f - toony - shift);
+					// 輪郭線（outlineWidthMode: none / worldCoordinates / screenCoordinates）
+					const std::string outlineMode = GetString(*mtoon, "outlineWidthMode");
+					result.outlineMode = outlineMode == "worldCoordinates" ? GltfOutlineMode::kWorld
+						: outlineMode == "screenCoordinates" ? GltfOutlineMode::kScreen : GltfOutlineMode::kNone;
+					result.outlineWidth = GetFloat(*mtoon, "outlineWidthFactor", 0.0f);
+					float outline[3] = { 0.0f, 0.0f, 0.0f };
+					ReadNumbers(FindArray(*mtoon, "outlineColorFactor"), outline, 3);
+					result.outlineColor = { outline[0], outline[1], outline[2] };
+					result.outlineLightingMix = GetFloat(*mtoon, "outlineLightingMixFactor", 1.0f);
 				}
 			}
 		}
@@ -592,15 +602,23 @@ namespace {
 					continue;
 				}
 				float shade[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+				float outline[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 				float shift = 0.0f;
 				float toony = 0.9f;
 				if (const JsonValue* vectors = FindObject(property, "vectorProperties")) {
 					ReadNumbers(FindArray(*vectors, "_ShadeColor"), shade, 4);
+					ReadNumbers(FindArray(*vectors, "_OutlineColor"), outline, 4);
 				}
 				if (const JsonValue* floats = FindObject(property, "floatProperties")) {
 					shift = GetFloat(*floats, "_ShadeShift", 0.0f);
 					toony = GetFloat(*floats, "_ShadeToony", 0.9f);
+					// 輪郭線（_OutlineWidthMode: 0 なし・1 メートル・2 画面。_OutlineWidth は、どちらも 1/100 の値）
+					const int32_t outlineMode = static_cast<int32_t>(GetFloat(*floats, "_OutlineWidthMode", 0.0f));
+					result.outlineMode = outlineMode == 1 ? GltfOutlineMode::kWorld : outlineMode == 2 ? GltfOutlineMode::kScreen : GltfOutlineMode::kNone;
+					result.outlineWidth = GetFloat(*floats, "_OutlineWidth", 0.0f) * 0.01f;
+					result.outlineLightingMix = GetFloat(*floats, "_OutlineLightingMix", 1.0f);
 				}
+				result.outlineColor = { SrgbToLinear(outline[0]), SrgbToLinear(outline[1]), SrgbToLinear(outline[2]) };
 				const JsonValue* textures = FindObject(property, "textureProperties");
 				result.toon = true;
 				// VRM 0.x の色は sRGB の値なので、リニアに直す
@@ -632,6 +650,7 @@ namespace {
 				ReadNumbers(matrix, values, 16);
 				result.localMatrix = MirrorMatrix(ctx, MatrixFromGltf(values));
 				result.translate = { result.localMatrix.m[3][0], result.localMatrix.m[3][1], result.localMatrix.m[3][2] };
+				result.hasMatrix = true;
 			} else {
 				float t[3] = { 0.0f, 0.0f, 0.0f };
 				float r[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
@@ -731,6 +750,449 @@ namespace {
 			}
 		}
 		return true;
+	}
+
+	bool LoadAnimations(Context& ctx) {
+		const JsonValue* animations = FindArray(ctx.root, "animations");
+		if (animations == nullptr) {
+			return true;
+		}
+		const int32_t nodeCount = static_cast<int32_t>(ctx.out.nodes.size());
+		bool warnedWeights = false;
+		for (size_t a = 0; a < animations->Size(); ++a) {
+			const JsonValue& animation = animations->At(a);
+			if (!animation.IsObject()) {
+				continue;
+			}
+			AnimationClip clip;
+			clip.name = GetString(animation, "name");
+			if (clip.name.empty()) {
+				clip.name = "Animation" + std::to_string(a);
+			}
+			const JsonValue* channels = FindArray(animation, "channels");
+			const JsonValue* samplers = FindArray(animation, "samplers");
+			if (channels == nullptr || samplers == nullptr) {
+				continue;
+			}
+			for (size_t c = 0; c < channels->Size(); ++c) {
+				const JsonValue& channel = channels->At(c);
+				const JsonValue* target = channel.IsObject() ? FindObject(channel, "target") : nullptr;
+				if (target == nullptr) {
+					continue;
+				}
+				const int32_t node = GetInt(*target, "node", -1);
+				const std::string path = GetString(*target, "path");
+				if (path == "weights") {
+					if (!warnedWeights) {
+						ctx.out.warnings.push_back("アニメーション \"" + clip.name + "\" の表情（モーフ）の動きは、まだ使いません");
+						warnedWeights = true;
+					}
+					continue;
+				}
+				if (node < 0 || node >= nodeCount || (path != "translation" && path != "rotation" && path != "scale")) {
+					continue;
+				}
+				const int32_t samplerIndex = GetInt(channel, "sampler", -1);
+				if (samplerIndex < 0 || static_cast<size_t>(samplerIndex) >= samplers->Size() || !samplers->At(static_cast<size_t>(samplerIndex)).IsObject()) {
+					return ctx.Fail("アニメーション \"" + clip.name + "\" の sampler の番号が、範囲の外です");
+				}
+				const JsonValue& sampler = samplers->At(static_cast<size_t>(samplerIndex));
+
+				AnimationChannel result;
+				result.node = node;
+				result.path = path == "translation" ? AnimationPath::kTranslation : (path == "rotation" ? AnimationPath::kRotation : AnimationPath::kScale);
+				const std::string interpolation = GetString(sampler, "interpolation");
+				result.interpolation = interpolation == "STEP" ? AnimationInterpolation::kStep
+					: (interpolation == "CUBICSPLINE" ? AnimationInterpolation::kCubicSpline : AnimationInterpolation::kLinear);
+
+				int32_t components = 0;
+				if (!ReadAccessor(ctx, GetInt(sampler, "input", -1), result.times, components)) {
+					return false;
+				}
+				std::vector<float> values;
+				if (!ReadAccessor(ctx, GetInt(sampler, "output", -1), values, components)) {
+					return false;
+				}
+				const int32_t expected = result.path == AnimationPath::kRotation ? 4 : 3;
+				const size_t stride = result.interpolation == AnimationInterpolation::kCubicSpline ? 3 : 1;
+				if (components != expected || values.size() / static_cast<size_t>(components) < result.times.size() * stride) {
+					return ctx.Fail("アニメーション \"" + clip.name + "\" のキーの数が合いません");
+				}
+
+				// このエンジンの座標に直す（ノードと同じ。スプラインの向きも、同じ直し方でよい）
+				const size_t valueCount = result.times.size() * stride;
+				result.values.resize(valueCount);
+				for (size_t v = 0; v < valueCount; ++v) {
+					const float* p = &values[v * static_cast<size_t>(components)];
+					if (result.path == AnimationPath::kRotation) {
+						const Quaternion q = MirrorQuaternion(ctx, { p[0], p[1], p[2], p[3] });
+						result.values[v] = { q.x, q.y, q.z, q.w };
+					} else if (result.path == AnimationPath::kTranslation) {
+						const Vector3 t = MirrorVector(ctx, { p[0], p[1], p[2] });
+						result.values[v] = { t.x, t.y, t.z, 0.0f };
+					} else {
+						result.values[v] = { p[0], p[1], p[2], 0.0f };
+					}
+				}
+				clip.channels.push_back(std::move(result));
+			}
+			clip.ComputeDuration();
+			if (!clip.channels.empty()) {
+				ctx.out.animations.push_back(std::move(clip));
+			}
+		}
+		return true;
+	}
+
+	// VRM 0.x の骨の名前を、VRM 1.0 の名前に直す（親指だけ、名前の付け方が違う）
+	std::string HumanBoneNameFromVrm0(const std::string& name) {
+		if (name == "leftThumbProximal") { return "leftThumbMetacarpal"; }
+		if (name == "leftThumbIntermediate") { return "leftThumbProximal"; }
+		if (name == "rightThumbProximal") { return "rightThumbMetacarpal"; }
+		if (name == "rightThumbIntermediate") { return "rightThumbProximal"; }
+		return name;
+	}
+
+	// 人型の骨の対応（VRM 1.0: VRMC_vrm、VRMA: VRMC_vrm_animation は { 名前: { node } }。VRM 0.x: VRM は [{ bone, node }]）
+	void LoadHumanBones(Context& ctx) {
+		const JsonValue* extensions = FindObject(ctx.root, "extensions");
+		if (extensions == nullptr) {
+			return;
+		}
+		const int32_t nodeCount = static_cast<int32_t>(ctx.out.nodes.size());
+		auto add = [&](const std::string& name, int32_t node) {
+			if (!name.empty() && node >= 0 && node < nodeCount) {
+				ctx.out.humanBones.push_back({ name, node });
+			}
+		};
+		for (const char* key : { "VRMC_vrm", "VRMC_vrm_animation" }) {
+			const JsonValue* vrm = FindObject(*extensions, key);
+			const JsonValue* humanoid = vrm != nullptr ? FindObject(*vrm, "humanoid") : nullptr;
+			const JsonValue* bones = humanoid != nullptr ? FindObject(*humanoid, "humanBones") : nullptr;
+			if (bones == nullptr) {
+				continue;
+			}
+			for (size_t i = 0; i < bones->Size(); ++i) {
+				if (bones->ValueAt(i).IsObject()) {
+					add(bones->KeyAt(i), GetInt(bones->ValueAt(i), "node", -1));
+				}
+			}
+			return;
+		}
+		const JsonValue* vrm0 = FindObject(*extensions, "VRM");
+		const JsonValue* humanoid = vrm0 != nullptr ? FindObject(*vrm0, "humanoid") : nullptr;
+		const JsonValue* bones = humanoid != nullptr ? FindArray(*humanoid, "humanBones") : nullptr;
+		if (bones == nullptr) {
+			return;
+		}
+		for (size_t i = 0; i < bones->Size(); ++i) {
+			const JsonValue& bone = bones->At(i);
+			if (bone.IsObject()) {
+				add(HumanBoneNameFromVrm0(GetString(bone, "bone")), GetInt(bone, "node", -1));
+			}
+		}
+	}
+
+	// ---- 表情（VRM の expressions / blendShapeMaster） ----
+
+	// VRM 0.x の表情の名前（presetName）→ VRM 1.0 の名前
+	std::string ExpressionNameFromVrm0(const std::string& preset, const std::string& name) {
+		static const std::pair<const char*, const char*> kNames[] = {
+			{ "joy", "happy" }, { "angry", "angry" }, { "sorrow", "sad" }, { "fun", "relaxed" }, { "surprised", "surprised" },
+			{ "a", "aa" }, { "i", "ih" }, { "u", "ou" }, { "e", "ee" }, { "o", "oh" },
+			{ "blink", "blink" }, { "blink_l", "blinkLeft" }, { "blink_r", "blinkRight" }, { "neutral", "neutral" },
+			{ "lookup", "lookUp" }, { "lookdown", "lookDown" }, { "lookleft", "lookLeft" }, { "lookright", "lookRight" },
+		};
+		std::string lower = preset;
+		for (char& c : lower) {
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		}
+		for (const auto& [from, to] : kNames) {
+			if (lower == from) {
+				return to;
+			}
+		}
+		return name.empty() ? preset : name; // 決まった名前でないもの: 付けた名前のまま
+	}
+
+	void LoadExpressions(Context& ctx) {
+		const JsonValue* extensions = FindObject(ctx.root, "extensions");
+		if (extensions == nullptr) {
+			return;
+		}
+		const int32_t nodeCount = static_cast<int32_t>(ctx.out.nodes.size());
+		// VRM 1.0: VRMC_vrm.expressions.preset / custom（名前 → { morphTargetBinds: [{ node, index, weight }] }）
+		if (const JsonValue* vrm = FindObject(*extensions, "VRMC_vrm")) {
+			const JsonValue* expressions = FindObject(*vrm, "expressions");
+			for (const char* group : { "preset", "custom" }) {
+				const JsonValue* items = expressions != nullptr ? FindObject(*expressions, group) : nullptr;
+				for (size_t i = 0; items != nullptr && i < items->Size(); ++i) {
+					const JsonValue& item = items->ValueAt(i);
+					if (!item.IsObject()) {
+						continue;
+					}
+					GltfExpression expression;
+					expression.name = items->KeyAt(i);
+					expression.isBinary = GetBool(item, "isBinary", false);
+					expression.blocksBlink = GetString(item, "overrideBlink") == "block";
+					expression.blocksMouth = GetString(item, "overrideMouth") == "block";
+					const JsonValue* binds = FindArray(item, "morphTargetBinds");
+					for (size_t b = 0; binds != nullptr && b < binds->Size(); ++b) {
+						const JsonValue& bind = binds->At(b);
+						const int32_t node = bind.IsObject() ? GetInt(bind, "node", -1) : -1;
+						if (node < 0 || node >= nodeCount || ctx.out.nodes[static_cast<size_t>(node)].mesh < 0) {
+							continue;
+						}
+						expression.binds.push_back({ ctx.out.nodes[static_cast<size_t>(node)].mesh, GetInt(bind, "index", -1), GetFloat(bind, "weight", 1.0f) });
+					}
+					ctx.out.expressions.push_back(std::move(expression));
+				}
+			}
+			return;
+		}
+		// VRM 0.x: VRM.blendShapeMaster.blendShapeGroups（[{ name, presetName, binds: [{ mesh, index, weight（0〜100） }] }]）
+		const JsonValue* vrm0 = FindObject(*extensions, "VRM");
+		const JsonValue* master = vrm0 != nullptr ? FindObject(*vrm0, "blendShapeMaster") : nullptr;
+		const JsonValue* groups = master != nullptr ? FindArray(*master, "blendShapeGroups") : nullptr;
+		for (size_t i = 0; groups != nullptr && i < groups->Size(); ++i) {
+			const JsonValue& item = groups->At(i);
+			if (!item.IsObject()) {
+				continue;
+			}
+			GltfExpression expression;
+			expression.name = ExpressionNameFromVrm0(GetString(item, "presetName"), GetString(item, "name"));
+			expression.isBinary = GetBool(item, "isBinary", false);
+			const JsonValue* binds = FindArray(item, "binds");
+			for (size_t b = 0; binds != nullptr && b < binds->Size(); ++b) {
+				const JsonValue& bind = binds->At(b);
+				if (bind.IsObject()) {
+					expression.binds.push_back({ GetInt(bind, "mesh", -1), GetInt(bind, "index", -1), GetFloat(bind, "weight", 100.0f) / 100.0f });
+				}
+			}
+			if (expression.name.empty() || expression.name == "unknown") {
+				continue;
+			}
+			ctx.out.expressions.push_back(std::move(expression));
+		}
+	}
+
+	// ---- 揺れもの（スプリングボーン） ----
+
+	// { "x", "y", "z" } の形のベクトル（VRM 0.x）
+	Vector3 ReadXyz(const JsonValue* object, const Vector3& fallback) {
+		if (object == nullptr || !object->IsObject()) {
+			return fallback;
+		}
+		return { GetFloat(*object, "x", fallback.x), GetFloat(*object, "y", fallback.y), GetFloat(*object, "z", fallback.z) };
+	}
+
+	// [x, y, z] の形のベクトル（VRM 1.0）
+	Vector3 ReadVec3(const JsonValue* array, const Vector3& fallback) {
+		float values[3] = { fallback.x, fallback.y, fallback.z };
+		ReadNumbers(array, values, 3);
+		return { values[0], values[1], values[2] };
+	}
+
+	// VRM 1.0: VRMC_springBone（colliders・colliderGroups・springs）
+	void LoadSpringBonesVrm1(Context& ctx, const JsonValue& spring) {
+		SpringBoneData& out = ctx.out.springBones;
+		const int32_t nodeCount = static_cast<int32_t>(ctx.out.nodes.size());
+		auto validNode = [&](int32_t node) { return node >= 0 && node < nodeCount; };
+
+		// 当たり判定（ファイルの番号と合わせるため、使えないものも空のまま入れておき、最後に外す）
+		std::vector<int32_t> colliderIndex; // ファイルの番号 → out.colliders の番号（使えなければ -1）
+		if (const JsonValue* colliders = FindArray(spring, "colliders")) {
+			for (size_t i = 0; i < colliders->Size(); ++i) {
+				colliderIndex.push_back(-1);
+				const JsonValue& item = colliders->At(i);
+				const JsonValue* shape = item.IsObject() ? FindObject(item, "shape") : nullptr;
+				const int32_t node = item.IsObject() ? GetInt(item, "node", -1) : -1;
+				if (shape == nullptr || !validNode(node)) {
+					continue;
+				}
+				SpringCollider collider;
+				collider.node = node;
+				if (const JsonValue* sphere = FindObject(*shape, "sphere")) {
+					collider.shape = SpringColliderShape::kSphere;
+					collider.offset = MirrorVector(ctx, ReadVec3(FindArray(*sphere, "offset"), { 0.0f, 0.0f, 0.0f }));
+					collider.radius = GetFloat(*sphere, "radius", 0.0f);
+				} else if (const JsonValue* capsule = FindObject(*shape, "capsule")) {
+					collider.shape = SpringColliderShape::kCapsule;
+					collider.offset = MirrorVector(ctx, ReadVec3(FindArray(*capsule, "offset"), { 0.0f, 0.0f, 0.0f }));
+					collider.tail = MirrorVector(ctx, ReadVec3(FindArray(*capsule, "tail"), { 0.0f, 0.0f, 0.0f }));
+					collider.radius = GetFloat(*capsule, "radius", 0.0f);
+				} else {
+					continue;
+				}
+				colliderIndex.back() = static_cast<int32_t>(out.colliders.size());
+				out.colliders.push_back(collider);
+			}
+		}
+		// 当たり判定のまとまり（番号の並び）
+		std::vector<std::vector<int32_t>> groups;
+		if (const JsonValue* colliderGroups = FindArray(spring, "colliderGroups")) {
+			for (size_t i = 0; i < colliderGroups->Size(); ++i) {
+				groups.emplace_back();
+				const JsonValue& group = colliderGroups->At(i);
+				const JsonValue* members = group.IsObject() ? FindArray(group, "colliders") : nullptr;
+				for (size_t m = 0; members != nullptr && m < members->Size(); ++m) {
+					const int32_t index = static_cast<int32_t>(members->At(m).AsNumber(-1.0));
+					if (index >= 0 && static_cast<size_t>(index) < colliderIndex.size() && colliderIndex[static_cast<size_t>(index)] >= 0) {
+						groups.back().push_back(colliderIndex[static_cast<size_t>(index)]);
+					}
+				}
+			}
+		}
+		// 揺れる骨の列（joints の最後は、先の位置だけを決める骨）
+		if (const JsonValue* springs = FindArray(spring, "springs")) {
+			for (size_t i = 0; i < springs->Size(); ++i) {
+				const JsonValue& item = springs->At(i);
+				const JsonValue* joints = item.IsObject() ? FindArray(item, "joints") : nullptr;
+				if (joints == nullptr || joints->Size() == 0) {
+					continue;
+				}
+				SpringChain chain;
+				chain.name = GetString(item, "name");
+				const int32_t center = GetInt(item, "center", -1);
+				chain.center = validNode(center) ? center : -1;
+				std::vector<SpringJoint> all;
+				for (size_t j = 0; j < joints->Size(); ++j) {
+					const JsonValue& entry = joints->At(j);
+					if (!entry.IsObject() || !validNode(GetInt(entry, "node", -1))) {
+						continue;
+					}
+					SpringJoint joint;
+					joint.node = GetInt(entry, "node", -1);
+					joint.hitRadius = GetFloat(entry, "hitRadius", 0.0f);
+					joint.stiffness = GetFloat(entry, "stiffness", 1.0f);
+					joint.gravityPower = GetFloat(entry, "gravityPower", 0.0f);
+					joint.gravityDir = MirrorVector(ctx, ReadVec3(FindArray(entry, "gravityDir"), { 0.0f, -1.0f, 0.0f }));
+					joint.dragForce = GetFloat(entry, "dragForce", 0.5f);
+					all.push_back(joint);
+				}
+				if (all.empty()) {
+					continue;
+				}
+				if (all.size() >= 2) {
+					chain.tailNode = all.back().node;
+					all.pop_back();
+				}
+				chain.joints = std::move(all);
+				if (const JsonValue* useGroups = FindArray(item, "colliderGroups")) {
+					for (size_t g = 0; g < useGroups->Size(); ++g) {
+						const int32_t group = static_cast<int32_t>(useGroups->At(g).AsNumber(-1.0));
+						if (group >= 0 && static_cast<size_t>(group) < groups.size()) {
+							for (int32_t collider : groups[static_cast<size_t>(group)]) {
+								if (std::find(chain.colliders.begin(), chain.colliders.end(), collider) == chain.colliders.end()) {
+									chain.colliders.push_back(collider);
+								}
+							}
+						}
+					}
+				}
+				out.chains.push_back(std::move(chain));
+			}
+		}
+	}
+
+	// VRM 0.x: VRM.secondaryAnimation（boneGroups・colliderGroups）。
+	// 値は Unity の座標（glTF とは Z が逆）なので、Z を反転してから、このエンジンの座標に直す
+	void LoadSpringBonesVrm0(Context& ctx, const JsonValue& secondary) {
+		SpringBoneData& out = ctx.out.springBones;
+		const int32_t nodeCount = static_cast<int32_t>(ctx.out.nodes.size());
+		auto validNode = [&](int32_t node) { return node >= 0 && node < nodeCount; };
+		auto fromUnity = [&](const Vector3& v) { return MirrorVector(ctx, { v.x, v.y, -v.z }); };
+
+		// 当たり判定のまとまり（1 つのノードに、球がいくつか）
+		std::vector<std::vector<int32_t>> groups;
+		if (const JsonValue* colliderGroups = FindArray(secondary, "colliderGroups")) {
+			for (size_t i = 0; i < colliderGroups->Size(); ++i) {
+				groups.emplace_back();
+				const JsonValue& group = colliderGroups->At(i);
+				const int32_t node = group.IsObject() ? GetInt(group, "node", -1) : -1;
+				const JsonValue* colliders = group.IsObject() ? FindArray(group, "colliders") : nullptr;
+				for (size_t c = 0; validNode(node) && colliders != nullptr && c < colliders->Size(); ++c) {
+					const JsonValue& item = colliders->At(c);
+					if (!item.IsObject()) {
+						continue;
+					}
+					SpringCollider collider;
+					collider.node = node;
+					collider.offset = fromUnity(ReadXyz(item.Find("offset"), { 0.0f, 0.0f, 0.0f }));
+					collider.radius = GetFloat(item, "radius", 0.0f);
+					groups.back().push_back(static_cast<int32_t>(out.colliders.size()));
+					out.colliders.push_back(collider);
+				}
+			}
+		}
+
+		const JsonValue* boneGroups = FindArray(secondary, "boneGroups");
+		for (size_t i = 0; boneGroups != nullptr && i < boneGroups->Size(); ++i) {
+			const JsonValue& item = boneGroups->At(i);
+			if (!item.IsObject()) {
+				continue;
+			}
+			SpringJoint params;
+			params.stiffness = GetFloat(item, "stiffiness", GetFloat(item, "stiffness", 1.0f)); // VRM 0.x の名前は "stiffiness"（つづりが違う）
+			params.gravityPower = GetFloat(item, "gravityPower", 0.0f);
+			params.gravityDir = fromUnity(ReadXyz(item.Find("gravityDir"), { 0.0f, -1.0f, 0.0f }));
+			params.dragForce = GetFloat(item, "dragForce", 0.4f);
+			params.hitRadius = GetFloat(item, "hitRadius", 0.02f);
+			const int32_t center = GetInt(item, "center", -1);
+			std::vector<int32_t> colliders;
+			if (const JsonValue* useGroups = FindArray(item, "colliderGroups")) {
+				for (size_t g = 0; g < useGroups->Size(); ++g) {
+					const int32_t group = static_cast<int32_t>(useGroups->At(g).AsNumber(-1.0));
+					if (group >= 0 && static_cast<size_t>(group) < groups.size()) {
+						colliders.insert(colliders.end(), groups[static_cast<size_t>(group)].begin(), groups[static_cast<size_t>(group)].end());
+					}
+				}
+			}
+			// 根元の骨から下の骨すべてが揺れる。1 本目の子へ向かって列にし、ほかの子からは、別の列を始める。
+			// 子のない骨は、骨の向きに 7cm 先を、骨の先にする
+			std::vector<int32_t> starts;
+			if (const JsonValue* bones = FindArray(item, "bones")) {
+				for (size_t b = 0; b < bones->Size(); ++b) {
+					const int32_t node = static_cast<int32_t>(bones->At(b).AsNumber(-1.0));
+					if (validNode(node)) {
+						starts.push_back(node);
+					}
+				}
+			}
+			for (size_t s = 0; s < starts.size(); ++s) { // 列を作る途中で、starts に足していく
+				SpringChain chain;
+				chain.name = GetString(item, "comment");
+				chain.center = validNode(center) ? center : -1;
+				chain.colliders = colliders;
+				int32_t node = starts[s];
+				while (node >= 0) {
+					SpringJoint joint = params;
+					joint.node = node;
+					chain.joints.push_back(joint);
+					const std::vector<int32_t>& children = ctx.out.nodes[static_cast<size_t>(node)].children;
+					for (size_t c = 1; c < children.size(); ++c) {
+						starts.push_back(children[c]);
+					}
+					node = children.empty() ? -1 : children.front();
+				}
+				out.chains.push_back(std::move(chain));
+			}
+		}
+	}
+
+	void LoadSpringBones(Context& ctx) {
+		const JsonValue* extensions = FindObject(ctx.root, "extensions");
+		if (extensions == nullptr) {
+			return;
+		}
+		if (const JsonValue* spring = FindObject(*extensions, "VRMC_springBone")) {
+			LoadSpringBonesVrm1(ctx, *spring);
+			return;
+		}
+		const JsonValue* vrm0 = FindObject(*extensions, "VRM");
+		if (const JsonValue* secondary = vrm0 != nullptr ? FindObject(*vrm0, "secondaryAnimation") : nullptr) {
+			LoadSpringBonesVrm0(ctx, *secondary);
+		}
 	}
 
 	// primitive の三角形の頂点番号を、三角形リストの形にする
@@ -914,6 +1376,35 @@ namespace {
 			}
 		}
 
+		// 表情の形（モーフターゲット）: 頂点ごとの、位置と法線の差（頂点と同じ向きに直す）
+		if (const JsonValue* targets = FindArray(primitive, "targets")) {
+			for (size_t t = 0; t < targets->Size(); ++t) {
+				GltfMorphTarget target;
+				const JsonValue& item = targets->At(t);
+				if (item.IsObject()) {
+					std::vector<float> values;
+					int32_t components = 0;
+					const int32_t positionTarget = GetInt(item, "POSITION", -1);
+					if (positionTarget >= 0 && ReadAccessor(ctx, positionTarget, values, components) && components == 3 && values.size() == vertexCount * 3) {
+						target.positions.resize(vertexCount);
+						for (size_t v = 0; v < vertexCount; ++v) {
+							target.positions[v] = TransformNormal(MirrorVector(ctx, { values[v * 3], values[v * 3 + 1], values[v * 3 + 2] }), world);
+						}
+					}
+					const int32_t normalTarget = GetInt(item, "NORMAL", -1);
+					if (normalTarget >= 0 && ReadAccessor(ctx, normalTarget, values, components) && components == 3 && values.size() == vertexCount * 3) {
+						target.normals.resize(vertexCount);
+						for (size_t v = 0; v < vertexCount; ++v) {
+							target.normals[v] = TransformNormal(MirrorVector(ctx, { values[v * 3], values[v * 3 + 1], values[v * 3 + 2] }), normalMatrix);
+						}
+					}
+				}
+				result.morphTargets.push_back(std::move(target)); // 読めなかったものも、番号を合わせるために空で入れる
+			}
+			ctx.error.clear(); // 読めなかった表情の形は、とばす（モデルは読む）
+		}
+		result.meshIndex = node.mesh;
+
 		// 骨の番号と重み（あとでスキニングに使う）
 		if (hasSkinData) {
 			result.skin = node.skin;
@@ -1041,12 +1532,15 @@ namespace {
 		const bool ok = LoadBuffers(ctx, glbBin) && LoadImages(ctx) && LoadNodes(ctx) && LoadSkins(ctx);
 		if (ok) {
 			LoadMaterials(ctx);
+			LoadHumanBones(ctx);
+			LoadSpringBones(ctx);
+			LoadExpressions(ctx);
 		}
-		if (!ok || !LoadMeshes(ctx)) {
+		if (!ok || !LoadMeshes(ctx) || !LoadAnimations(ctx)) {
 			error = ctx.error;
 			return false;
 		}
-		if (out.primitives.empty()) {
+		if (out.primitives.empty() && out.animations.empty()) {
 			error = "描けるメッシュがありません";
 			return false;
 		}

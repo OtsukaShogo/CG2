@@ -1,0 +1,45 @@
+{
+	"states": [
+		{"name": "VRMA_01", "file": "Resource/Animation/VRMA_01.vrma", "loop": true},
+		{"name": "VRMA_02", "file": "Resource/Animation/VRMA_02.vrma", "loop": false, "events": [{"time": 0.0, "name": "VRMA_02 開始"}, {"time": 1.5, "name": "VRMA_02 1.5秒"}]},
+		{"name": "VRMA_03", "file": "Resource/Animation/VRMA_03.vrma", "loop": false},
+		{"name": "VRMA_04", "file": "Resource/Animation/VRMA_04.vrma", "loop": false},
+		{"name": "VRMA_05", "file": "Resource/Animation/VRMA_05.vrma", "loop": false},
+		{"name": "VRMA_06", "file": "Resource/Animation/VRMA_06.vrma", "loop": false},
+		{"name": "VRMA_07", "file": "Resource/Animation/VRMA_07.vrma", "loop": false}
+	],
+	"start": "VRMA_01",
+	"parameters": [
+		{"name": "Play1", "type": "trigger"},
+		{"name": "Play2", "type": "trigger"},
+		{"name": "Play3", "type": "trigger"},
+		{"name": "Play4", "type": "trigger"},
+		{"name": "Play5", "type": "trigger"},
+		{"name": "Play6", "type": "trigger"},
+		{"name": "Play7", "type": "trigger"}
+	],
+	"transitions": [
+		{"from": "Any", "to": "VRMA_01", "fade": 0.3, "conditions": [{"param": "Play1"}]},
+		{"from": "Any", "to": "VRMA_02", "fade": 0.3, "conditions": [{"param": "Play2"}]},
+		{"from": "Any", "to": "VRMA_03", "fade": 0.3, "conditions": [{"param": "Play3"}]},
+		{"from": "Any", "to": "VRMA_04", "fade": 0.3, "conditions": [{"param": "Play4"}]},
+		{"from": "Any", "to": "VRMA_05", "fade": 0.3, "conditions": [{"param": "Play5"}]},
+		{"from": "Any", "to": "VRMA_06", "fade": 0.3, "conditions": [{"param": "Play6"}]},
+		{"from": "Any", "to": "VRMA_07", "fade": 0.3, "conditions": [{"param": "Play7"}]},
+		{"from": "VRMA_02", "to": "VRMA_01", "fade": 0.4, "exitTime": 0.95},
+		{"from": "VRMA_03", "to": "VRMA_01", "fade": 0.4, "exitTime": 0.95},
+		{"from": "VRMA_04", "to": "VRMA_01", "fade": 0.4, "exitTime": 0.95},
+		{"from": "VRMA_05", "to": "VRMA_01", "fade": 0.4, "exitTime": 0.95},
+		{"from": "VRMA_06", "to": "VRMA_01", "fade": 0.4, "exitTime": 0.95},
+		{"from": "VRMA_07", "to": "VRMA_01", "fade": 0.4, "exitTime": 0.95}
+	],
+	"keys": [
+		{"key": "1", "trigger": "Play1"},
+		{"key": "2", "trigger": "Play2"},
+		{"key": "3", "trigger": "Play3"},
+		{"key": "4", "trigger": "Play4"},
+		{"key": "5", "trigger": "Play5"},
+		{"key": "6", "trigger": "Play6"},
+		{"key": "7", "trigger": "Play7"}
+	]
+}

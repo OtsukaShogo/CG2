@@ -154,6 +154,42 @@ TEST_CASE(Outliner_RemovingEntryDropsItsHistory) {
 	CHECK(outliner.GetSelected() == nullptr);
 }
 
+TEST_CASE(Outliner_ReloadOverridesRestoresSavedValues) {
+	ScopedTempDirectory temp;
+	std::filesystem::create_directories(Outliner::kDataDirectory);
+	{
+		// 保存した上書き: Value だけ（Position はない。項目を足す前に保存したファイルなど）
+		TestValue probe;
+		std::ofstream file(Outliner::GetOverrideFilePath(kScene), std::ios::binary);
+		file << std::string(R"({"version":1,"objects":{"Value":{"type":")") + probe.GetInspectorTypeName() + R"(","values":{"Value":7.0}}}})";
+	}
+	Outliner outliner;
+	outliner.SetCurrentScene(kScene);
+	TestValue value;
+	TestValue moving; // 編集していないもの（ゲームが値を変える）
+	OutlinerHandle handle = outliner.Add("Value", &value);
+	OutlinerHandle movingHandle = outliner.Add("Moving", &moving);
+	CHECK_NEAR(value.value_, 7.0, 1e-6); // 保存した上書きが戻る
+
+	// 詳細パネルで、両方の項目を変える
+	outliner.SetSelected(&value);
+	outliner.BeginSelectedEdit("移動");
+	value.position_.x = 5.0f;
+	value.value_ = 3.0f;
+	outliner.NotifySelectedChanged();
+	outliner.UpdatePendingEdit(false);
+	CHECK(outliner.HasUnsavedChanges());
+	moving.position_.x = 9.0f; // ゲームが動かした
+
+	// 読み直す: 保存した値（Value）と、ファイルにない項目は登録したときの値（Position）に戻る
+	outliner.ReloadOverrides();
+	CHECK_NEAR(value.value_, 7.0, 1e-6);
+	CHECK_NEAR(value.position_.x, 0.0, 1e-6);
+	CHECK(!outliner.HasUnsavedChanges());
+	CHECK(!outliner.CanUndo());
+	CHECK_NEAR(moving.position_.x, 9.0, 1e-6); // 編集していないものは、そのまま
+}
+
 TEST_CASE(Outliner_PickByRayAdditive) {
 	Outliner outliner;
 	outliner.SetCurrentScene(kScene);

@@ -167,6 +167,13 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\Audio\SoundThrottle.cpp" />
     <ClCompile Include="Source\Engine\Audio\SoundPlayer.cpp" />
     <ClCompile Include="Source\Engine\Asset\AssetFactory.cpp" />
+    <ClCompile Include="Source\Engine\Animation\AnimationClip.cpp" />
+    <ClCompile Include="Source\Engine\Animation\Animator.cpp" />
+    <ClCompile Include="Source\Engine\Animation\AnimationSet.cpp" />
+    <ClCompile Include="Source\Engine\Animation\AnimationController.cpp" />
+    <ClCompile Include="Source\Engine\Animation\SkeletonShape.cpp" />
+    <ClCompile Include="Source\Engine\Animation\SpringBone.cpp" />
+    <ClCompile Include="Source\Engine\Animation\SpringBoneProfile.cpp" />
     <ClCompile Include="Source\Engine\Asset\GltfLoader.cpp" />
     <ClCompile Include="Source\Engine\Asset\ModelManager.cpp" />
     <ClCompile Include="Source\Engine\Graphics\AssetPath.cpp" />
@@ -270,6 +277,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="Source\Engine\Editor\StatsWindow.cpp" />
     <ClCompile Include="Source\Engine\Editor\AssetCatalog.cpp" />
     <ClCompile Include="Source\Engine\Editor\ContentBrowser.cpp" />
+    <ClCompile Include="Source\Engine\Editor\AnimationControllerEditor.cpp" />
+    <ClCompile Include="Source\Engine\Editor\SpringBoneEditor.cpp" />
     <ClCompile Include="Source\Engine\Core\FileWatcher.cpp" />
     <ClCompile Include="Source\Engine\Scene\PlacedObject.cpp" />
     <ClCompile Include="Source\Engine\Scene\ScenePlacement.cpp" />
@@ -288,6 +297,14 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Audio\SoundThrottle.h" />
     <ClInclude Include="Source\Engine\Audio\SoundPlayer.h" />
     <ClInclude Include="Source\Engine\Asset\AssetFactory.h" />
+    <ClInclude Include="Source\Engine\Animation\AnimationClip.h" />
+    <ClInclude Include="Source\Engine\Animation\Animator.h" />
+    <ClInclude Include="Source\Engine\Animation\AnimationSet.h" />
+    <ClInclude Include="Source\Engine\Animation\AnimationController.h" />
+    <ClInclude Include="Source\Engine\Animation\SkeletonShape.h" />
+    <ClInclude Include="Source\Engine\Animation\SpringBone.h" />
+    <ClInclude Include="Source\Engine\Animation\SpringBoneData.h" />
+    <ClInclude Include="Source\Engine\Animation\SpringBoneProfile.h" />
     <ClInclude Include="Source\Engine\Asset\GltfLoader.h" />
     <ClInclude Include="Source\Engine\Asset\ModelManager.h" />
     <ClInclude Include="Source\Engine\Graphics\AssetPath.h" />
@@ -398,6 +415,8 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="Source\Engine\Editor\StatsWindow.h" />
     <ClInclude Include="Source\Engine\Editor\AssetCatalog.h" />
     <ClInclude Include="Source\Engine\Editor\ContentBrowser.h" />
+    <ClInclude Include="Source\Engine\Editor\AnimationControllerEditor.h" />
+    <ClInclude Include="Source\Engine\Editor\SpringBoneEditor.h" />
     <ClInclude Include="Source\Engine\Core\FileWatcher.h" />
     <ClInclude Include="Source\Engine\Scene\PlacedObject.h" />
     <ClInclude Include="Source\Engine\Scene\ScenePlacement.h" />
@@ -450,9 +469,38 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
     </FxCompile>
+    <FxCompile Include="Resource\Shader\SkinnedObject3d.VS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Development|x64'">Vertex</ShaderType>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="Resource\Shader\Object3dExtra.VS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="Resource\Shader\SkinnedObject3dExtra.VS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="Resource\Shader\Outline.PS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </FxCompile>
+    <FxCompile Include="Resource\Shader\Shadow.PS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">true</ExcludedFromBuild>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Resource\Shader\Object3d.hlsli" />
+    <None Include="Resource\Shader\Object3dExtra.hlsli" />
     <None Include="Resource\Shader\Particle.hlsli" />
   </ItemGroup>
   <ItemGroup>

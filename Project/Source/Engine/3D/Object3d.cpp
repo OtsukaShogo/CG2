@@ -1,11 +1,16 @@
 #include "Object3d.h"
+#include <algorithm>
 #include <cassert>
+#include <cstring>
 #include "Model.h"
+#include "Animation/Animator.h"
+#include "Animation/SpringBone.h"
 #include "Object3dCommon.h"
 #include "Camera.h"
 #include "Math/TransformMatrix.h"
 #include "Core/PipelineStateManager.h"
 #include "Graphics/ConstantBufferAllocator.h"
+#include <cctype>
 #include "Editor/InspectorUtil.h"
 #include "Serialization/Json.h"
 #include "Core/ImGuiManager.h" // ImGui を使う箇所は、ImGuiManager.h をインクルードする
@@ -28,6 +33,7 @@ std::unique_ptr<Object3d> Object3d::Create(
 
     object->model_ = std::move(model);
     object->common_ = common;
+    object->BindAnimator();
     // カメラは、生成時は「今のカメラに従う」（CameraManager で切り替えると、一緒に切り替わる。SetCamera で固定できる）
 
     return object;
@@ -39,6 +45,68 @@ void Object3d::SetModel(std::shared_ptr<const Model> model) {
     }
     material_.SetTexture(model->GetTexture());
     model_ = std::move(model);
+    BindAnimator();
+}
+
+void Object3d::BindAnimator() {
+    // 骨のあるモデルなら、骨格を渡す（モデルを差し替えたときは、読み込んだときの姿勢に戻る）
+    if (model_ != nullptr && model_->HasSkeleton()) {
+        if (animator_ == nullptr) {
+            animator_ = std::make_unique<Animator>();
+        }
+        animator_->Bind(model_->GetNodes(), model_->GetSkins());
+    } else {
+        animator_.reset();
+    }
+    // 表情（モデルを差し替えたら、すべて 0 から）
+    expressionWeights_.assign(model_ != nullptr ? model_->GetExpressions().size() : 0, 0.0f);
+    // 揺れもの（骨があり、揺れものの設定があるモデルだけ）
+    if (animator_ != nullptr && !model_->GetSpringBones().IsEmpty()) {
+        if (springBones_ == nullptr) {
+            springBones_ = std::make_unique<SpringBoneSystem>();
+        }
+        springBones_->Setup(model_->GetSpringBones(), *animator_);
+        if (springBones_->IsEmpty()) {
+            springBones_.reset();
+        }
+    } else {
+        springBones_.reset();
+    }
+}
+
+void Object3d::UpdateAnimation(float deltaTime) {
+    if (animator_ != nullptr) {
+        animator_->Update(deltaTime);
+        UpdateSpringBones(deltaTime);
+    }
+}
+
+void Object3d::SetExpression(const std::string& name, float weight) {
+    const int32_t index = model_ != nullptr ? model_->FindExpression(name) : -1;
+    if (index >= 0 && static_cast<size_t>(index) < expressionWeights_.size()) {
+        expressionWeights_[static_cast<size_t>(index)] = std::clamp(weight, 0.0f, 1.0f);
+    }
+}
+
+float Object3d::GetExpression(const std::string& name) const {
+    const int32_t index = model_ != nullptr ? model_->FindExpression(name) : -1;
+    return index >= 0 && static_cast<size_t>(index) < expressionWeights_.size() ? expressionWeights_[static_cast<size_t>(index)] : 0.0f;
+}
+
+void Object3d::ResetExpressions() {
+    std::fill(expressionWeights_.begin(), expressionWeights_.end(), 0.0f);
+}
+
+bool Object3d::HasExpressions() const {
+    return model_ != nullptr && !model_->GetExpressions().empty();
+}
+
+void Object3d::UpdateSpringBones(float deltaTime) {
+    if (animator_ == nullptr || springBones_ == nullptr) {
+        return;
+    }
+    const Matrix4x4 world = MakeAffineMatrix(worldTransform_.scale, worldTransform_.rotate, worldTransform_.translate);
+    springBones_->Update(*animator_, world, deltaTime);
 }
 
 void Object3d::Draw() {
@@ -60,9 +128,16 @@ void Object3d::Draw() {
     if (camera) {
         const Matrix4x4& viewProjectionMatrix = camera->GetViewProjectionMatrix();
         worldViewProjectionMatrix = Multiply(worldMatrix, viewProjectionMatrix);
+        drawViewProjection_ = viewProjectionMatrix;
+        drawAspect_ = camera->GetAspectRatio() > 0.0f ? 1.0f / camera->GetAspectRatio() : 1.0f;
+        drawProjectionScale_ = camera->GetProjectionMatrix().m[1][1];
     } else {
         worldViewProjectionMatrix = worldMatrix; // カメラがない場合でも、一応処理は通るようにしておく
+        drawViewProjection_ = MakeIdentity4x4();
+        drawAspect_ = 1.0f;
+        drawProjectionScale_ = 1.0f;
     }
+    drawWorld_ = worldMatrix;
     TransformationMatrix wvp;
     wvp.WVP = worldViewProjectionMatrix;
     wvp.World = worldMatrix;
@@ -76,11 +151,32 @@ void Object3d::Draw() {
             static_cast<UINT>(PipelineStateManager::RootParameter::kCamera), camera->GetCameraAddress(constantBuffers));
     }
 
+    // 足元の影（描く部分を集めて、後でまとめて描く）
+    Object3dShadowRequest shadow;
+    Object3dShadowRequest* shadowRequest = nullptr;
+    if (shadowEnabled_ && camera != nullptr) {
+        Vector3 boundsMin{};
+        Vector3 boundsMax{};
+        const float bottom = model_->ComputeLocalBounds(boundsMin, boundsMax) ? boundsMin.y * worldTransform_.scale.y : 0.0f;
+        shadow.model = model_;
+        shadow.world = worldMatrix;
+        shadow.viewProjection = drawViewProjection_;
+        shadow.planeY = worldTransform_.translate.y + bottom + shadowHeightOffset_;
+        shadow.opacity = shadowOpacity_;
+        shadowRequest = &shadow;
+    }
+
     if (model_->HasParts()) {
-        DrawParts(commandList, constantBuffers);
+        DrawParts(commandList, constantBuffers, shadowRequest);
     } else {
         material_.Bind(commandList, constantBuffers);
         model_->GetMesh().Draw(commandList);
+        if (shadowRequest != nullptr) {
+            shadow.parts.push_back({ &model_->GetMesh(), 0, {} });
+        }
+    }
+    if (shadowRequest != nullptr && !shadow.parts.empty()) {
+        common_->AddShadow(std::move(shadow));
     }
 
     // 差し替えたカメラの位置を、デフォルトカメラに戻す（後に描くオブジェクトのため）
@@ -90,13 +186,111 @@ void Object3d::Draw() {
     }
 }
 
-void Object3d::DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers) {
+float Object3d::OutlineWidthOf(const ModelPart& part, float& mode) const {
+    mode = 1.0f;
+    switch (outlineMode_) {
+    case OutlineMode::kNone:
+        return 0.0f;
+    case OutlineMode::kFile:
+        if (part.outlineMode == GltfOutlineMode::kNone || part.alphaBlend) {
+            return 0.0f;
+        }
+        mode = part.outlineMode == GltfOutlineMode::kScreen ? 2.0f : 1.0f;
+        return part.outlineWidth * outlineWidthScale_;
+    case OutlineMode::kAll: {
+        // 半透明・目・顔のパーツ（眉・まつげ・口など）には描かない（VRoid の名前: 〜_EYE・〜_FACE）
+        if (part.alphaBlend) {
+            return 0.0f;
+        }
+        for (const std::string* name : { &part.materialName, &part.name }) {
+            std::string lower = *name;
+            for (char& c : lower) {
+                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            }
+            if (lower.find("eye") != std::string::npos || name->find("_FACE") != std::string::npos) {
+                return 0.0f;
+            }
+        }
+        return outlineWidth_;
+    }
+    }
+    return 0.0f;
+}
+
+void Object3d::DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers, Object3dShadowRequest* shadow) {
     // 部分（glTF のマテリアルごと）に、色・テクスチャ・透明の扱い・裏面を描くかを変えて描く。
     // Object3d の色は、部分の色に掛ける。テクスチャを差し替えている（モデルのものと違う）ときは、すべての部分をそのテクスチャで描く
     const Material::ConstantData& base = material_.GetConstantData();
     const D3D12_GPU_DESCRIPTOR_HANDLE objectTexture = material_.GetTextureHandle();
     const bool overrideTexture = objectTexture.ptr != model_->GetTexture().gpuHandle.ptr;
-    for (const std::unique_ptr<ModelPart>& part : model_->GetParts()) {
+
+    // 骨の行列（スキンごとに 1度だけ作って、定数バッファへ送る）
+    std::vector<D3D12_GPU_VIRTUAL_ADDRESS> palettes(model_->GetSkins().size(), 0);
+    auto paletteOf = [&](size_t skin) -> D3D12_GPU_VIRTUAL_ADDRESS {
+        if (palettes[skin] != 0) {
+            return palettes[skin];
+        }
+        constexpr size_t kCount = PipelineStateManager::kMaxSkinJoints;
+        ConstantBufferAllocator::Allocation allocation = constantBuffers.Allocate(sizeof(Matrix4x4) * kCount);
+        Matrix4x4* matrices = static_cast<Matrix4x4*>(allocation.cpu);
+        if (animator_ != nullptr) {
+            animator_->ComputeSkinMatrices(skin, skinMatrices_);
+        } else {
+            skinMatrices_.clear();
+        }
+        const Matrix4x4 identity = MakeIdentity4x4();
+        for (size_t i = 0; i < kCount; ++i) {
+            matrices[i] = i < skinMatrices_.size() ? skinMatrices_[i] : identity;
+        }
+        palettes[skin] = allocation.gpu;
+        return allocation.gpu;
+    };
+
+    // 表情: 部分ごと・表情の形ごとの強さを足し合わせる（まばたき・口の形を止める表情は、その分を弱める）
+    const std::vector<std::unique_ptr<ModelPart>>& parts = model_->GetParts();
+    const std::vector<Model::Expression>& expressions = model_->GetExpressions();
+    bool anyMorph = false;
+    for (float weight : expressionWeights_) {
+        anyMorph = anyMorph || weight > 0.0f;
+    }
+    if (anyMorph) {
+        morphWeights_.resize(parts.size());
+        for (size_t p = 0; p < parts.size(); ++p) {
+            morphWeights_[p].assign(parts[p]->morphTargets.size(), 0.0f);
+        }
+        float blinkBlock = 0.0f;
+        float mouthBlock = 0.0f;
+        for (size_t e = 0; e < expressions.size() && e < expressionWeights_.size(); ++e) {
+            if (expressions[e].blocksBlink) {
+                blinkBlock = (std::max)(blinkBlock, expressionWeights_[e]);
+            }
+            if (expressions[e].blocksMouth) {
+                mouthBlock = (std::max)(mouthBlock, expressionWeights_[e]);
+            }
+        }
+        for (size_t e = 0; e < expressions.size() && e < expressionWeights_.size(); ++e) {
+            const Model::Expression& expression = expressions[e];
+            float weight = expressionWeights_[e];
+            if (expression.isBinary) {
+                weight = weight >= 0.5f ? 1.0f : 0.0f;
+            }
+            const std::string& name = expression.name;
+            if (name == "blink" || name == "blinkLeft" || name == "blinkRight") {
+                weight *= 1.0f - blinkBlock;
+            } else if (name == "aa" || name == "ih" || name == "ou" || name == "ee" || name == "oh") {
+                weight *= 1.0f - mouthBlock;
+            }
+            if (weight <= 0.0f) {
+                continue;
+            }
+            for (const Model::Expression::Bind& bind : expression.binds) {
+                morphWeights_[bind.part][bind.target] += weight * bind.weight;
+            }
+        }
+    }
+
+    for (size_t partIndex = 0; partIndex < parts.size(); ++partIndex) {
+        const std::unique_ptr<ModelPart>& part = parts[partIndex];
         Material::ConstantData data = base;
         data.color = { base.color.x * part->color.x, base.color.y * part->color.y, base.color.z * part->color.z, base.color.w * part->color.w };
         data.alphaCutoff = part->alphaCutoff;
@@ -116,9 +310,103 @@ void Object3d::DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferA
             data.toonShadeMax = part->toonShadeMax - toonShadeShift_;
             data.toonShadeTexture = part->shadeUsesTexture ? 1 : 0;
         }
-        common_->SetPartPipeline(part->doubleSided, part->alphaBlend);
+        // 骨で動かす部分は、骨付き用のパイプラインで、骨の行列を積んで描く
+        const bool skinned = part->skin >= 0 && static_cast<size_t>(part->skin) < palettes.size() && part->mesh.HasSkin();
+        common_->SetPartPipeline(part->doubleSided, part->alphaBlend, skinned);
+        if (skinned) {
+            commandList->SetGraphicsRootConstantBufferView(
+                static_cast<UINT>(PipelineStateManager::RootParameter::kSkinning), paletteOf(static_cast<size_t>(part->skin)));
+        }
         Material::BindData(commandList, constantBuffers, data, overrideTexture ? objectTexture : part->texture.gpuHandle);
-        part->mesh.Draw(commandList);
+        // 表情のある部分: 頂点に表情の形を足したものを、このフレームだけのバッファに書いて描く
+        bool morphed = false;
+        D3D12_VERTEX_BUFFER_VIEW morphView{};
+        if (anyMorph && partIndex < morphWeights_.size()) {
+            const std::vector<float>& weights = morphWeights_[partIndex];
+            const std::vector<VertexData>& baseVertices = part->mesh.GetVertices();
+            bool active = false;
+            for (float weight : weights) {
+                active = active || weight > 0.0f;
+            }
+            if (active && !baseVertices.empty()) {
+                const size_t bytes = sizeof(VertexData) * baseVertices.size();
+                ConstantBufferAllocator::Allocation allocation = constantBuffers.Allocate(bytes);
+                VertexData* vertices = static_cast<VertexData*>(allocation.cpu);
+                std::memcpy(vertices, baseVertices.data(), bytes);
+                for (size_t t = 0; t < weights.size(); ++t) {
+                    const float weight = (std::min)(weights[t], 1.0f);
+                    if (weight <= 0.0f) {
+                        continue;
+                    }
+                    const GltfMorphTarget& target = part->morphTargets[t];
+                    for (size_t v = 0; v < target.positions.size() && v < baseVertices.size(); ++v) {
+                        vertices[v].position.x += target.positions[v].x * weight;
+                        vertices[v].position.y += target.positions[v].y * weight;
+                        vertices[v].position.z += target.positions[v].z * weight;
+                    }
+                    for (size_t v = 0; v < target.normals.size() && v < baseVertices.size(); ++v) {
+                        vertices[v].normal.x += target.normals[v].x * weight;
+                        vertices[v].normal.y += target.normals[v].y * weight;
+                        vertices[v].normal.z += target.normals[v].z * weight;
+                    }
+                }
+                morphView.BufferLocation = allocation.gpu;
+                morphView.SizeInBytes = static_cast<UINT>(bytes);
+                morphView.StrideInBytes = sizeof(VertexData);
+                part->mesh.DrawWithVertices(commandList, morphView);
+                morphed = true;
+            }
+        }
+        if (!morphed) {
+            part->mesh.Draw(commandList);
+        }
+
+        // 輪郭線: 同じ頂点を、法線の向きにふくらませて、裏面だけ描く（テクスチャは、今積んだもののまま。抜くところを合わせる）
+        float outlineMode = 1.0f;
+        const float outlineWidth = OutlineWidthOf(*part, outlineMode);
+        if (outlineWidth > 0.0f) {
+            Object3dExtraParams params;
+            params.wvp = Multiply(drawWorld_, drawViewProjection_);
+            params.world = drawWorld_;
+            params.viewProjection = drawViewProjection_;
+            params.params[0] = outlineWidth;
+            params.params[1] = outlineMode;
+            params.params[2] = drawAspect_;
+            // 細すぎる線（途切れてギザギザに見える）は、いちばん細いときの太さまでふくらませ、そのぶん薄くする
+            params.vec[0] = common_->GetSceneHeight(); // 描いている範囲の高さ（ピクセル）
+            params.vec[1] = drawProjectionScale_;
+            params.vec[2] = kOutlineMinPixels;
+            struct OutlineMaterial {
+                Vector4 color;
+                float lightingMix;
+                float alphaCutoff;
+                float pad[2];
+                Matrix4x4 uvTransform;
+            } outline{};
+            outline.color = {
+                part->outlineColor.x * outlineColor_.x, part->outlineColor.y * outlineColor_.y, part->outlineColor.z * outlineColor_.z, 1.0f };
+            outline.lightingMix = part->outlineLightingMix;
+            outline.alphaCutoff = data.alphaCutoff;
+            outline.uvTransform = data.uvTransform;
+            common_->SetOutlinePipeline(skinned);
+            commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kWVP), constantBuffers.Upload(params));
+            commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kMaterial), constantBuffers.Upload(outline));
+            if (morphed) {
+                part->mesh.DrawWithVertices(commandList, morphView);
+            } else {
+                part->mesh.Draw(commandList);
+            }
+            // 次の部分のために、いつもの行列に戻す
+            TransformationMatrix wvp;
+            wvp.WVP = params.wvp;
+            wvp.World = drawWorld_;
+            commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kWVP), constantBuffers.Upload(wvp));
+        }
+
+        // 足元の影（半透明の部分は、影に入れない）
+        if (shadow != nullptr && !part->alphaBlend) {
+            shadow->parts.push_back({ &part->mesh, skinned ? paletteOf(static_cast<size_t>(part->skin)) : 0, morphView });
+        }
     }
     common_->RestorePartPipeline(); // 後に描くオブジェクトのため
 }

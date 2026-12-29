@@ -57,7 +57,7 @@ std::string UpperExtensionOf(const std::string& name) {
 }
 
 // 絞り込みの選択肢（0 は「すべて」）
-constexpr AssetKind kKindFilters[] = { AssetKind::kAny, AssetKind::kModel, AssetKind::kTexture, AssetKind::kSound, AssetKind::kJson, AssetKind::kShader, AssetKind::kOther };
+constexpr AssetKind kKindFilters[] = { AssetKind::kAny, AssetKind::kModel, AssetKind::kAnimation, AssetKind::kAnimationController, AssetKind::kTexture, AssetKind::kSound, AssetKind::kJson, AssetKind::kShader, AssetKind::kOther };
 constexpr int kKindFilterCount = static_cast<int>(sizeof(kKindFilters) / sizeof(kKindFilters[0]));
 
 #ifdef USE_IMGUI
@@ -66,6 +66,8 @@ constexpr int kKindFilterCount = static_cast<int>(sizeof(kKindFilters) / sizeof(
 ImU32 KindColor(AssetKind kind) {
 	switch (kind) {
 	case AssetKind::kModel: return IM_COL32(232, 142, 62, 255);
+	case AssetKind::kAnimation: return IM_COL32(214, 96, 150, 255);
+	case AssetKind::kAnimationController: return IM_COL32(170, 110, 220, 255);
 	case AssetKind::kTexture: return IM_COL32(76, 156, 222, 255);
 	case AssetKind::kSound: return IM_COL32(62, 170, 100, 255);
 	case AssetKind::kJson: return IM_COL32(214, 172, 48, 255);
@@ -176,7 +178,19 @@ void ContentBrowser::ToggleSound(const std::string& path) {
 	}
 }
 
+void ContentBrowser::SetOpenHandler(AssetKind kind, std::function<void(const std::string& path)> handler) {
+	openHandlers_[static_cast<int>(kind)] = std::move(handler);
+}
+
+void ContentBrowser::AddCreateMenuItem(const std::string& label, std::function<std::string(const std::string& folder)> handler) {
+	createMenuItems_.push_back({ label, std::move(handler) });
+}
+
 void ContentBrowser::OpenItem(const Item& item) {
+	if (const auto it = openHandlers_.find(static_cast<int>(item.kind)); it != openHandlers_.end() && it->second) {
+		it->second(item.path);
+		return;
+	}
 	switch (item.kind) {
 	case AssetKind::kFolder:
 		openFolderRequested_ = true; // 一覧を描き終えてから移る
@@ -433,6 +447,22 @@ void ContentBrowser::DrawItems() {
 	if (shown == 0) {
 		ImGui::TextDisabled(filter_[0] != '\0' ? "見つかりません" : "空のフォルダです");
 	}
+
+	// 何もないところを右クリック: 今のフォルダに作る
+	if (!createMenuItems_.empty() && ImGui::BeginPopupContextWindow("##create", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
+		ImGui::TextDisabled("%s に作る", currentFolder_.c_str());
+		ImGui::Separator();
+		for (const CreateMenuItem& entry : createMenuItems_) {
+			if (ImGui::MenuItem(entry.label.c_str())) {
+				const std::string created = entry.handler(currentFolder_);
+				if (!created.empty()) {
+					selectedPath_ = created;
+					lastScanTime_ = -1000.0; // すぐに探し直す
+				}
+			}
+		}
+		ImGui::EndPopup();
+	}
 }
 
 void ContentBrowser::DrawItem(const Item& item, float cellWidth, float cellHeight) {
@@ -553,6 +583,8 @@ void ContentBrowser::DrawItemTooltip(const Item& item) {
 	case AssetKind::kTexture: hint = "ダブルクリックで大きく表示 / ドラッグで詳細パネルの項目へ"; break;
 	case AssetKind::kSound: hint = IsSoundPlaying(item.path) ? "再生中（ダブルクリックで止める）" : "ダブルクリックで再生 / ドラッグで詳細パネルの項目へ"; break;
 	case AssetKind::kModel: hint = "ビューポートへドラッグして置く / ダブルクリックでアプリで開く"; break;
+	case AssetKind::kAnimation: hint = "置いたモデルの詳細パネルの「Animation File」へドラッグして当てる"; break;
+	case AssetKind::kAnimationController: hint = "置いたモデルの詳細パネルの「Animation Controller」へドラッグして使う / ダブルクリックでアプリで開く"; break;
 	default: hint = "ダブルクリックで、関連付けたアプリで開く"; break;
 	}
 	ImGui::TextDisabled("%s", hint);
@@ -627,6 +659,31 @@ void ContentBrowser::DrawIcon(ImDrawList* drawList, const Item& item, float x, f
 	case AssetKind::kJson:
 		AddCenteredText(drawList, s * 0.26f, c, kindColor, "{ }");
 		break;
+	case AssetKind::kAnimationController: {
+		// 状態（丸）を矢印でつないだ形
+		const float w = (std::max)(1.5f, s * 0.03f);
+		const ImVec2 a(c.x - r * 0.6f, c.y - r * 0.45f);
+		const ImVec2 b(c.x + r * 0.6f, c.y - r * 0.45f);
+		const ImVec2 d(c.x, c.y + r * 0.6f);
+		for (const ImVec2& p : { a, b, d }) {
+			drawList->AddCircle(p, r * 0.28f, kindColor, 16, w);
+		}
+		drawList->AddLine(ImVec2(a.x + r * 0.3f, a.y), ImVec2(b.x - r * 0.3f, b.y), kindColor, w);
+		drawList->AddLine(ImVec2(b.x - r * 0.15f, b.y + r * 0.25f), ImVec2(d.x + r * 0.2f, d.y - r * 0.22f), kindColor, w);
+		drawList->AddLine(ImVec2(d.x - r * 0.2f, d.y - r * 0.22f), ImVec2(a.x + r * 0.15f, a.y + r * 0.25f), kindColor, w);
+		break;
+	}
+	case AssetKind::kAnimation: {
+		// 走る人の形（頭・体・手足）
+		const float w = (std::max)(1.5f, s * 0.035f);
+		drawList->AddCircleFilled(ImVec2(c.x + r * 0.25f, c.y - r * 0.85f), r * 0.28f, kindColor);
+		drawList->AddLine(ImVec2(c.x + r * 0.15f, c.y - r * 0.5f), ImVec2(c.x - r * 0.15f, c.y + r * 0.3f), kindColor, w);
+		drawList->AddLine(ImVec2(c.x - r * 0.15f, c.y + r * 0.3f), ImVec2(c.x - r * 0.7f, c.y + r * 0.95f), kindColor, w);
+		drawList->AddLine(ImVec2(c.x - r * 0.15f, c.y + r * 0.3f), ImVec2(c.x + r * 0.45f, c.y + r * 0.9f), kindColor, w);
+		drawList->AddLine(ImVec2(c.x + r * 0.05f, c.y - r * 0.25f), ImVec2(c.x - r * 0.7f, c.y - r * 0.1f), kindColor, w);
+		drawList->AddLine(ImVec2(c.x + r * 0.05f, c.y - r * 0.25f), ImVec2(c.x + r * 0.75f, c.y + r * 0.05f), kindColor, w);
+		break;
+	}
 	case AssetKind::kShader:
 		AddCenteredText(drawList, s * 0.22f, c, kindColor, "</>");
 		break;

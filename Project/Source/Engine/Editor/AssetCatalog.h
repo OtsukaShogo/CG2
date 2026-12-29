@@ -11,7 +11,9 @@ namespace Engine {
 enum class AssetKind {
 	kAny,     //!< 種類を問わない（絞り込みなし）
 	kFolder,  //!< フォルダ
-	kModel,   //!< モデル（.obj）
+	kModel,   //!< モデル（.obj .gltf .glb .vrm）
+	kAnimation, //!< アニメーション（.vrma）
+	kAnimationController, //!< アニメーションの切り替えの設定（.controller.json）
 	kTexture, //!< 画像（.png .jpg .jpeg .bmp .dds）
 	kSound,   //!< 音（.wav .mp3）
 	kJson,    //!< データ（.json）

@@ -67,6 +67,17 @@ public:
 	void SetMeshData(MeshData&& data);
 
 	/// <summary>
+	/// 骨で動かすための、頂点ごとの骨の番号と重みを設定する（頂点と同じ数。Upload の前に呼ぶ）。
+	/// 設定したメッシュは、骨付き用のパイプライン（GPU スキニング）で描く
+	/// </summary>
+	void SetSkinData(std::vector<SkinVertexData>&& skin) { skin_ = std::move(skin); }
+
+	/// <summary>
+	/// 骨の番号と重みを持っているか
+	/// </summary>
+	[[nodiscard]] bool HasSkin() const { return !skin_.empty(); }
+
+	/// <summary>
 	/// objファイルを読み込み、頂点・マテリアルデータを生成する。
 	/// 多角形の面は三角形に分割し、UV・法線が無い頂点は既定値（法線は面から計算）で補う。
 	/// 読み込めなかった場合はログを出して false を返し、メッシュは空になる
@@ -88,6 +99,17 @@ public:
 	/// <param name="commandList">描画コマンドを積むコマンドリスト</param>
 	/// <param name="instanceCount">インスタンシング描画するインスタンス数</param>
 	void Draw(ID3D12GraphicsCommandList* commandList, uint32_t instanceCount = 1) const;
+
+	/// <summary>
+	/// 頂点だけ差し替えて描画する（表情などで、頂点を動かしたもの。並びと数は、このメッシュと同じ）
+	/// </summary>
+	/// <param name="vertices">差し替える頂点のバッファ（スロット 0）</param>
+	void DrawWithVertices(ID3D12GraphicsCommandList* commandList, const D3D12_VERTEX_BUFFER_VIEW& vertices) const;
+
+	/// <summary>
+	/// 頂点（CPU に残している元の値）
+	/// </summary>
+	[[nodiscard]] const std::vector<VertexData>& GetVertices() const { return vertices_; }
 
 	/// <summary>
 	/// 頂点数を取得する
@@ -146,12 +168,16 @@ private:
 
 private:
 	std::vector<VertexData> vertices_;
+	std::vector<SkinVertexData> skin_; // 骨の番号と重み（骨で動かすメッシュだけ）
 	std::unique_ptr<Material> material_;
 
 	std::vector<uint32_t>   indices_;
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource_;
 	D3D12_VERTEX_BUFFER_VIEW vbv_{};
+
+	Microsoft::WRL::ComPtr<ID3D12Resource> skinResource_; // 骨の番号と重み（スロット 1）
+	D3D12_VERTEX_BUFFER_VIEW skinView_{};
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> indexResource_;
 	D3D12_INDEX_BUFFER_VIEW ibv_{};

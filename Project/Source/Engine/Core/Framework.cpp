@@ -10,6 +10,8 @@
 #include "Audio/AudioManager.h"
 #include "3D/CameraManager.h"
 #include "Scene/PlacedModel.h"
+#include "Animation/AnimationController.h"
+#include "Animation/SpringBoneProfile.h"
 #include "Scene/PlacedCamera.h"
 
 namespace Engine {
@@ -62,6 +64,7 @@ void Framework::Initialize() {
 	shaderMgr_->InitializeDXC();
 
 	psoMgr_ = std::make_unique<PipelineStateManager>();
+	psoMgr_->SetSampleCount(dx_->GetSampleCount()); // シーンの描画先の MSAA の数と合わせる
 	ID3D12Device* device = dx_->GetDevice();
 	psoMgr_->InitializeRootSignature(device);
 	psoMgr_->CreateObject3DPipeline(device, shaderMgr_.get());
@@ -98,6 +101,8 @@ void Framework::Initialize() {
 	// === Object3d ===
 	object3dCommon_.Initialize(dx_->GetFrameContext(), psoMgr_.get(), cameraMgr_.get());
 	assetFactory_.SetObject3dCommon(&object3dCommon_);
+	// 足元の影は、床などの 3D を描いた後に描く（スプライトを描き始める前か、シーンを描き終えたとき）
+	spriteCommon_.SetBeforePreDraw([this]() { object3dCommon_.FlushShadows(); });
 
 	// === Asset ===
 	modelMgr_ = std::make_unique<ModelManager>();
@@ -175,6 +180,17 @@ void Framework::SetupHotReload() {
 	// 上書きのファイル（エディタで保存したもの）: 外で書き換えたら、読み直す
 	fileWatcher_.WatchDirectory(Outliner::kDataDirectory, { ".json" }, [this](const std::string& path) {
 		editor_->GetOutliner().OnOverrideFileChanged(path);
+	});
+	// アニメーションの切り替え（*.controller.json）・揺れものの設定（*.spring.json）: 外で書き換えたら、使っているモデルと編集のウィンドウが読み直す
+	fileWatcher_.WatchDirectory("Resource", { ".json" }, [](const std::string& path) {
+		auto endsWith = [&path](std::string_view suffix) {
+			return path.size() >= suffix.size() && path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0;
+		};
+		if (endsWith(".controller.json")) {
+			NotifyAnimationControllerChanged(path);
+		} else if (endsWith(".spring.json")) {
+			NotifySpringBoneProfileChanged(path); // 揺れものの設定（モデルごと）
+		}
 	});
 #else
 	fileWatcher_.SetEnabled(false); // Release では見張らない
@@ -299,10 +315,12 @@ void Framework::Draw() {
 	srvMgr_->PreDraw();
 
 	// エディタを開いている間は、シーンをビューポート用のテクスチャに描く
+	const bool sceneOnEditorTexture = editor_->IsEnabled();
 	editor_->BeginSceneRender(commandList);
 
 	OnDraw(commandList);
 	sceneMgr_.Draw(commandList);
+	object3dCommon_.FlushShadows(); // 残っている足元の影（スプライトを描かないシーン）
 
 	// 統計に出す数（デバッグ線は、描くと消えるので、その前に数える）
 	StatsWindow::Counters counters;
@@ -316,6 +334,9 @@ void Framework::Draw() {
 
 	// 描画先を画面（バックバッファ）に戻す（エディタを開いていなければ、何もしない）
 	editor_->EndSceneRender(commandList);
+	if (!sceneOnEditorTexture) {
+		dx_->ResolveSceneToBackBuffer(); // MSAA で描いたシーンを、画面へ（MSAA なしなら、何もしない）
+	}
 
 	imgui_->Draw();
 	stats.SetSectionTime(StatsWindow::Section::kDraw, ElapsedMs(sectionStart));

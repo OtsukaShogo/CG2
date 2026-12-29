@@ -29,6 +29,10 @@ namespace Engine {
 		constantBufferAllocator_->Initialize(device_->Get(), kFrameCount);
 		frameContext_->constantBuffers = constantBufferAllocator_.get();
 
+		// MSAA の数（深度・パイプラインも、この数で作る）
+		sampleCount_ = FindSupportedSampleCount(device_->Get(), kDesiredSampleCount);
+		DebugUtil::Log("[DirectXCommon] MSAA: " + std::to_string(sampleCount_) + "x\n");
+
 		swapChain_ = std::make_unique<SwapChain>();
 		swapChain_->Initialize(device_->GetFactory(), device_->Get(), commandContext_->GetCommandQueue(), hwnd, width, height);
 
@@ -79,6 +83,9 @@ namespace Engine {
 		ID3D12Device* device = device_->Get();
 
 		dsvDescriptorHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
+		if (sampleCount_ > 1) {
+			msaaRtvHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1, false);
+		}
 
 		descriptorSizeRTV_ = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
 		descriptorSizeDSV_ = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
@@ -88,16 +95,35 @@ namespace Engine {
 
 	void DirectXCommon::CreateDepthStencil(uint32_t width, uint32_t height) {
 		ID3D12Device* device = device_->Get();
-		depthStencilResource_ = CreateDepthStencilTextureResource(device, static_cast<int32_t>(width), static_cast<int32_t>(height));
+		depthStencilResource_ = CreateDepthStencilTextureResource(device, static_cast<int32_t>(width), static_cast<int32_t>(height), sampleCount_);
 
 		D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
 		dsvDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-		dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+		dsvDesc.ViewDimension = sampleCount_ > 1 ? D3D12_DSV_DIMENSION_TEXTURE2DMS : D3D12_DSV_DIMENSION_TEXTURE2D;
 
 		device->CreateDepthStencilView(
 			depthStencilResource_.Get(),
 			&dsvDesc,
 			dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart());
+
+		CreateMultisampleTarget(width, height);
+	}
+
+	void DirectXCommon::CreateMultisampleTarget(uint32_t width, uint32_t height) {
+		if (sampleCount_ <= 1) {
+			return;
+		}
+		ID3D12Device* device = device_->Get();
+		const float clearColor[] = { 0.0f, 0.0f, 0.0f, 1.0f };
+		msaaColor_ = CreateMultisampleColorResource(device, width, height, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, sampleCount_, clearColor);
+		D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
+		rtvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+		rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2DMS;
+		device->CreateRenderTargetView(msaaColor_.Get(), &rtvDesc, msaaRtvHeap_->GetCPUDescriptorHandleForHeapStart());
+
+		// 1 枚にまとめる作業用（sRGB のまま、正しく混ぜてから、バックバッファ（UNORM）へ、中身をそのまま写す）。
+		// ふだんは RENDER_TARGET の状態にしておく
+		resolvedColor_ = CreateMultisampleColorResource(device, width, height, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, 1, clearColor);
 	}
 
 	void DirectXCommon::InitializeFixFPS()
@@ -164,23 +190,56 @@ namespace Engine {
 		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = swapChain_->GetCurrentRTVHandle();
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
 
-		// クリア
+		// クリア（MSAA を使うときは、MSAA の描画先も）
 		float clearColor[] = { 0.0f, 0.0f, 0.0f, 1.0f };
 		commandList->ClearRenderTargetView(rtvHandle, clearColor, 0, nullptr);
+		if (sampleCount_ > 1) {
+			commandList->ClearRenderTargetView(msaaRtvHeap_->GetCPUDescriptorHandleForHeapStart(), clearColor, 0, nullptr);
+		}
 		commandList->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL,
 			1.0f, 0, 0, nullptr);
 
 		// OMセット・ビューポート / シザー
-		BindBackBuffer();
+		BindSceneTarget();
+		frameContext_->sceneHeight = viewport_.Height; // ゲームの画面の範囲（エディタなら、ビューポートに描くときに変わる）
 	}
 
-	void DirectXCommon::BindBackBuffer() {
+	void DirectXCommon::BindSceneTarget() {
 		ID3D12GraphicsCommandList* commandList = commandContext_->GetCommandList();
-		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = swapChain_->GetCurrentRTVHandle();
+		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = sampleCount_ > 1 ? msaaRtvHeap_->GetCPUDescriptorHandleForHeapStart() : swapChain_->GetCurrentRTVHandle();
 		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
 		commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, &dsvHandle);
 		commandList->RSSetViewports(1, &viewport_);
 		commandList->RSSetScissorRects(1, &scissorRect_);
+	}
+
+	void DirectXCommon::BindBackBuffer() {
+		// バックバッファ（ImGui などを描く）。MSAA を使うときは、深度の MSAA の数が合わないので、深度なし
+		ID3D12GraphicsCommandList* commandList = commandContext_->GetCommandList();
+		D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = swapChain_->GetCurrentRTVHandle();
+		D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvDescriptorHeap_->GetCPUDescriptorHandleForHeapStart();
+		commandList->OMSetRenderTargets(1, &rtvHandle, FALSE, sampleCount_ > 1 ? nullptr : &dsvHandle);
+		commandList->RSSetViewports(1, &viewport_);
+		commandList->RSSetScissorRects(1, &scissorRect_);
+	}
+
+	void DirectXCommon::ResolveSceneToBackBuffer() {
+		if (sampleCount_ <= 1) {
+			return; // バックバッファに、直接描いている
+		}
+		ID3D12GraphicsCommandList* commandList = commandContext_->GetCommandList();
+		ID3D12Resource* backBuffer = swapChain_->GetCurrentResource();
+		// MSAA → 1 枚にまとめる（sRGB で）→ バックバッファへ写す
+		TransitionResource(commandList, msaaColor_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
+		TransitionResource(commandList, resolvedColor_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RESOLVE_DEST);
+		commandList->ResolveSubresource(resolvedColor_.Get(), 0, msaaColor_.Get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
+		TransitionResource(commandList, resolvedColor_.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		TransitionResource(commandList, backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_DEST);
+		commandList->CopyResource(backBuffer, resolvedColor_.Get());
+		TransitionResource(commandList, backBuffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		TransitionResource(commandList, resolvedColor_.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		TransitionResource(commandList, msaaColor_.Get(), D3D12_RESOURCE_STATE_RESOLVE_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		BindBackBuffer();
 	}
 
 	void DirectXCommon::EndFrame() {
@@ -238,6 +297,9 @@ namespace Engine {
 		// デバイスより先に解放が必要な ComPtr を、ここで明示的に解放する（デバイスの解放は最後）
 		depthStencilResource_.Reset();
 		dsvDescriptorHeap_.Reset();
+		msaaColor_.Reset();
+		resolvedColor_.Reset();
+		msaaRtvHeap_.Reset();
 		swapChain_->Finalize();
 		commandContext_->Finalize();
 		device_->Finalize();

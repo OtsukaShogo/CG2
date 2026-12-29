@@ -4,6 +4,7 @@
 #include "Game/GameParams.h"
 #include "Game/ShooterConfig.h"
 #include "Core/DebugUtil.h"
+#include "Editor/EditorManager.h"
 #include "Scenes/DemoScene.h"
 #include "Scenes/GameOverScene.h"
 #include "Scenes/GameScene.h"
@@ -38,6 +39,9 @@ void Game::OnInitialize() {
 
 	// エディタで置ける型（「＋ 置く」メニューに出る。置いた物は、シーンの GetPlacedObjects<型>() で取り出す）
 	RegisterPlaceable<DemoBeacon>("DemoBeacon", "目印（デモ）");
+
+	// 調整値の画面の、保存していない変更も、エディタのメニューバーの「未保存の変更があります」に含める
+	GetEditor()->AddUnsavedChangesSource("調整値（Tuning）", [this]() { return paramsEditor_.HasUnsavedChanges(); });
 
 	// 最初のシーン
 	sceneMgr->ChangeScene("Title");

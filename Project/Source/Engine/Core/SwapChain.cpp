@@ -25,6 +25,7 @@ void SwapChain::Initialize(IDXGIFactory7* factory, ID3D12Device* device, ID3D12C
 
     hr = swapChain1.As(&swapChain_);
     assert(SUCCEEDED(hr));
+    ApplyColorSpace();
 
     // Alt+Enter で DXGI が勝手に（排他的な）全画面にしないようにする（全画面の切り替えは WinApp が、枠なしのウィンドウで行う）
     factory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER);
@@ -45,7 +46,20 @@ void SwapChain::Resize(ID3D12Device* device, uint32_t width, uint32_t height) {
     assert(SUCCEEDED(hr));
     (void)hr;
     backBufferIndex_ = swapChain_->GetCurrentBackBufferIndex();
+    ApplyColorSpace();
     CreateRenderTargets(device);
+}
+
+void SwapChain::ApplyColorSpace() {
+    // 中身が「ふつうの sRGB（SDR・0〜255 をすべて使う）」であることを、はっきり伝える。
+    // 伝えないと、全画面のとき（Windows が画面へ直接出す経路に切り替える）に、ドライバーや Windows が別の色の範囲として扱い、
+    // 黒が浮いて白っぽくなることがある
+    constexpr DXGI_COLOR_SPACE_TYPE kColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+    UINT support = 0;
+    if (SUCCEEDED(swapChain_->CheckColorSpaceSupport(kColorSpace, &support)) &&
+        (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) != 0) {
+        swapChain_->SetColorSpace1(kColorSpace);
+    }
 }
 
 void SwapChain::CreateRenderTargets(ID3D12Device* device) {

@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 #include <unordered_map>
 #include <d3d12.h>
 
@@ -9,6 +11,8 @@
 #include "LogWindow.h"
 #include "StatsWindow.h"
 #include "ContentBrowser.h"
+#include "AnimationControllerEditor.h"
+#include "SpringBoneEditor.h"
 #include "Scene/ScenePlacement.h"
 
 namespace Engine {
@@ -138,7 +142,8 @@ public:
 	[[nodiscard]] Outliner& GetOutliner() { return outliner_; }
 
 	/// <summary>
-	/// ゲームを一時停止しているか（エディタを開いている間だけ。止めている間、Framework はシーンの Update を呼ばない）
+	/// ゲームを一時停止しているか（エディタを開いている間だけ。止めている間、Framework はシーンの Update を呼ばない）。
+	/// エディタを起動したとき・メニューの「シーン」で切り替えたとき・停止したときは、止まった状態（停止中）から始まる
 	/// </summary>
 	[[nodiscard]] bool IsPaused() const { return paused_ && IsEnabled(); }
 
@@ -178,9 +183,33 @@ public:
 	void SaveAll();
 
 	/// <summary>
-	/// 保存していない変更があるか（上書き・置いた物）
+	/// 保存していない変更があるか（上書き・置いた物・アニメーションの切り替え）
 	/// </summary>
 	[[nodiscard]] bool HasUnsavedChanges() const;
+
+	/// <summary>
+	/// アニメーションの切り替え（*.controller.json）を、編集のウィンドウで開く
+	/// </summary>
+	/// <param name="path">"Resource/..." のファイル</param>
+	/// <param name="previewModel">姿勢を確かめる、置いたモデルの名前（空なら、このファイルを使っているもの）</param>
+	void OpenAnimationController(const std::string& path, const std::string& previewModel = std::string());
+
+	/// <summary>
+	/// 保存していない変更を持つものを足す（ゲームの調整の画面など。メニューバーの「未保存の変更があります」に含める）
+	/// </summary>
+	/// <param name="label">何の変更か（「未保存の変更があります」に乗せたときに出す名前）</param>
+	/// <param name="hasUnsavedChanges">保存していない変更があれば true を返す関数</param>
+	void AddUnsavedChangesSource(const std::string& label, std::function<bool()> hasUnsavedChanges);
+
+	/// <summary>
+	/// アニメーションの切り替えを編集するウィンドウ
+	/// </summary>
+	[[nodiscard]] AnimationControllerEditor& GetAnimationControllerEditor() { return controllerEditor_; }
+
+	/// <summary>
+	/// モデルの揺れものの設定（髪・胸・服ごと。モデルのファイルごとの .spring.json）を、編集のウィンドウで開く
+	/// </summary>
+	void OpenSpringBoneEditor(const std::string& modelPath);
 
 private:
 	void DrawMenuBar();
@@ -193,6 +222,8 @@ private:
 	void DrawViewportToolbar();
 	void DrawPlayControls();
 	void DrawPausedOverlay(float x, float y);
+	void DrawUnsavedIndicator();   // メニューバーの「表示」のすぐ右に「(未保存の変更があります)」
+	void StopAtStart();            // 止まった状態（停止中）にする（シーンが最初の状態のとき）
 	void HandleViewportShortcuts(bool editorCamera);
 	void DrawGizmo(float x, float y, float width, float height);
 	void PickInViewport(float x, float y, float width, float height);
@@ -207,6 +238,9 @@ private:
 	void DrawSceneMenu();          // 「シーン」メニュー（切り替え・新しいシーン）
 	void DrawNewScenePopup();      // 新しいシーンの名前を入れる画面
 	void DrawManageScenesPopup();  // データだけのシーンの、名前を変える・消す画面
+	void DrawRevertPopup();        // 保存した状態に戻すか、確かめる画面
+	void RevertToSaved();          // 上書きと置いた物を、保存した状態に戻す（今のシーンを作り直し、止まった状態から始める）
+	[[nodiscard]] std::vector<std::string> GetRevertTargets() const; // 戻すと捨てる変更（なければ空）
 	void ResetEditorCamera();      // エディタカメラを、初めの位置と向きに戻す
 	void StoreEditorCameraPose(const std::string& scene);   // 今のエディタカメラを、シーンの位置として覚える
 	void RestoreEditorCameraPose(const std::string& scene); // シーンの位置に戻す（覚えていなければ、初めの位置）
@@ -223,7 +257,10 @@ private:
 	DebugDraw* debugDraw_ = nullptr;
 	ScenePlacement* placement_ = nullptr; // 今のシーンの配置（エディタで置いた物）
 	WinApp* winApp_ = nullptr;            // メニューの「全画面」で使う
-	RenderTexture sceneTexture_; // シーンを描くテクスチャ（ゲームの描画解像度）
+	RenderTexture sceneTexture_; // シーンを描くテクスチャ（ビューポートに表示している大きさに合わせる）
+	float gameAspect_ = 16.0f / 9.0f;  // ゲームの画面の縦横比（幅÷高さ。ビューポートの画像も、この比で出す）
+	uint32_t requestedSceneWidth_ = 0;  // ビューポートに表示している大きさ（ピクセル。次に描くときに、テクスチャをこの大きさにする）
+	uint32_t requestedSceneHeight_ = 0;
 
 	bool enabled_ = true;
 	bool viewportHovered_ = false;
@@ -246,6 +283,7 @@ private:
 	bool reopenLastScene_ = true;                          // 起動したときに、前に開いていたシーンを開く
 	bool newScenePopupRequested_ = false;
 	bool manageScenesPopupRequested_ = false;
+	bool revertPopupRequested_ = false;
 	std::string manageSelected_;      // シーンの管理で選んでいるシーン
 	char manageRenameBuffer_[65] = {};
 	std::string manageError_;
@@ -262,7 +300,8 @@ private:
 	int pasteCount_ = 0;                                   // コピーしてから貼り付けた回数（貼るたびに、ずらす）
 
 	// 再生・一時停止
-	bool paused_ = false;
+	bool paused_ = true;             // 起動したときは、止まった状態から
+	bool stopped_ = true;            // シーンが最初の状態のまま止まっている（停止中。再生・1コマ送りで false）
 	bool stepRequested_ = false;     // 1コマ送り（次のフレームで、1フレームだけ進める）
 	bool restartRequested_ = false;  // 停止（次のフレームの最初に、シーンを作り直す）
 
@@ -270,6 +309,14 @@ private:
 	LogWindow log_; // DebugUtil::Log の内容を表示する
 	StatsWindow stats_; // フレームの時間と、その内訳
 	ContentBrowser content_; // 素材のフォルダの中身
+	AnimationControllerEditor controllerEditor_; // アニメーションの切り替えの編集
+	SpringBoneEditor springEditor_;              // 揺れものの設定（モデルごと）の編集
+	// 保存していない変更を持つもの（エディタの外。ゲームの調整の画面など）
+	struct UnsavedSource {
+		std::string label;
+		std::function<bool()> hasUnsavedChanges;
+	};
+	std::vector<UnsavedSource> unsavedSources_;
 };
 
 } // namespace Engine

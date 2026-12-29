@@ -1,0 +1,26 @@
+{
+  "categories": {
+    "hair": {
+      "enabled": true,
+      "stiffness": 2,
+      "gravity": 3,
+      "drag": 2,
+      "hitRadius": 1.5
+    },
+    "bust": {
+      "enabled": true,
+      "stiffness": 0.65,
+      "gravity": 1,
+      "drag": 1,
+      "hitRadius": 1
+    },
+    "clothes": {
+      "enabled": true,
+      "stiffness": 1,
+      "gravity": 1,
+      "drag": 1,
+      "hitRadius": 1
+    }
+  },
+  "groups": {}
+}

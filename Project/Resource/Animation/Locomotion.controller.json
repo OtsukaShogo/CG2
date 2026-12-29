@@ -1,0 +1,26 @@
+{
+	"states": [
+		{"name": "Move", "loop": true, "blend": {"parameter": "Speed", "clips": [
+			{"file": "Resource/Animation/Quaternius/UAL1_Standard.glb", "clip": "Idle_Loop", "threshold": 0},
+			{"file": "Resource/Animation/Quaternius/UAL1_Standard.glb", "clip": "Walk_Loop", "threshold": 1.5},
+			{"file": "Resource/Animation/Quaternius/UAL1_Standard.glb", "clip": "Jog_Fwd_Loop", "threshold": 3.5},
+			{"file": "Resource/Animation/Quaternius/UAL1_Standard.glb", "clip": "Sprint_Loop", "threshold": 6}
+		]}},
+		{"name": "Roll", "file": "Resource/Animation/Quaternius/UAL1_Standard.glb", "clip": "Roll", "loop": false}
+	],
+	"start": "Move",
+	"parameters": [
+		{"name": "Speed", "type": "float", "value": 0},
+		{"name": "Roll", "type": "trigger"}
+	],
+	"transitions": [
+		{"from": "Move", "to": "Roll", "fade": 0.15, "conditions": [{"param": "Roll"}]},
+		{"from": "Roll", "to": "Move", "fade": 0.25, "exitTime": 0.9}
+	],
+	"keys": [
+		{"key": "1", "trigger": "Speed", "value": 1.5},
+		{"key": "2", "trigger": "Speed", "value": 3.5},
+		{"key": "3", "trigger": "Speed", "value": 6},
+		{"key": "Space", "trigger": "Roll"}
+	]
+}

@@ -73,6 +73,27 @@ public:
     void BindBackBuffer();
 
     /// <summary>
+    /// MSAA（ふちのギザギザを減らす）で描いたシーンを、バックバッファへ写す。シーンを描き終えて、ImGui を描く前に呼ぶ
+    /// （エディタで、シーンをビューポートのテクスチャに描いているときは呼ばない）。写した後は、バックバッファを描画先にする
+    /// </summary>
+    void ResolveSceneToBackBuffer();
+
+    /// <summary>
+    /// シーンを描くときの MSAA の数（1 なら、MSAA なし）。パイプラインの数と合わせる
+    /// </summary>
+    [[nodiscard]] uint32_t GetSampleCount() const { return sampleCount_; }
+
+    /// <summary>
+    /// 今シーンを描いている範囲の高さ（ピクセル）を決める（エディタのビューポートに描くとき。輪郭線の太さなど、ピクセルで決めるものに使う）
+    /// </summary>
+    void SetSceneHeight(float height) { frameContext_->sceneHeight = height; }
+
+    /// <summary>
+    /// 使いたい MSAA の数（GPU が対応していなければ、下げる）
+    /// </summary>
+    static constexpr uint32_t kDesiredSampleCount = 4;
+
+    /// <summary>
     /// 1フレームの描画終了処理（コマンド実行・画面表示・FPS調整）を行う。GPUの完了は待たない（次にそのスロットを使う時に待つ）
     /// </summary>
     void EndFrame();
@@ -145,6 +166,10 @@ private:
 
     // 深度ステンシルのリソースと DSV を作る（作ったときと、大きさを変えたとき）
     void CreateDepthStencil(uint32_t width, uint32_t height);
+    // MSAA の描画先（色）と、写すときの作業用のテクスチャを作る（MSAA を使うときだけ）
+    void CreateMultisampleTarget(uint32_t width, uint32_t height);
+    // シーンの描画先（MSAA を使うなら MSAA のもの、使わないならバックバッファ）と深度を、描画先にする
+    void BindSceneTarget();
 
     // ゲームを描く範囲（ビューポート / シザー）を、画面の大きさから決める
     void UpdateViewport();
@@ -176,6 +201,10 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvDescriptorHeap_;
     Microsoft::WRL::ComPtr<ID3D12Resource> depthStencilResource_;
+    uint32_t sampleCount_ = 1; // シーンを描くときの MSAA の数
+    Microsoft::WRL::ComPtr<ID3D12Resource> msaaColor_;     // MSAA で描く色（sampleCount_ > 1 のときだけ）
+    Microsoft::WRL::ComPtr<ID3D12Resource> resolvedColor_; // MSAA を 1 枚にまとめたもの（バックバッファへ写す前の作業用）
+    Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> msaaRtvHeap_;
 
     uint32_t descriptorSizeRTV_ = 0;
     uint32_t descriptorSizeDSV_ = 0;

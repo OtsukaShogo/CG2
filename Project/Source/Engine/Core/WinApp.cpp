@@ -193,9 +193,11 @@ namespace Engine {
 			}
 			windowedStyle_ = GetWindowLongPtr(hwnd_, GWL_STYLE);
 			SetWindowLongPtr(hwnd_, GWL_STYLE, windowedStyle_ & ~static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW));
+			// モニターより、下に 1 ピクセルだけ大きくする。ぴったり同じ大きさだと、Windows が画面へ直接出す経路（Independent Flip）に
+			// 切り替え、環境によって色が白っぽく（黒が浮いて）見えるため。ふつうのウィンドウと同じ経路で出すと、色が変わらない
 			SetWindowPos(hwnd_, HWND_TOP,
 				monitor.rcMonitor.left, monitor.rcMonitor.top,
-				monitor.rcMonitor.right - monitor.rcMonitor.left, monitor.rcMonitor.bottom - monitor.rcMonitor.top,
+				monitor.rcMonitor.right - monitor.rcMonitor.left, monitor.rcMonitor.bottom - monitor.rcMonitor.top + 1,
 				SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
 			fullscreen_ = true;
 			DebugUtil::Log("[WinApp] 全画面にしました（F11 で戻す）\n");

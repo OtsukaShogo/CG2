@@ -5,6 +5,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "Animation/AnimationSet.h"
 #include "Graphics/PrimitiveMesh.h"
 #include "3D/Model.h"
 #include "3D/Object3d.h"
@@ -80,6 +81,14 @@ public:
 	/// </summary>
 	[[nodiscard]] size_t GetLoadedModelCount() const { return models_.size(); }
 
+	/// <summary>
+	/// アニメーションのファイル（.vrma / アニメーションの入った .glb など）を読み込む。読み込み済みなら、それを返す。
+	/// モデルに当てるときは Model::GetClipsFor(*set) で、モデルの骨に合わせたものを取り出す
+	/// </summary>
+	/// <param name="filePath">ファイルのパス（例: "Resource/Animation/Walk.vrma"。UTF-8）</param>
+	/// <returns>読み込んだもの（読めなかった場合は nullptr。理由はログに出す）</returns>
+	std::shared_ptr<const AnimationSet> LoadAnimationSet(const std::string& filePath);
+
 private:
 	// PrimitiveType の数（PrimitiveType の最後の要素 + 1。種類を増やしたらここも合わせる）
 	static constexpr size_t kPrimitiveTypeCount = static_cast<size_t>(PrimitiveType::kCone) + 1;
@@ -87,6 +96,7 @@ private:
 	AssetFactory* factory_ = nullptr;
 	std::unordered_map<std::wstring, std::shared_ptr<Model>> models_;         // キーは MakeAssetKey で作る
 	std::array<std::shared_ptr<Model>, kPrimitiveTypeCount> primitives_;     // 図形の種類ごとに1つ（未作成は nullptr）
+	std::unordered_map<std::wstring, std::shared_ptr<const AnimationSet>> animationSets_; // キーは MakeAssetKey で作る（読めなかったものは nullptr）
 };
 
 } // namespace Engine

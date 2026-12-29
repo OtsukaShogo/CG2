@@ -197,6 +197,21 @@ bool SceneManager::ApplyDelete(const std::string& name, std::string* error) {
 	return true;
 }
 
+void SceneManager::DiscardUnsavedPlacements() {
+	unsavedPlacements_.clear();
+	discardPlacementOnFinalize_ = true;
+}
+
+std::vector<std::string> SceneManager::GetOtherUnsavedPlacementScenes() const {
+	std::vector<std::string> names;
+	for (const std::string& name : sceneNames_) {
+		if (name != currentSceneName_ && unsavedPlacements_.contains(name)) {
+			names.push_back(name);
+		}
+	}
+	return names;
+}
+
 void SceneManager::ChangeScene(const std::string& name) {
 	// 未登録のシーン名は即座に気付けるよう、要求時点で検証する
 	assert(factories_.contains(name));
@@ -277,9 +292,10 @@ void SceneManager::Finalize() {
 		currentScene_->editorEntries_.clear(); // エディタから外す（登録したものを、シーンが解放する前に）
 		framework_->GetEditor()->SetPlacement(nullptr);
 		currentScene_->Finalize();
-		if (currentScene_->placement_->HasUnsavedChanges()) {
+		if (currentScene_->placement_->HasUnsavedChanges() && !discardPlacementOnFinalize_) {
 			unsavedPlacements_[currentSceneName_] = currentScene_->placement_->ToText(); // 保存していない配置は、また入ったときに戻す
 		}
+		discardPlacementOnFinalize_ = false;
 		currentScene_->placement_->Finalize(); // 置いた物を消す（シーンの Finalize の後。Finalize の中では、まだ使える）
 		currentScene_.reset();
 	}

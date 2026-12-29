@@ -32,7 +32,78 @@
           1
         ],
         "Enable Lighting": true,
-        "Shininess": 40
+        "Shininess": 40,
+        "Toon Shade Shift": 0,
+        "Toon Shade Color": [
+          0.12903225,
+          0.12903225,
+          0.12903225,
+          1
+        ],
+        "Outline": 0,
+        "Outline Width": 5e-04,
+        "Outline Width Scale": 1,
+        "Outline Color": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "Shadow": true,
+        "Shadow Opacity": 0.4,
+        "Shadow Height": 0,
+        "Animation Controller": "Resource/Animation/Locomotion.controller.json",
+        "Animation File": "",
+        "Animation": "",
+        "Loop": true,
+        "Animation Speed": 1,
+        "Play Animation": true,
+        "Loop Blend": 0.3,
+        "Show Bones": false,
+        "Bones In Front": true,
+        "Auto Blink": true,
+        "Face happy": 0,
+        "Face angry": 0,
+        "Face sad": 0,
+        "Face relaxed": 0,
+        "Face surprised": 0,
+        "Face aa": 0,
+        "Face ih": 0,
+        "Face ou": 0,
+        "Face ee": 0,
+        "Face oh": 0,
+        "Face blink": 0,
+        "Spring Bones": true,
+        "Spring Stiffness": 1,
+        "Spring Gravity": 1,
+        "Spring Drag": 1,
+        "Show Colliders": false
+      }
+    },
+    {
+      "name": "カメラ",
+      "type": "Camera",
+      "values": {
+        "Transform": {
+          "Translate": [
+            -0.22430551,
+            1.026283,
+            -2.0191612
+          ],
+          "Rotate": [
+            0,
+            0.469777,
+            0
+          ],
+          "Scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "FovY": 0.45,
+        "Near": 0.1,
+        "Far": 1000
       }
     }
   ]

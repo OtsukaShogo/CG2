@@ -3,6 +3,7 @@
 #include <dinput.h>
 #include <Windows.h>
 #include <wrl/client.h>
+#include <string>
 
 namespace Engine {
 
@@ -57,6 +58,14 @@ public:
 	/// </summary>
 	/// <param name="keyCode">判定するキーコード（DIK_～）</param>
 	[[nodiscard]] bool ReleaseKey(BYTE keyCode) const;
+
+	/// <summary>
+	/// キーの名前から、キーコード（DIK_～）を求める（設定ファイルにキーを書く用）。
+	/// 使える名前: "A"〜"Z"、"0"〜"9"、"F1"〜"F12"、"Space"、"Enter"、"Escape"、"Tab"、"Backspace"、
+	/// "Up"・"Down"・"Left"・"Right"、"LeftShift"・"RightShift"、"LeftControl"・"RightControl"、"LeftAlt"・"RightAlt"（大文字・小文字は区別しない）
+	/// </summary>
+	/// <returns>キーコード（わからない名前は 0）</returns>
+	[[nodiscard]] static BYTE KeyCodeFromName(const std::string& name);
 
 private:
 	Microsoft::WRL::ComPtr<IDirectInputDevice8> device_;

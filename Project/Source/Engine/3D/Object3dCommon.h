@@ -1,6 +1,7 @@
 #pragma once
 #include <d3d12.h>
 #include <memory>
+#include <vector>
 #include "Math/Matrix4x4.h"
 #include "Graphics/Light.h"
 #include "Core/FrameContext.h"
@@ -12,6 +13,36 @@ class CameraManager;
 class Camera;
 struct CameraHandle;
 class ConstantBufferAllocator;
+class Mesh;
+class Model;
+
+/// <summary>
+/// 輪郭線・足元の影の頂点シェーダー（Object3dExtra.hlsli の ExtraParams）に送る値
+/// </summary>
+struct Object3dExtraParams {
+	Matrix4x4 wvp;
+	Matrix4x4 world;
+	Matrix4x4 viewProjection;
+	float vec[4] = {};    // 影: xyz = 光の向き、w = 床の高さ / 輪郭線: x = 画面の高さ（ピクセル）、y = 射影行列の [1][1]、z = いちばん細いときの太さ（ピクセル）
+	float params[4] = {}; // x = 輪郭線の太さ、y = 1 輪郭線（メートル）・2 輪郭線（画面の割合）・3 影、z = 画面の高さ÷幅 / 影を床から浮かせる高さ
+};
+
+/// <summary>
+/// 後でまとめて描く、足元の影（Object3d::Draw で積み、床などを描き終えた後に描く）
+/// </summary>
+struct Object3dShadowRequest {
+	struct Part {
+		const Mesh* mesh = nullptr;
+		D3D12_GPU_VIRTUAL_ADDRESS palette = 0;  //!< 骨の行列（0 なら、骨で動かさない）
+		D3D12_VERTEX_BUFFER_VIEW vertices{};    //!< 表情で作り直した頂点（BufferLocation が 0 なら、メッシュのもの）
+	};
+	std::shared_ptr<const Model> model; //!< 描き終わるまで、メッシュを手放さないように
+	Matrix4x4 world;
+	Matrix4x4 viewProjection;
+	float planeY = 0.0f;   //!< 影を落とす床の高さ
+	float opacity = 0.4f;  //!< 影の濃さ（0〜1）
+	std::vector<Part> parts;
+};
 
 /// <summary>
 /// 全3Dオブジェクト（Object3d）で共有するデータと処理をまとめたクラス。
@@ -56,12 +87,35 @@ public:
 	/// </summary>
 	/// <param name="doubleSided">裏面も描くか</param>
 	/// <param name="alphaBlend">半透明として、後ろと混ぜるか</param>
-	void SetPartPipeline(bool doubleSided, bool alphaBlend);
+	/// <param name="skinned">骨で動かすか（GPU スキニング）</param>
+	void SetPartPipeline(bool doubleSided, bool alphaBlend, bool skinned = false);
 
 	/// <summary>
 	/// SetPartPipeline で変えたパイプラインを、PreDraw のものに戻す
 	/// </summary>
-	void RestorePartPipeline() { SetPartPipeline(false, false); }
+	void RestorePartPipeline() { SetPartPipeline(false, false, false); }
+
+	/// <summary>
+	/// 輪郭線のパイプラインにする（次の SetPartPipeline で、必ず積み直す）
+	/// </summary>
+	void SetOutlinePipeline(bool skinned);
+
+public: // 足元の影
+	/// <summary>
+	/// 足元の影を、後で描くように積む（Object3d が使う）
+	/// </summary>
+	void AddShadow(Object3dShadowRequest&& request) { shadows_.push_back(std::move(request)); }
+
+	/// <summary>
+	/// 積んだ足元の影を描く。床などの 3D を描き終えた後に呼ぶ（スプライトの PreDraw と、シーンを描き終えたときに、自動で呼ばれる）。
+	/// 描いた後は、3D を描く前に、もう一度 PreDraw を呼ぶこと
+	/// </summary>
+	void FlushShadows();
+
+	/// <summary>
+	/// 積んだ影を、描かずに捨てる（フレームの始めに Framework が呼ぶ。描かなかったものを持ち越さない）
+	/// </summary>
+	void DiscardShadows() { shadows_.clear(); }
 
 public: // ライト
 	/// <summary>
@@ -111,6 +165,11 @@ public: // 描画用
 	/// </summary>
 	[[nodiscard]] ConstantBufferAllocator& GetConstantBuffers() const { return *frameContext_->constantBuffers; }
 
+	/// <summary>
+	/// 今シーンを描いている範囲の高さ（ピクセル）
+	/// </summary>
+	[[nodiscard]] float GetSceneHeight() const { return frameContext_->sceneHeight; }
+
 private:
 	std::shared_ptr<const FrameContext> frameContext_; // Draw時に「今フレームのcommandList」を都度参照する
 	PipelineStateManager* psoMgr_ = nullptr;
@@ -120,6 +179,9 @@ private:
 	BlendMode blendMode_ = BlendMode::kNone; // PreDraw で指定したブレンドモード
 	BlendMode boundBlendMode_ = BlendMode::kNone; // 今セットしているパイプラインのブレンドモード
 	bool boundDoubleSided_ = false;          // 今セットしているパイプラインが、裏面も描くものか
+	bool boundSkinned_ = false;              // 今セットしているパイプラインが、骨で動かすものか
+	bool boundValid_ = true;                 // 今セットしているパイプラインが、bound〜 のものか（輪郭線などに変えたら false）
+	std::vector<Object3dShadowRequest> shadows_; // 後で描く足元の影
 };
 
 } // namespace Engine

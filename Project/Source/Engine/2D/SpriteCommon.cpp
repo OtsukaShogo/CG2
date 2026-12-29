@@ -34,6 +34,9 @@ void SpriteCommon::Finalize() {
 }
 
 void SpriteCommon::PreDraw(BlendMode blendMode) {
+	if (beforePreDraw_) {
+		beforePreDraw_();
+	}
 	psoMgr_->SetPipeline(frameContext_->commandList, PipelineStateManager::kSprite, blendMode);
 }
 

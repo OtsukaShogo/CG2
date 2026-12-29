@@ -21,6 +21,7 @@ struct FrameContext {
     ConstantBufferAllocator* constantBuffers = nullptr; // 描画ごとの定数バッファの切り出し元
     ID3D12GraphicsCommandList* commandList = nullptr;
     uint32_t frameIndex = 0; // 今のフレームが使うスロット（0〜kFrameCount-1）。CPUが毎フレーム書くリソースの選択に使う
+    float sceneHeight = 720.0f; // 今シーンを描いている範囲の高さ（ピクセル。画面の大きさ・エディタのビューポートの大きさで変わる）
 };
 
 } // namespace Engine

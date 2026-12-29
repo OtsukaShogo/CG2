@@ -4,6 +4,9 @@
 #include <string>
 #include <vector>
 
+#include <unordered_map>
+
+#include "Animation/AnimationSet.h"
 #include "Asset/GltfLoader.h"
 #include "Graphics/Mesh.h"
 #include "Graphics/TextureManager.h"
@@ -32,6 +35,21 @@ struct ModelPart {
     bool shadeUsesTexture = true; //!< 影の色に、テクスチャの色を掛けるか
     float toonShadeMin = 0.0f; //!< 光の当たり方（-1〜1）がこれ以下なら、影の色
     float toonShadeMax = 0.1f; //!< 光の当たり方がこれ以上なら、明るい色
+
+    // ---- 輪郭線（VRM の MToon）----
+    GltfOutlineMode outlineMode = GltfOutlineMode::kNone; //!< 太さの決め方（なしなら、ファイルの設定では描かない）
+    float outlineWidth = 0.0f;     //!< 太さ（kWorld: メートル、kScreen: 画面の高さに対する割合）
+    Vector3 outlineColor = { 0.0f, 0.0f, 0.0f }; //!< 色
+    float outlineLightingMix = 1.0f; //!< 光の色を、どれだけ掛けるか
+
+    // ---- 表情（モーフ）----
+    int32_t meshIndex = -1;    //!< glTF のメッシュの番号
+    std::vector<GltfMorphTarget> morphTargets; //!< 表情の形（頂点と同じ並び。頂点を焼き込んだ部分は空）
+
+    // ---- 骨 ----
+    int32_t skin = -1;         //!< 骨で動かすときの、スキンの番号（-1 なら、骨で動かさない）
+    Vector3 restMin = { 0.0f, 0.0f, 0.0f }; //!< 読み込んだときの姿勢での、大きさの箱
+    Vector3 restMax = { 0.0f, 0.0f, 0.0f };
 };
 
 /// <summary>
@@ -131,6 +149,59 @@ public:
     [[nodiscard]] const std::vector<GltfSkin>& GetSkins() const { return skins_; }
 
     /// <summary>
+    /// 骨（ノード）があるか（Object3d が Animator を作る）
+    /// </summary>
+    [[nodiscard]] bool HasSkeleton() const { return !nodes_.empty(); }
+
+    /// <summary>
+    /// ファイルに入っていたアニメーションの一覧（glTF。OBJ・図形は空）
+    /// </summary>
+    [[nodiscard]] const std::vector<std::shared_ptr<const AnimationClip>>& GetAnimations() const { return animations_; }
+
+    /// <summary>
+    /// 名前でアニメーションを探す（なければ nullptr）
+    /// </summary>
+    [[nodiscard]] std::shared_ptr<const AnimationClip> FindAnimation(const std::string& name) const;
+
+    /// <summary>
+    /// 人型の骨の対応（VRM のとき。ほかは空）
+    /// </summary>
+    [[nodiscard]] const std::vector<GltfHumanBone>& GetHumanBones() const { return humanBones_; }
+
+    /// <summary>
+    /// 揺れもの（VRM のスプリングボーン。髪・スカート・胸など。ないモデルは空）
+    /// </summary>
+    [[nodiscard]] const SpringBoneData& GetSpringBones() const { return springBones_; }
+
+    /// <summary>
+    /// 表情（VRM の happy・aa・blink など。部分と、その表情の形の番号に直したもの）
+    /// </summary>
+    struct Expression {
+        struct Bind {
+            size_t part = 0;    //!< GetParts の番号
+            size_t target = 0;  //!< その部分の morphTargets の番号
+            float weight = 1.0f;
+        };
+        std::string name;
+        bool isBinary = false;
+        bool blocksBlink = false;
+        bool blocksMouth = false;
+        std::vector<Bind> binds;
+    };
+    [[nodiscard]] const std::vector<Expression>& GetExpressions() const { return expressions_; }
+
+    /// <summary>
+    /// 名前で表情を探す（なければ -1）
+    /// </summary>
+    [[nodiscard]] int32_t FindExpression(const std::string& name) const;
+
+    /// <summary>
+    /// 別のファイル（.vrma など）のアニメーションを、このモデルの骨に合わせたもの（set の clips と同じ並び）。
+    /// 1度合わせたものは覚えておく（ファイルのパスごと）
+    /// </summary>
+    [[nodiscard]] const std::vector<std::shared_ptr<const AnimationClip>>& GetClipsFor(const AnimationSet& set) const;
+
+    /// <summary>
     /// メッシュを取得する
     /// </summary>
     /// <returns>メッシュ</returns>
@@ -149,6 +220,15 @@ private:
     std::vector<std::unique_ptr<ModelPart>> parts_; // glTF の部分（OBJ・図形は空）
     std::vector<GltfNode> nodes_;
     std::vector<GltfSkin> skins_;
+    std::vector<std::shared_ptr<const AnimationClip>> animations_;
+    std::vector<GltfHumanBone> humanBones_;
+    SpringBoneData springBones_;
+    std::vector<Expression> expressions_;
+    // 別のファイルのアニメーションを、この骨に合わせたもの（ファイルのパスごと。共有のモデルでも、中身が変わらないので const で覚える）
+    mutable std::unordered_map<std::string, std::vector<std::shared_ptr<const AnimationClip>>> retargetedClips_;
+
+    // 頂点を囲む箱
+    static void ComputeBounds(const std::vector<VertexData>& vertices, Vector3& outMin, Vector3& outMax);
 };
 
 } // namespace Engine

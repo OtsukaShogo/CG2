@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -55,6 +56,16 @@ public:
 	[[nodiscard]] float GetThumbnailSize() const { return thumbnailSize_; }
 	void SetCurrentFolder(const std::string& folder);
 	void SetThumbnailSize(float size);
+
+	/// <summary>
+	/// ダブルクリックしたときに開く方法を、素材の種類ごとに決める（決めていない種類は、いつもの開き方）
+	/// </summary>
+	void SetOpenHandler(AssetKind kind, std::function<void(const std::string& path)> handler);
+
+	/// <summary>
+	/// 何もないところを右クリックしたときのメニューに「作る」を足す（関数は、今のフォルダを受け取り、作ったファイルのパスを返す。作れなければ空）
+	/// </summary>
+	void AddCreateMenuItem(const std::string& label, std::function<std::string(const std::string& folder)> handler);
 
 #ifdef USE_IMGUI
 	/// <summary>
@@ -116,6 +127,13 @@ private:
 	bool previewActualSize_ = false; // 等倍で表示する（false なら、ウィンドウに合わせる）
 	std::string previewImagePath_;
 
+	// 開き方・作るメニュー
+	std::unordered_map<int, std::function<void(const std::string&)>> openHandlers_;
+	struct CreateMenuItem {
+		std::string label;
+		std::function<std::string(const std::string&)> handler;
+	};
+	std::vector<CreateMenuItem> createMenuItems_;
 	// 音の試し聞き
 	std::unordered_map<std::string, Sound> sounds_;
 	VoiceId previewVoice_ = kInvalidVoiceId;

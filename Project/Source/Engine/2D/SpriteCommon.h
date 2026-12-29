@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d12.h>
+#include <functional>
 #include <memory>
 #include "Math/Matrix4x4.h"
 #include "Graphics/Mesh.h"
@@ -53,6 +54,11 @@ public:
 	/// <param name="blendMode">以降のスプライトに使うブレンドモード</param>
 	void PreDraw(BlendMode blendMode = BlendMode::kNormal);
 
+	/// <summary>
+	/// PreDraw の始めに呼ぶ関数を決める（3D の、後でまとめて描くもの（足元の影）を、スプライトより先に描くため。Framework が使う）
+	/// </summary>
+	void SetBeforePreDraw(std::function<void()> beforePreDraw) { beforePreDraw_ = std::move(beforePreDraw); }
+
 public:
 	/// <summary>
 	/// 全スプライトで共有する1x1の四角形メッシュ（左上が原点）を取得する
@@ -85,6 +91,7 @@ private:
 	std::unique_ptr<Mesh> quad_;                       // 1x1の四角形（左上原点）。大きさは各スプライトの行列で反映する
 	Matrix4x4 viewProjection_{};                       // 画面サイズだけで決まるので、カメラではなくここで持つ
 	TextureHandle defaultTexture_;                     // 白い1x1テクスチャ（本体は TextureManager が持つ）
+	std::function<void()> beforePreDraw_;              // PreDraw の始めに呼ぶ
 };
 
 } // namespace Engine

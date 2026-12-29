@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "Core/DebugUtil.h"
+#include "Core/PipelineStateManager.h"
 
 namespace Engine {
 
@@ -85,9 +86,43 @@ std::shared_ptr<Model> Model::CreateFromGltf(
             auto part = std::make_unique<ModelPart>();
             part->name = primitive.name;
 
-            // 骨のあるものは、読み込んだときの骨の姿勢に合わせて、頂点を動かしておく
+            // 読み込んだときの姿勢での頂点（大きさの箱に使う。骨で動かせないものは、この頂点で描く）
+            std::vector<VertexData> restVertices;
+            SkinPrimitive(data, primitive, restPose, restVertices);
+            ComputeBounds(restVertices, part->restMin, part->restMax);
+
+            // 骨のあるものは、バインドポーズの頂点と、骨の番号・重みを GPU へ送り、GPU で骨に合わせて動かす
+            const bool hasSkin = primitive.skin >= 0 && static_cast<size_t>(primitive.skin) < data.skins.size()
+                && primitive.joints.size() == primitive.mesh.vertices.size();
+            const size_t jointCount = hasSkin ? data.skins[static_cast<size_t>(primitive.skin)].joints.size() : 0;
             MeshData meshData;
-            SkinPrimitive(data, primitive, restPose, meshData.vertices);
+            if (hasSkin && jointCount <= PipelineStateManager::kMaxSkinJoints) {
+                meshData.vertices = primitive.mesh.vertices;
+                std::vector<SkinVertexData> skin(primitive.joints.size());
+                for (size_t v = 0; v < skin.size(); ++v) {
+                    const Vector4& w = primitive.weights[v];
+                    skin[v].weights[0] = w.x;
+                    skin[v].weights[1] = w.y;
+                    skin[v].weights[2] = w.z;
+                    skin[v].weights[3] = w.w;
+                    for (size_t c = 0; c < 4; ++c) {
+                        skin[v].joints[c] = primitive.joints[v][c];
+                    }
+                }
+                part->mesh.SetSkinData(std::move(skin));
+                part->skin = primitive.skin;
+                part->morphTargets = primitive.morphTargets; // 表情は、読み込んだときの姿勢の頂点に足す
+            } else {
+                if (hasSkin) {
+                    DebugUtil::Log("[Model] " + filePath + ": 部分 \"" + primitive.name + "\" は骨が " + std::to_string(jointCount) +
+                        " 本あり、上限（" + std::to_string(PipelineStateManager::kMaxSkinJoints) + " 本）を超えるので、骨で動かしません\n");
+                }
+                meshData.vertices = std::move(restVertices);
+                if (!hasSkin) {
+                    part->morphTargets = primitive.morphTargets; // 骨のない部分（ノードの変換は、頂点と同じく反映済み）
+                }
+            }
+            part->meshIndex = primitive.meshIndex;
             meshData.indices = primitive.mesh.indices;
             part->mesh.SetMeshData(std::move(meshData));
             part->mesh.Upload(device);
@@ -113,6 +148,10 @@ std::shared_ptr<Model> Model::CreateFromGltf(
                 part->shadeUsesTexture = material->shadeUsesTexture;
                 part->toonShadeMin = material->toonShadeMin;
                 part->toonShadeMax = material->toonShadeMax;
+                part->outlineMode = material->outlineMode;
+                part->outlineWidth = material->outlineWidth;
+                part->outlineColor = material->outlineColor;
+                part->outlineLightingMix = material->outlineLightingMix;
             } else {
                 part->texture = textureManager->GetWhiteTexture();
                 part->specularStrength = 0.0f;
@@ -130,13 +169,55 @@ std::shared_ptr<Model> Model::CreateFromGltf(
     model->texture_ = model->parts_.front()->texture;
     model->nodes_ = std::move(data.nodes);
     model->skins_ = std::move(data.skins);
+    model->humanBones_ = std::move(data.humanBones);
+    model->springBones_ = std::move(data.springBones);
+    // 表情: glTF のメッシュの番号を、部分の番号に直す（1つのメッシュが、マテリアルごとに複数の部分に分かれている）
+    for (const GltfExpression& source : data.expressions) {
+        Expression expression;
+        expression.name = source.name;
+        expression.isBinary = source.isBinary;
+        expression.blocksBlink = source.blocksBlink;
+        expression.blocksMouth = source.blocksMouth;
+        for (const GltfExpression::Bind& bind : source.binds) {
+            for (size_t p = 0; p < model->parts_.size(); ++p) {
+                const ModelPart& part = *model->parts_[p];
+                if (part.meshIndex == bind.mesh && bind.index >= 0 && static_cast<size_t>(bind.index) < part.morphTargets.size() &&
+                    !part.morphTargets[static_cast<size_t>(bind.index)].positions.empty()) {
+                    expression.binds.push_back({ p, static_cast<size_t>(bind.index), bind.weight });
+                }
+            }
+        }
+        model->expressions_.push_back(std::move(expression));
+    }
+    for (AnimationClip& clip : data.animations) {
+        model->animations_.push_back(std::make_shared<const AnimationClip>(std::move(clip)));
+    }
 
     const char* kind = data.vrmVersion == 1 ? "VRM 0.x" : (data.vrmVersion == 2 ? "VRM 1.0" : "glTF");
     DebugUtil::Log("[Model] " + std::string(kind) + " を読み込みました: " + filePath +
         "（部分 " + std::to_string(model->parts_.size()) +
         "、三角形 " + std::to_string(model->GetTriangleCount()) +
-        "、骨 " + std::to_string(model->nodes_.size()) + "）\n");
+        "、骨 " + std::to_string(model->nodes_.size()) +
+        "、アニメーション " + std::to_string(model->animations_.size()) + "）\n");
     return model;
+}
+
+int32_t Model::FindExpression(const std::string& name) const {
+    for (size_t i = 0; i < expressions_.size(); ++i) {
+        if (expressions_[i].name == name) {
+            return static_cast<int32_t>(i);
+        }
+    }
+    return -1;
+}
+
+std::shared_ptr<const AnimationClip> Model::FindAnimation(const std::string& name) const {
+    for (const std::shared_ptr<const AnimationClip>& clip : animations_) {
+        if (clip->name == name) {
+            return clip;
+        }
+    }
+    return nullptr;
 }
 
 bool Model::HasToonParts() const {
@@ -148,17 +229,44 @@ bool Model::HasToonParts() const {
     return false;
 }
 
+void Model::ComputeBounds(const std::vector<VertexData>& vertices, Vector3& outMin, Vector3& outMax) {
+    if (vertices.empty()) {
+        outMin = { 0.0f, 0.0f, 0.0f };
+        outMax = { 0.0f, 0.0f, 0.0f };
+        return;
+    }
+    outMin = { vertices[0].position.x, vertices[0].position.y, vertices[0].position.z };
+    outMax = outMin;
+    for (const VertexData& vertex : vertices) {
+        outMin = { (std::min)(outMin.x, vertex.position.x), (std::min)(outMin.y, vertex.position.y), (std::min)(outMin.z, vertex.position.z) };
+        outMax = { (std::max)(outMax.x, vertex.position.x), (std::max)(outMax.y, vertex.position.y), (std::max)(outMax.z, vertex.position.z) };
+    }
+}
+
+const std::vector<std::shared_ptr<const AnimationClip>>& Model::GetClipsFor(const AnimationSet& set) const {
+    // 1度当てたものは、覚えておいて使い回す（ファイルのパスごと）
+    if (auto found = retargetedClips_.find(set.path); found != retargetedClips_.end()) {
+        return found->second;
+    }
+    std::vector<std::shared_ptr<const AnimationClip>>& clips = retargetedClips_[set.path];
+    for (const std::shared_ptr<const AnimationClip>& clip : set.clips) {
+        std::shared_ptr<AnimationClip> retargeted = RetargetAnimation(set, *clip, nodes_, humanBones_);
+        if (retargeted->channels.empty()) {
+            DebugUtil::Log("[Model] アニメーション \"" + clip->name + "\"（" + set.path + "）に、このモデルの骨に合うものがありません\n");
+        }
+        clips.push_back(std::move(retargeted));
+    }
+    return clips;
+}
+
 bool Model::ComputeLocalBounds(Vector3& outMin, Vector3& outMax) const {
     if (parts_.empty()) {
         return mesh_.ComputeLocalBounds(outMin, outMax);
     }
     bool found = false;
     for (const std::unique_ptr<ModelPart>& part : parts_) {
-        Vector3 partMin;
-        Vector3 partMax;
-        if (!part->mesh.ComputeLocalBounds(partMin, partMax)) {
-            continue;
-        }
+        const Vector3 partMin = part->restMin;
+        const Vector3 partMax = part->restMax;
         if (!found) {
             outMin = partMin;
             outMax = partMax;

@@ -724,7 +724,7 @@ void Outliner::ReloadOverrides() {
 	if (!currentScene_.empty()) {
 		GetSceneOverrides(currentScene_);
 	}
-	SetStatus("上書きを読み直しました");
+	SetStatus("保存した状態に戻しました");
 }
 
 void Outliner::ReapplyEntries(const std::string* sceneName) {
@@ -732,14 +732,15 @@ void Outliner::ReapplyEntries(const std::string* sceneName) {
 		if (sceneName != nullptr && entry.scene != *sceneName) {
 			continue;
 		}
-		if (!ApplyStored(entry)) {
-			if (entry.overridden) {
-				entry.target->LoadOverride(entry.defaults); // ファイルにない: 登録したときの値に戻す
-			}
-			entry.overridden = false;
-		} else {
-			entry.overridden = true;
+		if (entry.onEdited) {
+			continue; // 上書きを使わないもの（エディタで置いた物。値は、置いた物のファイルにある）
 		}
+		// 編集していたものは、まず登録したときの値に戻してから、ファイルの値を乗せる
+		// （ファイルにない項目が、編集したままの値で残らないように。編集していないものは、ゲームが変えた今の値のまま）
+		if (entry.overridden) {
+			entry.target->LoadOverride(entry.defaults);
+		}
+		entry.overridden = ApplyStored(entry);
 	}
 }
 

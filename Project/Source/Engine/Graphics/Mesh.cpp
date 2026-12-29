@@ -268,6 +268,19 @@ void Mesh::Upload(ID3D12Device* device) {
 	vbv_.SizeInBytes = sizeof(VertexData) * vertexCount;
 	vbv_.StrideInBytes = sizeof(VertexData);
 
+	// 骨の番号と重み（骨で動かすメッシュだけ。頂点と同じ数）
+	if (!skin_.empty()) {
+		assert(skin_.size() == vertices_.size());
+		skinResource_ = CreateBufferResource(device, sizeof(SkinVertexData) * skin_.size());
+		SkinVertexData* skinMapped = nullptr;
+		skinResource_->Map(0, nullptr, reinterpret_cast<void**>(&skinMapped));
+		std::memcpy(skinMapped, skin_.data(), sizeof(SkinVertexData) * skin_.size());
+		skinResource_->Unmap(0, nullptr);
+		skinView_.BufferLocation = skinResource_->GetGPUVirtualAddress();
+		skinView_.SizeInBytes = static_cast<UINT>(sizeof(SkinVertexData) * skin_.size());
+		skinView_.StrideInBytes = sizeof(SkinVertexData);
+	}
+
 	if (!indices_.empty()) {
 		indexResource_ = CreateBufferResource(device, sizeof(uint32_t) * indices_.size());
 
@@ -283,8 +296,30 @@ void Mesh::Upload(ID3D12Device* device) {
 }
 
 // インデックスバッファがあればインデックス付き描画、なければ通常描画を行う
+void Mesh::DrawWithVertices(ID3D12GraphicsCommandList* commandList, const D3D12_VERTEX_BUFFER_VIEW& vertices) const {
+	if (skinResource_) {
+		const D3D12_VERTEX_BUFFER_VIEW views[2] = { vertices, skinView_ };
+		commandList->IASetVertexBuffers(0, 2, views);
+	} else {
+		commandList->IASetVertexBuffers(0, 1, &vertices);
+	}
+	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+	if (!indices_.empty()) {
+		commandList->IASetIndexBuffer(&ibv_);
+		commandList->DrawIndexedInstanced(static_cast<UINT>(indices_.size()), 1, 0, 0, 0);
+	} else {
+		commandList->DrawInstanced(GetVertexCount(), 1, 0, 0);
+	}
+}
+
 void Mesh::Draw(ID3D12GraphicsCommandList* commandList, uint32_t instanceCount) const {
-	commandList->IASetVertexBuffers(0, 1, &vbv_);
+	if (skinResource_) {
+		// 骨で動かすメッシュ: 頂点（スロット 0）と、骨の番号と重み（スロット 1）
+		const D3D12_VERTEX_BUFFER_VIEW views[2] = { vbv_, skinView_ };
+		commandList->IASetVertexBuffers(0, 2, views);
+	} else {
+		commandList->IASetVertexBuffers(0, 1, &vbv_);
+	}
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
 	if (!indices_.empty()) {

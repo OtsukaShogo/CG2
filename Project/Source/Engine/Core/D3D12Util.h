@@ -48,7 +48,22 @@ namespace Engine {
 /// <param name="width">テクスチャの幅</param>
 /// <param name="height">テクスチャの高さ</param>
 /// <returns>生成した深度ステンシルリソース</returns>
-[[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> CreateDepthStencilTextureResource(ID3D12Device* device, int32_t width, int32_t height);
+[[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> CreateDepthStencilTextureResource(ID3D12Device* device, int32_t width, int32_t height, uint32_t sampleCount = 1);
+
+/// <summary>
+/// MSAA（1 ピクセルを、いくつかの点で描いて混ぜる、ふちのギザギザを減らす方法）の描画先にする色のテクスチャを作る（RENDER_TARGET の状態で作る）
+/// </summary>
+[[nodiscard]] Microsoft::WRL::ComPtr<ID3D12Resource> CreateMultisampleColorResource(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORMAT format, uint32_t sampleCount, const float clearColor[4]);
+
+/// <summary>
+/// この GPU で使える MSAA の数（desired から、使えるものまで下げる。使えなければ 1）
+/// </summary>
+[[nodiscard]] uint32_t FindSupportedSampleCount(ID3D12Device* device, uint32_t desired);
+
+/// <summary>
+/// リソースの状態を切り替えるバリアを積む
+/// </summary>
+void TransitionResource(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
 
 /// <summary>
 /// ディスクリプタヒープ内の指定インデックスのCPUディスクリプタハンドルを取得する

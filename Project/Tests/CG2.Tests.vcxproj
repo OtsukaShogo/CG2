@@ -100,6 +100,7 @@
     <ClCompile Include="TutorialDirectorTests.cpp" />
     <ClCompile Include="EditorTests.cpp" />
     <ClCompile Include="GltfTests.cpp" />
+    <ClCompile Include="AnimationTests.cpp" />
     <!-- テスト対象のソース（D3D12に依存しない、CPUだけで動くもの） -->
     <ClCompile Include="..\Source\Engine\Math\Matrix4x4.cpp" />
     <ClCompile Include="..\Source\Engine\Math\Quaternion.cpp" />
@@ -158,6 +159,34 @@
     </ClCompile>
     <!-- glTF の読み込み（GltfTests） -->
     <ClCompile Include="..\Source\Engine\Asset\GltfLoader.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <!-- 骨のアニメーション（AnimationTests） -->
+    <ClCompile Include="..\Source\Engine\Animation\AnimationClip.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Animation\Animator.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Animation\AnimationSet.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Animation\AnimationController.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Animation\SkeletonShape.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Animation\SpringBone.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Animation\SpringBoneProfile.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Editor\AnimationControllerEditor.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Editor\SpringBoneEditor.cpp">
       <WarningLevel>Level3</WarningLevel>
     </ClCompile>
   </ItemGroup>

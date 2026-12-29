@@ -14,6 +14,9 @@
     <Filter Include="Source\Application\Scenes">
       <UniqueIdentifier>{5e1d7a42-93b6-4c0f-8a2e-6b7f1c3d9e04}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source\Engine\Animation">
+      <UniqueIdentifier>{5d2f8b14-6c3e-4a97-9e21-b7f04c6a3d58}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source\Engine\Scene">
       <UniqueIdentifier>{a9c4e2b7-3d58-4f61-b0a9-2e7c5d8f1a36}</UniqueIdentifier>
     </Filter>
@@ -105,6 +108,27 @@
     </ClCompile>
     <ClCompile Include="Source\Engine\Asset\AssetFactory.cpp">
       <Filter>Source\Engine\Asset</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Animation\AnimationClip.cpp">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Animation\Animator.cpp">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Animation\AnimationSet.cpp">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Animation\AnimationController.cpp">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Animation\SkeletonShape.cpp">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Animation\SpringBone.cpp">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Animation\SpringBoneProfile.cpp">
+      <Filter>Source\Engine\Animation</Filter>
     </ClCompile>
     <ClCompile Include="Source\Engine\Asset\GltfLoader.cpp">
       <Filter>Source\Engine\Asset</Filter>
@@ -364,6 +388,12 @@
     <ClCompile Include="Source\Engine\Editor\ContentBrowser.cpp">
       <Filter>Source\Engine\Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\AnimationControllerEditor.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Engine\Editor\SpringBoneEditor.cpp">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Engine\Core\FileWatcher.cpp">
       <Filter>Source\Engine\Core</Filter>
     </ClCompile>
@@ -449,6 +479,30 @@
     </ClInclude>
     <ClInclude Include="Source\Engine\Asset\AssetFactory.h">
       <Filter>Source\Engine\Asset</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\AnimationClip.h">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\Animator.h">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\AnimationSet.h">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\AnimationController.h">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\SkeletonShape.h">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\SpringBone.h">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\SpringBoneData.h">
+      <Filter>Source\Engine\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Animation\SpringBoneProfile.h">
+      <Filter>Source\Engine\Animation</Filter>
     </ClInclude>
     <ClInclude Include="Source\Engine\Asset\GltfLoader.h">
       <Filter>Source\Engine\Asset</Filter>
@@ -744,6 +798,12 @@
     <ClInclude Include="Source\Engine\Editor\ContentBrowser.h">
       <Filter>Source\Engine\Editor</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\AnimationControllerEditor.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Engine\Editor\SpringBoneEditor.h">
+      <Filter>Source\Engine\Editor</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Engine\Core\FileWatcher.h">
       <Filter>Source\Engine\Core</Filter>
     </ClInclude>
@@ -776,6 +836,9 @@
     <FxCompile Include="Resource\Shader\Object3d.VS.hlsl">
       <Filter>Resource\Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Resource\Shader\SkinnedObject3d.VS.hlsl">
+      <Filter>Resource\Shaders</Filter>
+    </FxCompile>
     <FxCompile Include="Resource\Shader\Object3d.PS.hlsl">
       <Filter>Resource\Shaders</Filter>
     </FxCompile>
@@ -794,12 +857,27 @@
     <FxCompile Include="Resource\Shader\Particle.PS.hlsl">
       <Filter>Resource\Shaders</Filter>
     </FxCompile>
+    <FxCompile Include="Resource\Shader\Object3dExtra.VS.hlsl">
+      <Filter>Resource\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Resource\Shader\SkinnedObject3dExtra.VS.hlsl">
+      <Filter>Resource\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Resource\Shader\Outline.PS.hlsl">
+      <Filter>Resource\Shaders</Filter>
+    </FxCompile>
+    <FxCompile Include="Resource\Shader\Shadow.PS.hlsl">
+      <Filter>Resource\Shaders</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="Resource\Shader\Object3d.hlsli">
       <Filter>Resource\Shaders</Filter>
     </None>
     <None Include="Resource\Shader\Particle.hlsli">
+      <Filter>Resource\Shaders</Filter>
+    </None>
+    <None Include="Resource\Shader\Object3dExtra.hlsli">
       <Filter>Resource\Shaders</Filter>
     </None>
   </ItemGroup>

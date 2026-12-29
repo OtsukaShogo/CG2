@@ -39,12 +39,18 @@ public:
 	/// <param name="width">幅（ピクセル）</param>
 	/// <param name="height">高さ（ピクセル）</param>
 	/// <param name="clearColor">描き始めに塗りつぶす色</param>
-	void Initialize(ID3D12Device* device, SrvManager* srvManager, uint32_t width, uint32_t height, const Vector4& clearColor);
+	void Initialize(ID3D12Device* device, SrvManager* srvManager, uint32_t width, uint32_t height, const Vector4& clearColor, uint32_t sampleCount = 1);
 
 	/// <summary>
 	/// リソースを解放し、SRV の番号を返却する（GPU が使い終わった後に呼ぶ）
 	/// </summary>
 	void Finalize();
+
+	/// <summary>
+	/// 大きさを変える（SRV の番号はそのまま。ImGui で表示している番号が変わらない）。
+	/// 前のリソースを GPU が使い終わってから呼ぶこと（DirectXCommon::WaitIdle）
+	/// </summary>
+	void Resize(uint32_t width, uint32_t height);
 
 	/// <summary>
 	/// 描画先をこのテクスチャにする（テクスチャ → 描画先へのバリア・クリア・RTV / DSV・ビューポート・シザーの設定）
@@ -66,10 +72,16 @@ public:
 	[[nodiscard]] bool IsInitialized() const { return colorResource_ != nullptr; }
 
 private:
+	// 色・深度のリソースとビューを作る（SRV は、srvIndex_ の場所に作る）
+	void CreateResources(uint32_t width, uint32_t height);
+
 	SrvManager* srvManager_ = nullptr;
+	ID3D12Device* device_ = nullptr;
 
 	Microsoft::WRL::ComPtr<ID3D12Resource> colorResource_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> depthResource_;
+	Microsoft::WRL::ComPtr<ID3D12Resource> msaaColorResource_; // MSAA で描く色（sampleCount_ > 1 のときだけ。EndRender で colorResource_ にまとめる）
+	uint32_t sampleCount_ = 1;
 	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> rtvHeap_; // このテクスチャ専用（1個）
 	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> dsvHeap_; // このテクスチャ専用（1個）
 

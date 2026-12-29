@@ -1,5 +1,6 @@
 #include "TestFramework.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -359,6 +360,50 @@ TEST_CASE(Gltf_MToonShadeOfVrm1AndVrm0) {
 	CHECK(data.materials.size() == 1 && !data.materials[0].toon);
 }
 
+TEST_CASE(Gltf_MToonOutlineOfVrm1AndVrm0) {
+	TriangleParts parts = MakeTriangle();
+	const std::string common =
+		"\"buffers\":[{\"byteLength\":" + std::to_string(parts.buffer.Bytes().size()) +
+		",\"uri\":\"data:application/octet-stream;base64," + EncodeBase64(parts.buffer.Bytes()) + "\"}],"
+		"\"bufferViews\":[" + parts.bufferViews + "],\"accessors\":[" + parts.accessors + "],"
+		"\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"material\":0}]}],\"nodes\":[{\"mesh\":0}],";
+
+	// VRM 1.0: outlineWidthMode・outlineWidthFactor（メートル）・outlineColorFactor・outlineLightingMixFactor
+	const std::string vrm1 = "{\"asset\":{\"version\":\"2.0\"},\"extensions\":{\"VRMC_vrm\":{}}," + common +
+		"\"materials\":[{\"name\":\"Body\",\"extensions\":{\"VRMC_materials_mtoon\":{\"outlineWidthMode\":\"worldCoordinates\","
+		"\"outlineWidthFactor\":0.003,\"outlineColorFactor\":[0.1,0.2,0.3],\"outlineLightingMixFactor\":0.5}}},"
+		"{\"name\":\"Face\",\"extensions\":{\"VRMC_materials_mtoon\":{\"outlineWidthMode\":\"none\",\"outlineColorFactor\":[0.4,0,0]}}}]}";
+	GltfModelData data;
+	std::string error;
+	CHECK(ParseText(vrm1, data, error));
+	CHECK(data.materials.size() == 2);
+	if (data.materials.size() == 2) {
+		const GltfMaterial& body = data.materials[0];
+		CHECK(body.outlineMode == GltfOutlineMode::kWorld);
+		CHECK_NEAR(body.outlineWidth, 0.003f, 1e-6f);
+		CHECK_NEAR(body.outlineColor.z, 0.3f, 1e-6f);
+		CHECK_NEAR(body.outlineLightingMix, 0.5f, 1e-6f);
+		const GltfMaterial& face = data.materials[1];
+		CHECK(face.outlineMode == GltfOutlineMode::kNone);
+		CHECK_NEAR(face.outlineColor.x, 0.4f, 1e-6f); // 輪郭線なしでも、色は読む（「すべてに付ける」で使う）
+	}
+
+	// VRM 0.x: _OutlineWidthMode（1 メートル、2 画面）・_OutlineWidth（1/100）・_OutlineColor（sRGB）
+	const std::string vrm0 = "{\"asset\":{\"version\":\"2.0\"},\"extensions\":{\"VRM\":{\"materialProperties\":["
+		"{\"name\":\"Body\",\"shader\":\"VRM/MToon\",\"floatProperties\":{\"_OutlineWidthMode\":2,\"_OutlineWidth\":0.5,\"_OutlineLightingMix\":1},"
+		"\"vectorProperties\":{\"_OutlineColor\":[1,0.5,0,1]}}]}}," + common + "\"materials\":[{\"name\":\"Body\"}]}";
+	error.clear();
+	CHECK(ParseText(vrm0, data, error));
+	CHECK(data.materials.size() == 1);
+	if (data.materials.size() == 1) {
+		const GltfMaterial& m = data.materials[0];
+		CHECK(m.outlineMode == GltfOutlineMode::kScreen);
+		CHECK_NEAR(m.outlineWidth, 0.005f, 1e-6f);
+		CHECK_NEAR(m.outlineColor.x, 1.0f, 1e-5f);
+		CHECK_NEAR(m.outlineColor.y, 0.21404f, 1e-4f);
+	}
+}
+
 TEST_CASE(Gltf_BrokenFilesFailWithReason) {
 	GltfModelData data;
 	std::string error;
@@ -402,4 +447,150 @@ TEST_CASE(Gltf_BrokenFilesFailWithReason) {
 	error.clear();
 	CHECK(!LoadGltfFile("no/such/file.glb", data, error));
 	CHECK(!error.empty());
+}
+
+TEST_CASE(Gltf_SpringBonesOfVrm1AndVrm0) {
+	// 描けるメッシュ（三角形 1 つ。ノードの最後に置く）
+	TriangleParts parts = MakeTriangle();
+	const std::string mesh =
+		"\"buffers\":[{\"byteLength\":" + std::to_string(parts.buffer.Bytes().size()) +
+		",\"uri\":\"data:application/octet-stream;base64," + EncodeBase64(parts.buffer.Bytes()) + "\"}],"
+		"\"bufferViews\":[" + parts.bufferViews + "],\"accessors\":[" + parts.accessors + "],"
+		"\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}],";
+	// VRM 1.0: joints の最後は先の骨。当たり判定のまとまり・center・座標の向き（Z を反転）
+	const std::string vrm1 = R"({"asset":{"version":"2.0"},)" + mesh + R"("nodes":[
+		{"name":"Root","children":[1,4]},
+		{"name":"Hair1","translation":[0,1,0],"children":[2]},
+		{"name":"Hair2","translation":[0,-0.1,0],"children":[3]},
+		{"name":"HairEnd","translation":[0,-0.1,0]},
+		{"name":"Head","translation":[0,1.5,0]},{"mesh":0}],
+		"extensions":{"VRMC_vrm":{},"VRMC_springBone":{
+			"colliders":[{"node":4,"shape":{"sphere":{"offset":[0.1,0,0.2],"radius":0.1}}},
+				{"node":4,"shape":{"capsule":{"offset":[0,0,0],"tail":[0,0.1,0.3],"radius":0.05}}},
+				{"node":99,"shape":{"sphere":{"radius":1}}}],
+			"colliderGroups":[{"colliders":[0,1,2]}],
+			"springs":[{"name":"Hair","center":0,"colliderGroups":[0],"joints":[
+				{"node":1,"stiffness":0.5,"gravityPower":0.2,"dragForce":0.3,"hitRadius":0.02,"gravityDir":[0,-1,0.5]},
+				{"node":2},{"node":3}]}]}}})";
+	GltfModelData data;
+	std::string error;
+	CHECK(ParseText(vrm1, data, error));
+	const SpringBoneData& springs = data.springBones;
+	CHECK(springs.colliders.size() == 2); // ないノードのものは使わない
+	CHECK(springs.chains.size() == 1);
+	if (springs.colliders.size() == 2 && springs.chains.size() == 1) {
+		CHECK(springs.colliders[0].shape == SpringColliderShape::kSphere);
+		CHECK_NEAR(springs.colliders[0].offset.x, 0.1f, 1e-6f);
+		CHECK_NEAR(springs.colliders[0].offset.z, -0.2f, 1e-6f);
+		CHECK(springs.colliders[1].shape == SpringColliderShape::kCapsule);
+		CHECK_NEAR(springs.colliders[1].tail.z, -0.3f, 1e-6f);
+		const SpringChain& chain = springs.chains[0];
+		CHECK(chain.name == "Hair" && chain.center == 0);
+		CHECK(chain.joints.size() == 2 && chain.tailNode == 3);
+		CHECK(chain.colliders.size() == 2);
+		if (chain.joints.size() == 2) {
+			CHECK(chain.joints[0].node == 1);
+			CHECK_NEAR(chain.joints[0].stiffness, 0.5f, 1e-6f);
+			CHECK_NEAR(chain.joints[0].gravityPower, 0.2f, 1e-6f);
+			CHECK_NEAR(chain.joints[0].dragForce, 0.3f, 1e-6f);
+			CHECK_NEAR(chain.joints[0].gravityDir.z, -0.5f, 1e-6f);
+			CHECK_NEAR(chain.joints[1].stiffness, 1.0f, 1e-6f); // 書いていない値は、VRM の決まりの値
+			CHECK_NEAR(chain.joints[1].dragForce, 0.5f, 1e-6f);
+		}
+	}
+
+	// VRM 0.x: 根元から下がすべて揺れる（枝分かれは別の列・子のない骨は 7cm 先）。値は Unity の座標
+	const std::string vrm0 = R"({"asset":{"version":"2.0"},)" + mesh + R"("nodes":[
+		{"name":"Root","children":[1,5]},
+		{"name":"Skirt","translation":[0,1,0],"children":[2,3]},
+		{"name":"SkirtA","translation":[0.1,-0.1,0]},
+		{"name":"SkirtB","translation":[-0.1,-0.1,0],"children":[4]},
+		{"name":"SkirtB2","translation":[0,-0.1,0]},
+		{"name":"Leg","translation":[0,0.5,0]},{"mesh":0}],
+		"extensions":{"VRM":{"secondaryAnimation":{
+			"boneGroups":[{"comment":"Skirt","stiffiness":2,"gravityPower":0.1,"gravityDir":{"x":0,"y":-1,"z":0.5},
+				"dragForce":0.7,"hitRadius":0.03,"center":-1,"bones":[1],"colliderGroups":[0]}],
+			"colliderGroups":[{"node":5,"colliders":[{"offset":{"x":0.1,"y":0.2,"z":0.3},"radius":0.05}]}]}}}})";
+	GltfModelData data0;
+	CHECK(ParseText(vrm0, data0, error));
+	const SpringBoneData& springs0 = data0.springBones;
+	CHECK(springs0.chains.size() == 2);
+	CHECK(springs0.colliders.size() == 1);
+	if (springs0.chains.size() == 2 && springs0.colliders.size() == 1) {
+		CHECK(springs0.chains[0].joints.size() == 2 && springs0.chains[0].joints[0].node == 1 && springs0.chains[0].joints[1].node == 2);
+		CHECK(springs0.chains[0].tailNode == -1); // 子のない骨の先は、計算のときに 7cm 先にする
+		CHECK(springs0.chains[1].joints.size() == 2 && springs0.chains[1].joints[0].node == 3 && springs0.chains[1].joints[1].node == 4);
+		CHECK(springs0.chains[1].colliders.size() == 1);
+		CHECK_NEAR(springs0.chains[0].joints[0].stiffness, 2.0f, 1e-6f); // "stiffiness"（VRM 0.x のつづり）
+		CHECK_NEAR(springs0.chains[0].joints[0].hitRadius, 0.03f, 1e-6f);
+		CHECK(springs0.chains[0].center == -1);
+		// Unity の座標 → glTF（Z を反転）→ このエンジン（VRM 0.x は X を反転）
+		CHECK_NEAR(springs0.colliders[0].offset.x, -0.1f, 1e-6f);
+		CHECK_NEAR(springs0.colliders[0].offset.y, 0.2f, 1e-6f);
+		CHECK_NEAR(springs0.colliders[0].offset.z, -0.3f, 1e-6f);
+		CHECK_NEAR(springs0.chains[0].joints[0].gravityDir.z, -0.5f, 1e-6f);
+	}
+}
+
+TEST_CASE(Gltf_ExpressionsOfVrm1AndVrm0) {
+	// 三角形 1 つ + 表情の形 1 つ（頂点 0 を +Z に 1 動かす）
+	TriangleParts parts = MakeTriangle();
+	const size_t delta = parts.buffer.AddFloats({ 0, 0, 1, 0, 0, 0, 0, 0, 0 });
+	const std::string mesh =
+		"\"buffers\":[{\"byteLength\":" + std::to_string(parts.buffer.Bytes().size()) +
+		",\"uri\":\"data:application/octet-stream;base64," + EncodeBase64(parts.buffer.Bytes()) + "\"}],"
+		"\"bufferViews\":[" + parts.bufferViews + ",{\"buffer\":0,\"byteOffset\":" + std::to_string(delta) + ",\"byteLength\":36}],"
+		"\"accessors\":[" + parts.accessors + ",{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],"
+		"\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1,\"targets\":[{\"POSITION\":2}]}]}],"
+		"\"nodes\":[{\"name\":\"Face\",\"mesh\":0}],";
+	// VRM 1.0: 表情は node と、形の番号で指定する
+	const std::string vrm1 = R"({"asset":{"version":"2.0"},)" + mesh + R"("extensions":{"VRMC_vrm":{"expressions":{
+		"preset":{"happy":{"morphTargetBinds":[{"node":0,"index":0,"weight":0.5}],"overrideBlink":"block"},
+			"blink":{"isBinary":true,"morphTargetBinds":[{"node":0,"index":0,"weight":1}]}},
+		"custom":{"wink":{"morphTargetBinds":[{"node":5,"index":0,"weight":1}]}}}}}})";
+	GltfModelData data;
+	std::string error;
+	CHECK(ParseText(vrm1, data, error));
+	CHECK(data.primitives.size() == 1);
+	if (data.primitives.size() == 1) {
+		const GltfPrimitive& primitive = data.primitives[0];
+		CHECK(primitive.meshIndex == 0);
+		CHECK(primitive.morphTargets.size() == 1);
+		if (primitive.morphTargets.size() == 1 && primitive.morphTargets[0].positions.size() == 3) {
+			CHECK_NEAR(primitive.morphTargets[0].positions[0].z, -1.0f, 1e-6f); // 位置と同じく Z を反転
+			CHECK_NEAR(primitive.morphTargets[0].positions[1].z, 0.0f, 1e-6f);
+		}
+	}
+	CHECK(data.expressions.size() == 3);
+	if (data.expressions.size() == 3) {
+		CHECK(data.expressions[0].name == "happy" || data.expressions[1].name == "happy");
+		for (const GltfExpression& expression : data.expressions) {
+			if (expression.name == "happy") {
+				CHECK(expression.blocksBlink);
+				CHECK(!expression.isBinary);
+				CHECK(expression.binds.size() == 1 && expression.binds[0].mesh == 0 && expression.binds[0].index == 0);
+				CHECK(expression.binds.size() == 1 && std::fabs(expression.binds[0].weight - 0.5f) < 1e-6f);
+			} else if (expression.name == "blink") {
+				CHECK(expression.isBinary);
+			} else {
+				CHECK(expression.name == "wink");
+				CHECK(expression.binds.empty()); // ないノードは使わない
+			}
+		}
+	}
+
+	// VRM 0.x: blendShapeMaster（名前は VRM 1.0 の名前に直し、重みは 0〜100 → 0〜1）
+	const std::string vrm0 = R"({"asset":{"version":"2.0"},)" + mesh + R"("extensions":{"VRM":{"blendShapeMaster":{"blendShapeGroups":[
+		{"name":"Joy","presetName":"joy","binds":[{"mesh":0,"index":0,"weight":100}]},
+		{"name":"A","presetName":"a","binds":[{"mesh":0,"index":0,"weight":50}]},
+		{"name":"Smile2","presetName":"unknown","binds":[]}]}}}})";
+	GltfModelData data0;
+	CHECK(ParseText(vrm0, data0, error));
+	CHECK(data0.expressions.size() == 3);
+	if (data0.expressions.size() == 3) {
+		CHECK(data0.expressions[0].name == "happy");
+		CHECK(data0.expressions[1].name == "aa");
+		CHECK(data0.expressions[1].binds.size() == 1 && std::fabs(data0.expressions[1].binds[0].weight - 0.5f) < 1e-6f);
+		CHECK(data0.expressions[2].name == "Smile2"); // 決まった名前でないものは、付けた名前のまま
+	}
 }

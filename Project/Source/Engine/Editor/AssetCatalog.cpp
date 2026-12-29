@@ -26,8 +26,33 @@ AssetKind KindOf(const std::filesystem::path& path) {
 		return AssetKind::kFolder;
 	}
 	const std::string extension = LowerExtension(path);
+	// 「Animation」フォルダの中の .glb / .gltf は、アニメーション（Quaternius などの、動きだけのファイル）
+	if (extension == ".gltf" || extension == ".glb") {
+		for (const std::filesystem::path& part : path.parent_path()) {
+			std::string folder = ToPathString(part);
+			for (char& c : folder) {
+				c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+			}
+			if (folder == "animation" || folder == "animations") {
+				return AssetKind::kAnimation;
+			}
+		}
+	}
 	if (extension == ".obj" || extension == ".gltf" || extension == ".glb" || extension == ".vrm") {
 		return AssetKind::kModel;
+	}
+	if (extension == ".vrma") {
+		return AssetKind::kAnimation;
+	}
+	// 「名前.controller.json」は、アニメーションの切り替えの設定（ほかの .json より先に見る）
+	if (extension == ".json") {
+		std::string stem = ToPathString(path.stem());
+		for (char& c : stem) {
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		}
+		if (stem.size() > 11 && stem.compare(stem.size() - 11, 11, ".controller") == 0) {
+			return AssetKind::kAnimationController;
+		}
 	}
 	if (extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".bmp" || extension == ".dds") {
 		return AssetKind::kTexture;
@@ -49,6 +74,8 @@ const char* KindName(AssetKind kind) {
 	case AssetKind::kAny: return "すべて";
 	case AssetKind::kFolder: return "フォルダ";
 	case AssetKind::kModel: return "モデル";
+	case AssetKind::kAnimation: return "アニメーション";
+	case AssetKind::kAnimationController: return "アニメーションの切り替え";
 	case AssetKind::kTexture: return "画像";
 	case AssetKind::kSound: return "音";
 	case AssetKind::kJson: return "データ";
@@ -61,6 +88,8 @@ const char* KindBadge(AssetKind kind) {
 	switch (kind) {
 	case AssetKind::kFolder: return "DIR";
 	case AssetKind::kModel: return "3D";
+	case AssetKind::kAnimation: return "ANIM";
+	case AssetKind::kAnimationController: return "CTRL";
 	case AssetKind::kTexture: return "IMG";
 	case AssetKind::kSound: return "SND";
 	case AssetKind::kJson: return "JSON";

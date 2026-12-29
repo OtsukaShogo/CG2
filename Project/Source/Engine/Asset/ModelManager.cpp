@@ -17,6 +17,7 @@ void ModelManager::Initialize(AssetFactory* factory) {
 void ModelManager::Finalize() {
 	models_.clear();
 	primitives_ = {};
+	animationSets_.clear();
 	factory_ = nullptr;
 }
 
@@ -35,6 +36,23 @@ std::shared_ptr<Model> ModelManager::LoadModel(const std::string& filePath) {
 	std::shared_ptr<Model> model = factory_->CreateModel(directoryPath, filename);
 	models_[key] = model;
 	return model;
+}
+
+std::shared_ptr<const AnimationSet> ModelManager::LoadAnimationSet(const std::string& filePath) {
+	const std::wstring key = MakeAssetKey(filePath);
+	if (auto it = animationSets_.find(key); it != animationSets_.end()) {
+		return it->second;
+	}
+	auto set = std::make_shared<AnimationSet>();
+	std::string error;
+	if (!Engine::LoadAnimationSet(filePath, *set, error)) {
+		DebugUtil::Log("[ModelManager] アニメーションを読み込めませんでした: " + filePath + "（" + error + "）\n");
+		animationSets_[key] = nullptr; // 何度も読み直さない
+		return nullptr;
+	}
+	DebugUtil::Log("[ModelManager] アニメーションを読み込みました: " + filePath + "（" + std::to_string(set->clips.size()) + " 個、人型の骨 " + std::to_string(set->humanBones.size()) + "）\n");
+	animationSets_[key] = set;
+	return set;
 }
 
 std::shared_ptr<Model> ModelManager::FindModel(const std::string& filePath) {

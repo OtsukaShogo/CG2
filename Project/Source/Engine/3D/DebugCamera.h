@@ -70,9 +70,9 @@ private:
 	Camera camera_;
 
 	static constexpr float kRotateSpeed = 0.005f;
-	static constexpr float kZoomSpeed   = 0.01f;
+	static constexpr float kZoomSpeed   = 0.0025f; // ホイール 1 目盛り（120）で 0.3m
 	static constexpr float kPanSpeed    = 0.01f;
-	static constexpr float kMoveSpeed   = 0.1f;
+	static constexpr float kMoveSpeed   = 0.03f;   // WASD: 1 フレームで 3cm（1 秒で 1.8m）
 };
 
 } // namespace Engine

@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "Animation/AnimationClip.h"
+#include "Animation/SpringBoneData.h"
 #include "Graphics/PrimitiveMesh.h"
 #include "Math/Matrix4x4.h"
 #include "Math/Quaternion.h"
@@ -35,6 +37,15 @@ struct GltfImage {
 /// <summary>
 /// glTF のマテリアル（このエンジンで使う項目だけ）
 /// </summary>
+/// <summary>
+/// MToon の輪郭線の太さの決め方
+/// </summary>
+enum class GltfOutlineMode {
+	kNone,   //!< 輪郭線なし
+	kWorld,  //!< 太さはメートル（遠くのものほど細く見える）
+	kScreen, //!< 太さは画面の高さに対する割合（遠くても同じ太さ）
+};
+
 struct GltfMaterial {
 	std::string name;
 	Vector4 baseColor = { 1.0f, 1.0f, 1.0f, 1.0f }; //!< 基本の色（テクスチャの色に掛ける。リニアの値）
@@ -51,6 +62,12 @@ struct GltfMaterial {
 	bool shadeUsesTexture = true;                  //!< 影の色に、基本の色のテクスチャを掛けるか
 	float toonShadeMin = 0.0f;                     //!< 光の当たり方（-1〜1）がこれ以下なら、すべて影の色
 	float toonShadeMax = 0.1f;                     //!< 光の当たり方がこれ以上なら、すべて明るい色（間はなめらかにつなぐ）
+
+	// ---- MToon の輪郭線 ----
+	GltfOutlineMode outlineMode = GltfOutlineMode::kNone; //!< 輪郭線の太さの決め方（なしなら、輪郭線を描かない）
+	float outlineWidth = 0.0f;                     //!< 太さ（kWorld: メートル、kScreen: 画面の高さに対する割合）
+	Vector3 outlineColor = { 0.0f, 0.0f, 0.0f };   //!< 色（リニアの値。輪郭線が「なし」のモデルでも、書いてあれば読む）
+	float outlineLightingMix = 1.0f;               //!< 光の色を、どれだけ輪郭線の色に掛けるか（0〜1）
 };
 
 /// <summary>
@@ -67,6 +84,7 @@ struct GltfNode {
 	Matrix4x4 worldMatrix = MakeIdentity4x4(); //!< モデルの原点から見た変換（読み込んだときの姿勢）
 	int32_t mesh = -1;              //!< このノードに付いているメッシュの番号（なければ -1）
 	int32_t skin = -1;              //!< このノードのメッシュが使うスキンの番号（なければ -1）
+	bool hasMatrix = false;         //!< ファイルに matrix で書かれていた（translate・rotate・scale は使わない。アニメーションで動かさない）
 };
 
 /// <summary>
@@ -80,6 +98,38 @@ struct GltfSkin {
 };
 
 /// <summary>
+/// 人型の骨の対応（VRM・VRMA の humanoid）。name は VRM 1.0 の名前（"hips"・"leftUpperArm" など。VRM 0.x の名前も直したもの）
+/// </summary>
+struct GltfHumanBone {
+	std::string name;
+	int32_t node = -1;
+};
+
+/// <summary>
+/// 表情の形（モーフターゲット）。頂点ごとの、位置と法線の差（GltfPrimitive の頂点と同じ並び。なければ空）
+/// </summary>
+struct GltfMorphTarget {
+	std::vector<Vector3> positions;
+	std::vector<Vector3> normals;
+};
+
+/// <summary>
+/// 表情（VRM の expression。VRM 0.x の名前も VRM 1.0 の名前（happy・aa・blink など）に直したもの）
+/// </summary>
+struct GltfExpression {
+	struct Bind {
+		int32_t mesh = -1;   //!< glTF のメッシュの番号
+		int32_t index = -1;  //!< そのメッシュの、表情の形の番号
+		float weight = 1.0f; //!< 0〜1
+	};
+	std::string name;
+	bool isBinary = false;    //!< 0.5 を境に、0 か 1 にする
+	bool blocksBlink = false; //!< この表情の間は、まばたきしない（VRM 1.0 の overrideBlink: block）
+	bool blocksMouth = false; //!< この表情の間は、口の形（aa など）を使わない（overrideMouth: block）
+	std::vector<Bind> binds;
+};
+
+/// <summary>
 /// 描画の単位（glTF のメッシュの中の、1つの primitive）。1つのマテリアルで描く
 /// </summary>
 struct GltfPrimitive {
@@ -90,6 +140,8 @@ struct GltfPrimitive {
 	int32_t skin = -1;    //!< スキンの番号（スキンなしは -1）
 	std::vector<std::array<uint16_t, 4>> joints; //!< 頂点ごとの骨の番号（スキンありのときだけ。mesh.vertices と同じ数）
 	std::vector<Vector4> weights;                //!< 頂点ごとの骨の重み（同上。合計 1 になるように直したもの）
+	int32_t meshIndex = -1;                      //!< glTF のメッシュの番号（表情の対応に使う）
+	std::vector<GltfMorphTarget> morphTargets;   //!< 表情の形（メッシュの targets と同じ並び）
 };
 
 /// <summary>
@@ -101,6 +153,10 @@ struct GltfModelData {
 	std::vector<GltfImage> images;
 	std::vector<GltfNode> nodes;
 	std::vector<GltfSkin> skins;
+	std::vector<AnimationClip> animations; //!< アニメーション（このエンジンの座標に直したもの）
+	std::vector<GltfHumanBone> humanBones; //!< 人型の骨の対応（VRM・VRMA のときだけ）
+	SpringBoneData springBones;            //!< 揺れもの（VRM のときだけ。髪・スカート・胸など）
+	std::vector<GltfExpression> expressions; //!< 表情（VRM のときだけ）
 	int32_t vrmVersion = 0;            //!< 0: VRM ではない、1: VRM 0.x、2: VRM 1.0
 	std::vector<std::string> warnings; //!< 読めたが、使えなかったもの（対応していない機能など）
 

@@ -73,7 +73,14 @@ public:
     /// <returns>現在のバックバッファのRTVハンドル</returns>
     D3D12_CPU_DESCRIPTOR_HANDLE GetCurrentRTVHandle() const { return rtvHandles_[backBufferIndex_]; }
 
+    /// <summary>
+    /// 現在のバックバッファのリソースを取得する（MSAA で描いたものを、写すとき用）
+    /// </summary>
+    ID3D12Resource* GetCurrentResource() const { return swapChainResources_[backBufferIndex_].Get(); }
+
 private:
+    // 色の範囲（SDR の sRGB）を、スワップチェーンに設定する（作ったとき・大きさを変えたとき）
+    void ApplyColorSpace();
     // バックバッファを取り出し、RTVを作る（作ったときと、大きさを変えたとき）
     void CreateRenderTargets(ID3D12Device* device);
 

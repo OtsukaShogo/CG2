@@ -73,6 +73,7 @@ public:
 	/// 既定は false（常に手前に描く）。フレームの最初に false へ戻る
 	/// </summary>
 	void SetDepthTest(bool enable) { depthTest_ = enable; }
+	[[nodiscard]] bool IsDepthTest() const { return depthTest_; }
 
 	/// <summary>
 	/// 線を1本追加する

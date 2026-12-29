@@ -209,7 +209,9 @@ void EditorManager::Initialize([[maybe_unused]] DirectXCommon* dxCommon, [[maybe
 		ImGui::Separator();
 		DrawEditMenuItems();
 	});
-	sceneTexture_.Initialize(dxCommon->GetDevice(), srvManager, width, height, Vector4{ 0.0f, 0.0f, 0.0f, 1.0f }); // 画面のクリア色と同じ
+	gameAspect_ = static_cast<float>(width) / static_cast<float>(height);
+	sceneTexture_.Initialize(dxCommon->GetDevice(), srvManager, width, height, Vector4{ 0.0f, 0.0f, 0.0f, 1.0f }, // 画面のクリア色と同じ
+		dxCommon->GetSampleCount()); // MSAA の数は、画面（パイプライン）と同じ
 #endif
 }
 
@@ -222,6 +224,9 @@ EditorManager::~EditorManager() {
 void EditorManager::InitializeAssets([[maybe_unused]] TextureManager* textureManager, [[maybe_unused]] AudioManager* audio) {
 #ifdef USE_IMGUI
 	content_.Initialize(textureManager, audio);
+	// アニメーションの切り替え: ダブルクリックで、編集のウィンドウで開く。何もないところの右クリックで、新しく作る
+	content_.SetOpenHandler(AssetKind::kAnimationController, [this](const std::string& path) { controllerEditor_.Open(path); });
+	content_.AddCreateMenuItem("新しいアニメーションの切り替え", [this](const std::string& folder) { return controllerEditor_.CreateNew(folder); });
 #endif
 }
 
@@ -252,6 +257,14 @@ void EditorManager::SetEnabled(bool enabled) {
 void EditorManager::SetPaused(bool paused) {
 	paused_ = paused;
 	stepRequested_ = false;
+	if (!paused) {
+		stopped_ = false; // 再生した
+	}
+}
+
+void EditorManager::StopAtStart() {
+	SetPaused(true);
+	stopped_ = true;
 }
 
 bool EditorManager::ConsumeRestartRequest() {
@@ -263,6 +276,9 @@ bool EditorManager::ConsumeRestartRequest() {
 bool EditorManager::ConsumeStepRequest() {
 	const bool requested = stepRequested_ && IsPaused();
 	stepRequested_ = false;
+	if (requested) {
+		stopped_ = false; // 1コマ進めた（もう最初の状態ではない）
+	}
 	return requested;
 }
 
@@ -307,7 +323,7 @@ void EditorManager::BeginFrame() {
 		SetPaused(!paused_);
 	}
 	if (enabled_ && ImGui::IsKeyChordPressed(ImGuiMod_Shift | ImGuiKey_F5)) {
-		SetPaused(true);
+		StopAtStart();
 		restartRequested_ = true;
 	}
 	if (enabled_ && paused_ && ImGui::IsKeyPressed(ImGuiKey_F6, true)) {
@@ -315,12 +331,22 @@ void EditorManager::BeginFrame() {
 	}
 	// Ctrl+Z で元に戻す、Ctrl+Y / Ctrl+Shift+Z でやり直す（入力欄に文字を入れている間は、入力欄の方が使う）
 	if (enabled_ && !ImGui::GetIO().WantTextInput) {
+		// アニメーションの切り替えのウィンドウを選んでいる間は、そのウィンドウの変更を戻す
+		const bool controllerFocused = controllerEditor_.IsFocused();
 		if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_Repeat, ImGuiKeyOwner_Any)) {
-			outliner_.Undo();
+			if (controllerFocused) {
+				controllerEditor_.Undo();
+			} else {
+				outliner_.Undo();
+			}
 		}
 		if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_Repeat, ImGuiKeyOwner_Any) ||
 			ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, ImGuiInputFlags_Repeat, ImGuiKeyOwner_Any)) {
-			outliner_.Redo();
+			if (controllerFocused) {
+				controllerEditor_.Redo();
+			} else {
+				outliner_.Redo();
+			}
 		}
 	}
 
@@ -393,11 +419,19 @@ void EditorManager::DrawMenuBar() {
 			resetLayoutRequested_ = true; // 次のフレームの最初に、既定の配置に戻す
 		}
 		ImGui::Separator();
-		if (ImGui::MenuItem("保存（上書き・置いた物）", "Ctrl+S", false, HasUnsavedChanges())) {
+		if (ImGui::MenuItem("保存（上書き・置いた物・アニメーションの切り替え・揺れもの）", "Ctrl+S", false, HasUnsavedChanges())) {
 			SaveAll();
 		}
-		if (ImGui::MenuItem("上書きを読み直す")) {
-			outliner_.ReloadOverrides();
+		if (ImGui::MenuItem("保存した状態に戻す（上書き・置いた物）")) {
+			if (GetRevertTargets().empty()) {
+				RevertToSaved(); // 捨てる変更がない: ファイルから読み直すだけ
+			} else {
+				revertPopupRequested_ = true; // 次のフレームで、確かめる
+			}
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("保存していない、詳細パネルの上書きと置いた物の変更を捨てて、保存したファイルから読み直す\n"
+				"（今のシーンは作り直して、止まった状態から始める。アニメーションの切り替えは、そのウィンドウの「リセット」で戻す）");
 		}
 		ImGui::EndMenu();
 	}
@@ -429,11 +463,22 @@ void EditorManager::DrawMenuBar() {
 		if (ImGui::MenuItem("エディタカメラをリセット")) {
 			ResetEditorCamera();
 		}
+		ImGui::Separator();
+		bool controllerOpen = controllerEditor_.IsOpen();
+		if (ImGui::MenuItem("アニメーションの切り替え", nullptr, &controllerOpen)) {
+			controllerEditor_.SetOpen(controllerOpen);
+		}
+		bool springOpen = springEditor_.IsOpen();
+		if (ImGui::MenuItem("揺れものの設定", nullptr, &springOpen)) {
+			springEditor_.SetOpen(springOpen);
+		}
 		ImGui::EndMenu();
 	}
+	DrawUnsavedIndicator();
 	ImGui::EndMainMenuBar();
 	DrawNewScenePopup(); // メニューの外で（メニューの中で開くと、閉じたときに一緒に消えるため）
 	DrawManageScenesPopup();
+	DrawRevertPopup();
 #endif
 }
 
@@ -450,6 +495,8 @@ void EditorManager::DrawUI() {
 	log_.Draw();
 	stats_.Draw();
 	content_.Draw();
+	controllerEditor_.Draw(placement_);
+	springEditor_.Draw(placement_);
 	DrawPlacementMarkers();
 	DrawSelectionBounds();
 
@@ -568,18 +615,23 @@ void EditorManager::DrawViewport() {
 	}
 	const bool editorCamera = cameraMgr_->IsDebugCamera();
 
-	// シーンの画像を、縦横比を保ったまま、残りの領域の中央に、できるだけ大きく表示する
+	// シーンの画像を、ゲームの縦横比を保ったまま、残りの領域の中央に、できるだけ大きく表示する。
+	// シーンは、表示する大きさ（ピクセル）そのままで描く（拡大して表示すると、ぼやけて解像度が下がって見えるため）
 	const ImVec2 avail = ImGui::GetContentRegionAvail();
-	const float textureWidth = static_cast<float>(sceneTexture_.GetWidth());
-	const float textureHeight = static_cast<float>(sceneTexture_.GetHeight());
-	const float scale = (std::min)(avail.x / textureWidth, avail.y / textureHeight);
-	if (scale <= 0.0f) {
+	const float scale = (std::min)(avail.x / gameAspect_, avail.y);
+	if (scale < 1.0f) {
 		ResetViewportState();
 		gizmoActive_ = false;
 		ImGui::End();
 		return;
 	}
-	const ImVec2 imageSize(textureWidth * scale, textureHeight * scale);
+	const ImVec2 imageSize(std::floor(gameAspect_ * scale), std::floor(scale));
+	{
+		const ImVec2 framebufferScale = ImGui::GetIO().DisplayFramebufferScale; // 画面の拡大率（ふつうは 1）
+		constexpr float kMaxSize = 4096.0f; // とても大きな画面でも、これより大きくしない
+		requestedSceneWidth_ = static_cast<uint32_t>(std::clamp(imageSize.x * framebufferScale.x, 16.0f, kMaxSize));
+		requestedSceneHeight_ = static_cast<uint32_t>(std::clamp(imageSize.y * framebufferScale.y, 16.0f, kMaxSize));
+	}
 	const ImVec2 cursor = ImGui::GetCursorPos();
 	ImGui::SetCursorPos(ImVec2(cursor.x + (avail.x - imageSize.x) * 0.5f, cursor.y + (avail.y - imageSize.y) * 0.5f));
 	ImGui::Image(ImTextureRef(static_cast<ImTextureID>(sceneTexture_.GetSrvGpuHandle().ptr)), imageSize);
@@ -757,7 +809,7 @@ void EditorManager::DrawPlayControls() {
 	ImGui::EndDisabled();
 	ImGui::SameLine(0.0f, 4.0f);
 	if (IconButton("##Stop", ToolIcon::kStop, false)) {
-		SetPaused(true);
+		StopAtStart();
 		restartRequested_ = true;
 	}
 	if (ImGui::IsItemHovered()) {
@@ -768,8 +820,8 @@ void EditorManager::DrawPlayControls() {
 
 void EditorManager::DrawPausedOverlay([[maybe_unused]] float x, [[maybe_unused]] float y) {
 #ifdef USE_IMGUI
-	// ビューポートの左上に「一時停止中」と出す
-	const char* text = "一時停止中";
+	// ビューポートの左上に「停止中」（最初の状態のまま）か「一時停止中」と出す
+	const char* text = stopped_ ? "停止中（F5 で再生）" : "一時停止中";
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
 	const ImVec2 padding(8.0f, 4.0f);
 	const ImVec2 textSize = ImGui::CalcTextSize(text);
@@ -1093,10 +1145,148 @@ void EditorManager::SaveAll() {
 	if (placement_ != nullptr) {
 		placement_->Save();
 	}
+	if (controllerEditor_.HasUnsavedChanges()) {
+		(void)controllerEditor_.Save();
+	}
+	if (springEditor_.HasUnsavedChanges()) {
+		(void)springEditor_.Save();
+	}
+}
+
+void EditorManager::OpenSpringBoneEditor([[maybe_unused]] const std::string& modelPath) {
+#ifdef USE_IMGUI
+	SetEnabled(true);
+	springEditor_.Open(modelPath);
+#endif
+}
+
+void EditorManager::AddUnsavedChangesSource(const std::string& label, std::function<bool()> hasUnsavedChanges) {
+	unsavedSources_.push_back({ label, std::move(hasUnsavedChanges) });
+}
+
+std::vector<std::string> EditorManager::GetRevertTargets() const {
+	std::vector<std::string> targets;
+	if (outliner_.HasUnsavedChanges()) {
+		targets.emplace_back("詳細パネルの上書き");
+	}
+	if (placement_ != nullptr && placement_->HasUnsavedChanges()) {
+		targets.emplace_back("置いた物（" + placement_->GetSceneName() + "）");
+	}
+	if (sceneManager_ != nullptr) {
+		for (const std::string& name : sceneManager_->GetOtherUnsavedPlacementScenes()) {
+			targets.emplace_back("置いた物（" + name + "）");
+		}
+	}
+	return targets;
+}
+
+void EditorManager::RevertToSaved() {
+	outliner_.ReloadOverrides(); // 上書き: すべてのシーンの分を、ファイルから読み直す
+	if (sceneManager_ != nullptr) {
+		sceneManager_->DiscardUnsavedPlacements(); // 置いた物: 保存していない分を捨てる
+	}
+	// 今のシーンを作り直す（置いた物を、保存したファイルから作る）。止まった状態から始める
+	StopAtStart();
+	restartRequested_ = true;
+	DebugUtil::Log("[Editor] 保存した状態に戻しました（上書き・置いた物）\n");
+}
+
+void EditorManager::DrawRevertPopup() {
+#ifdef USE_IMGUI
+	constexpr const char* kPopupName = "保存した状態に戻す###RevertToSaved";
+	if (revertPopupRequested_) {
+		ImGui::OpenPopup(kPopupName);
+		revertPopupRequested_ = false;
+	}
+	if (!ImGui::BeginPopupModal(kPopupName, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+		return;
+	}
+	ImGui::TextUnformatted("保存していない、次の変更を捨てて、保存した状態に戻しますか？（元に戻せません）");
+	for (const std::string& target : GetRevertTargets()) {
+		ImGui::BulletText("%s", target.c_str());
+	}
+	ImGui::TextDisabled("今のシーンは作り直して、止まった状態から始めます");
+	ImGui::Spacing();
+	if (ImGui::Button("戻す")) {
+		RevertToSaved();
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("やめる") || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndPopup();
+#endif
+}
+
+void EditorManager::DrawUnsavedIndicator() {
+#ifdef USE_IMGUI
+	// 何に、保存していない変更があるか
+	std::vector<std::string> labels;
+	if (outliner_.HasUnsavedChanges()) {
+		labels.emplace_back("詳細パネルの上書き");
+	}
+	if (placement_ != nullptr && placement_->HasUnsavedChanges()) {
+		labels.emplace_back("置いた物（" + placement_->GetSceneName() + "）");
+	}
+	if (controllerEditor_.HasUnsavedChanges()) {
+		labels.emplace_back("アニメーションの切り替え（" + AssetCatalog::FileNameOf(controllerEditor_.GetPath()) + "）");
+	}
+	if (springEditor_.HasUnsavedChanges()) {
+		labels.emplace_back("揺れものの設定（" + AssetCatalog::FileNameOf(springEditor_.GetProfilePath()) + "）");
+	}
+	bool onlyCtrlS = true; // Ctrl+S で、すべて保存できるか
+	if (sceneManager_ != nullptr) {
+		for (const std::string& name : sceneManager_->GetOtherUnsavedPlacementScenes()) {
+			labels.push_back("置いた物（" + name + "。そのシーンを開いて保存）");
+			onlyCtrlS = false;
+		}
+	}
+	for (const UnsavedSource& source : unsavedSources_) {
+		if (source.hasUnsavedChanges && source.hasUnsavedChanges()) {
+			labels.push_back(source.label + "（その画面で保存）");
+			onlyCtrlS = false;
+		}
+	}
+	if (labels.empty()) {
+		return;
+	}
+	// メニューバーの、最後のメニュー（表示）のすぐ右に出す
+	const char* text = "(未保存の変更があります)";
+	ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x);
+	ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.35f, 1.0f), "%s", text);
+	if (ImGui::IsItemHovered()) {
+		std::string tooltip = "保存していない変更:\n";
+		for (const std::string& label : labels) {
+			tooltip += "  ・" + label + "\n";
+		}
+		tooltip += onlyCtrlS ? "Ctrl+S で、すべて保存します" : "Ctrl+S で、エディタの分を保存します";
+		ImGui::SetTooltip("%s", tooltip.c_str());
+	}
+#endif
+}
+
+void EditorManager::OpenAnimationController([[maybe_unused]] const std::string& path, [[maybe_unused]] const std::string& previewModel) {
+#ifdef USE_IMGUI
+	SetEnabled(true);
+	controllerEditor_.Open(path, previewModel);
+#endif
 }
 
 bool EditorManager::HasUnsavedChanges() const {
-	return outliner_.HasUnsavedChanges() || (placement_ != nullptr && placement_->HasUnsavedChanges());
+	if (outliner_.HasUnsavedChanges() || (placement_ != nullptr && placement_->HasUnsavedChanges()) || controllerEditor_.HasUnsavedChanges() ||
+		springEditor_.HasUnsavedChanges()) {
+		return true;
+	}
+	if (sceneManager_ != nullptr && !sceneManager_->GetOtherUnsavedPlacementScenes().empty()) {
+		return true;
+	}
+	for (const UnsavedSource& source : unsavedSources_) {
+		if (source.hasUnsavedChanges && source.hasUnsavedChanges()) {
+			return true;
+		}
+	}
+	return false;
 }
 
 void EditorManager::PickInViewport([[maybe_unused]] float x, [[maybe_unused]] float y, [[maybe_unused]] float width, [[maybe_unused]] float height) {
@@ -1167,7 +1357,14 @@ void EditorManager::CheckViewportDocked() {
 void EditorManager::BeginSceneRender([[maybe_unused]] ID3D12GraphicsCommandList* commandList) {
 #ifdef USE_IMGUI
 	if (IsEnabled()) {
+		// ビューポートの大きさが変わったら、シーンを描くテクスチャも、その大きさに作り直す（前のものを GPU が使い終わってから）
+		if (requestedSceneWidth_ > 0 && requestedSceneHeight_ > 0 &&
+			(requestedSceneWidth_ != sceneTexture_.GetWidth() || requestedSceneHeight_ != sceneTexture_.GetHeight())) {
+			dxCommon_->WaitIdle();
+			sceneTexture_.Resize(requestedSceneWidth_, requestedSceneHeight_);
+		}
 		sceneTexture_.BeginRender(commandList);
+		dxCommon_->SetSceneHeight(static_cast<float>(sceneTexture_.GetHeight()));
 	}
 #endif
 }
@@ -1192,6 +1389,7 @@ void EditorManager::DrawSceneMenu() {
 		const std::string label = sceneManager_->IsDataScene(name) ? name + "（データ）" : name;
 		if (ImGui::MenuItem(label.c_str(), nullptr, name == current)) {
 			sceneManager_->ChangeScene(name);
+			StopAtStart(); // 切り替えたシーンは、止まった状態から始める
 		}
 	}
 	ImGui::Separator();
@@ -1243,6 +1441,7 @@ void EditorManager::DrawNewScenePopup() {
 		if (sceneManager_ != nullptr && sceneManager_->CreateDataScene(name, &newSceneError_)) {
 			DebugUtil::Log("[Editor] 新しいシーンを作りました: " + name + "（置いた物は Ctrl+S で保存）\n");
 			sceneManager_->ChangeScene(name);
+			StopAtStart(); // 作ったシーンも、止まった状態から始める
 			ImGui::CloseCurrentPopup();
 		}
 	}

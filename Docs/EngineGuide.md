@@ -17,7 +17,7 @@
 
 - `Framework`（`Engine/Core/Framework.h`）が、エンジンのすべての機能を持ちます。ゲームは `Framework` を継承した `Game` を作ります。
 - ゲームの画面は、**シーン**（`Engine/Scene/Scene.h` を継承したクラス）の単位で作ります。
-- ゲームの座標は、ウィンドウの大きさによらず **1280 x 720**（`WinApp::kClientWidth / kClientHeight`）です。ウィンドウを大きくしても、16:9 を保って拡大して表示されます。
+- ゲームの座標は、ウィンドウの大きさによらず **1280 x 720**（`WinApp::kClientWidth / kClientHeight`）です。ウィンドウを大きくしても、16:9 を保って拡大して表示されます。座標は同じまま、描く解像度は表示する大きさに合わせるので、最大化・全画面（F11）でもぼやけません（エディタのビューポートも、表示している大きさで描きます）。
 
 ### ビルドの種類
 | 構成 | エディタ（ImGui） | 用途 |
@@ -94,11 +94,113 @@ GetFramework()->GetAudio()->Play(se);
 
 - .mtl のテクスチャは、.mtl のフォルダから探します（ほかでも使う画像は `Resource/` に置き、`map_Kd ../uvChecker.png` のように書く）。
 - 中に入っている画像（GLB・VRM）は、そのままテクスチャになります。別ファイルの画像・`.bin` は、glTF ファイルと同じフォルダから探します。
-- 骨のあるモデルは、読み込んだときの姿勢（VRoid なら T ポーズ）で描きます。アニメーション・表情（モーフ）・揺れもの（SpringBone）は、まだ使いません。
-- VRM の MToon のマテリアルは、トゥーンの陰影で描きます（光の当たり方で、明るい色と、VRM に書かれた影の色を切り替える。境目の位置・なめらかさも VRM の値）。影のテクスチャ（shadeMultiplyTexture）は、基本の色のテクスチャで代わりにします（VRoid では同じもの）。輪郭線（アウトライン）・リムライト・MatCap は、まだ描きません。
+- 骨のあるモデルは、読み込んだときの姿勢（VRoid なら T ポーズ）で描きます。表情（モーフ）は下の「表情」、揺れもの（SpringBone）は下の「揺れもの」を参照。
+- glTF に入っているアニメーションは、`Model::GetAnimations()` / `FindAnimation("Walk")` で取り出せます。`Object3d::GetAnimator()->Play(clip)` で再生し、毎フレーム `UpdateAnimation(deltaTime)` を呼びます（骨のないモデルでは `GetAnimator()` が nullptr）。置いたモデルは、詳細パネルの「Animation」「Play Animation」「Loop」「Animation Speed」「Show Bones」で操作できます。
+- 骨のあるモデルは、GPU で頂点を骨に合わせて動かします（`SkinnedObject3d.VS.hlsl`。1つのスキンに骨は 256 本まで。超える部分は、読み込んだときの姿勢のまま）。「Show Bones」で、骨を Blender と同じ八面体（根元から骨の長さの 1 割のところがいちばん太い。根元と先に小さな球）で表示します。「Bones In Front」をオンにすると、体に隠れずに手前に表示します。
+- **別のファイルのアニメーション（.vrma）**: `Resource/Animation/` に置き、置いたモデルの詳細パネルの「Animation File」へドラッグします（一覧からも選べます）。VRM のモデルなら、人型の骨の名前で対応させ、骨の向きの違いと、腰の高さの違いを直して当てます（リターゲット）。VRM 1.0 も 0.x も使えます。表情・視線の動きは、まだ使いません。
+- **VRM でないアニメーション（.glb / .gltf）**: `Resource/Animation/` の中に置いた .glb / .gltf は、アニメーションとして扱います（コンテンツブラウザで「ANIM」）。Unreal のマネキン・Mixamo の骨の名前なら、人型の骨として VRM のモデルに当てます。`Resource/Animation/Quaternius/UAL1_Standard.glb`（Quaternius の Universal Animation Library。CC0）に、Idle_Loop・Walk_Loop・Jog_Fwd_Loop・Sprint_Loop・Jump など 43 個が入っています（その場で動く版。`_RM` の付いた版は、体が前に進む（ルートモーション））。
+- コードでは `auto set = GetModelManager()->LoadAnimationSet("Resource/Animation/Walk.vrma");` → `object->GetAnimator()->Play(object->GetModel()->GetClipsFor(*set)[0]);` です。
+- **ループのつなぎ目**: 最後と最初の姿勢が違うアニメーション（VRMA のサンプルなど、ループ用に作られていないもの）をループすると、最後の姿勢から最初の姿勢へ 0.3 秒かけて混ぜます（体が一瞬で飛んで、揺れものが大きく揺れるのを防ぐ）。最初と最後が同じアニメーションは混ぜません。置いたモデルの「Loop Blend」（0 で混ぜない）か、`animator->SetLoopBlendTime(秒)` で変えられます。
+- **なめらかな切り替え**: `animator->CrossFade(clip, 0.3f)` で、今の姿勢から 0.3 秒かけて次のアニメーションへ混ぜていきます（`Play` はすぐに切り替え）。
+- **決まった時間のイベント**: `animator->SetEvents({ { 0.5f, "Hit" } })`（Play / CrossFade のあとに）→ その時間を通り過ぎた Update のあと、`animator->GetFiredEvents()` に名前が入ります（ループ・逆再生でも、通り過ぎたものは 1 回ずつ）。
+
+#### 表情（モーフ）
+VRM の表情（VRM 1.0 の `expressions`・VRM 0.x の `blendShapeMaster`）を読みます。名前は VRM 1.0 の名前にそろえます（0.x の joy → happy、sorrow → sad、fun → relaxed、a/i/u/e/o → aa/ih/ou/ee/oh）。
+- 置いたモデルは、詳細パネル「表情」の「Face happy」などで、強さ（0〜1）を決めます（シーンに保存）。「Auto Blink」で、2〜6 秒ごとにまばたきします。モデルにない表情は出ません。
+- コードでは `object->SetExpression("happy", 1.0f)`・`GetExpression`・`ResetExpressions()`。置いた物は `PlacedModel::SetExpression`（毎フレーム、詳細パネルの値で上書きするため、こちらを使う）。
+- VRM の「まばたき・口の形を止める」設定（overrideBlink / overrideMouth が block）のある表情（VRoid の happy など）を強くすると、その分まばたき・口の形は弱まります。isBinary の表情は 0.5 以上で 1、未満で 0 です。
+- 表情を使っている部分だけ、毎フレーム CPU で頂点を作り直して描きます（表情がすべて 0 なら、いつもの描き方）。
+
+#### 揺れもの（髪・スカート・胸など）
+VRM に入っている揺れの設定（スプリングボーン。VRM 1.0 の `VRMC_springBone`・VRM 0.x の `secondaryAnimation`）を読み、アニメーションの後に骨を揺らします。VRoid Studio で書き出したモデルなら、何もしなくても揺れます。
+- 計算: 骨の先を、慣性・硬さ（元の向きに戻る力）・重力で動かし、骨の長さを保ち、当たり判定（頭・体・腕などの球・カプセル）の外に押し出してから、骨を回します。1/60 秒の決まった刻みで計算するので、フレームの時間がばらついても揺れ方は変わりません。一時停止中は止まります。
+- VRoid のモデルは、揺れを「Root（モデルの根元）」から見て計算する設定（center）になっているので、モデル全体を動かしただけでは揺れず、体の動き（アニメーション）で揺れます。
+- **髪・胸・服ごとの設定（モデルのファイルごと）**: 置いたモデルの詳細パネル「揺れもの」の「髪・胸・服ごとの設定（モデルごと）」で、「揺れものの設定」ウィンドウを開きます。分類（髪・胸・服）ごとに、揺らす・硬さ・重力・空気抵抗・当たり判定の大きさ（VRM の値に掛ける倍率）を決めます。「細かく（VRM の名前ごと）」で、Hood・Sleeve などの名前ごとに、分類を選び直したり、さらに倍率を掛けたりできます。
+  - 分類は名前から自動で決めます（"Hair" を含めば髪、"Bust" を含めば胸、ほかは服）。
+  - 保存先は、モデルの隣の `<モデル名>.spring.json`（`Sora.vrm` なら `Sora.spring.json`）。そのモデルを置いたもの・ゲームのコードで出したもの、すべてに効きます。編集した値は、保存する前から揺れ方に出ます。「保存」（Ctrl+S でも）・「リセット」（最後に保存した状態に戻す）。
+  - コードでは `object->GetSpringBones()->SetProfile(GetSpringBoneProfile("Resource/Model/Sora.vrm"))`（置いたモデルは、自動で使う）。
+- 置いた物ごとの倍率（詳細パネル「揺れもの」）: 「Spring Bones」（揺らすか）、「Spring Stiffness / Gravity / Drag」（モデルの設定に、さらに掛ける倍率）、「Show Colliders」（当たり判定を水色で表示。「Bones In Front」で手前に出す）、「揺れを戻す」。
+- コードでは `object->GetSpringBones()`（揺れもののないモデルでは nullptr）→ `GetSettings()` で倍率を変え、`Reset()` で揺れを最初からにします。`object->UpdateAnimation(dt)` の中で揺れも進みます。Animator を直接進めたとき（AnimationController など）は、その後に `object->UpdateSpringBones(dt)` を呼びます。
+
+#### アニメーションの切り替え（`*.controller.json`）
+状態（どのアニメーションか）と、切り替えの条件を、エディタの「アニメーションの切り替え」ウィンドウで作り、置いたモデルの詳細パネルの「Animation Controller」へドラッグします（`Resource/Animation/Sora.controller.json` が例。数字キー 1〜7 で VRMA_01〜07 を再生し、終わったら VRMA_01 に戻る）。設定すると、「Animation File」「Animation」「Loop」「Animation Speed」の代わりに、今の状態・トリガーのボタン・値・キーの割り当てが出ます。
+
+**編集のウィンドウ**
+- 開く: コンテンツブラウザで `.controller.json` をダブルクリック／置いたモデルの詳細パネルの「切り替えを編集」／メニューの「表示 → アニメーションの切り替え」。
+- 新しく作る: コンテンツブラウザの、何もないところを右クリック →「新しいアニメーションの切り替え」（今のフォルダに `NewController.controller.json` ができる）。
+- タブ: **状態**（名前・ファイル（コンテンツブラウザからドラッグ）・アニメーションの名前・ループ・速さ・イベント）、**値**（名前・種類・最初の値）、**切り替え**（元 → 先・切り替えにかける時間・「今のアニメーションが進んでから」・条件）、**キー**（ボタンを押してから割り当てたいキーを押す。一覧からも選べる）。
+- 状態や値の名前を変えると、それを使っている切り替え・キーの名前も変わります。状態を消すと、その状態への・からの切り替えも消えます。
+- **姿勢を確かめる**: 状態の「姿勢を確かめる」をオンにして時間を動かすと、「確かめるモデル」がその時間の姿勢になります（「この時間にイベント」で、その時間にイベントを足せる）。イベントの時間をドラッグしている間も、その姿勢になります。
+- 「保存」（または Ctrl+S）で、ファイルに書きます。保存すると、そのファイルを使っているモデルがすぐに読み直します（最初の状態から始め直す）。外のエディタで書き換えたときも、読み直します。
+- 「リセット」で、保存していない変更を捨てて、最後に保存した状態に戻します（確かめてから戻す。Ctrl+Z で、リセットの前に戻せる）。
+- このウィンドウを選んでいる間の Ctrl+Z / Ctrl+Y は、このウィンドウの変更を戻す・やり直します。
+- まちがい（ない状態への切り替え・同じ名前・条件も exitTime もない切り替え など）は、ウィンドウの上に赤字で出ます。まちがいがあっても保存できますが、直すまでモデルでは使われません（詳細パネルにも理由が出ます）。
+
+**ファイルの形**（手で書いてもよい）
+
+```json
+{
+  "states": [
+    { "name": "Idle", "file": "Resource/Animation/Idle.vrma" },
+    { "name": "Wave", "file": "Resource/Animation/Wave.vrma", "loop": false, "speed": 1.0,
+      "events": [ { "time": 0.5, "name": "Hit" } ] }
+  ],
+  "start": "Idle",
+  "parameters": [
+    { "name": "Wave", "type": "trigger" },
+    { "name": "Speed", "type": "float", "value": 0 },
+    { "name": "Guard", "type": "bool", "value": false }
+  ],
+  "transitions": [
+    { "from": "Idle", "to": "Wave", "fade": 0.2, "conditions": [ { "param": "Wave" } ] },
+    { "from": "Wave", "to": "Idle", "fade": 0.3, "exitTime": 1.0 },
+    { "from": "Any", "to": "Idle", "conditions": [ { "param": "Speed", "op": "<", "value": 0.1 }, { "param": "Guard", "value": false } ] }
+  ],
+  "keys": [ { "key": "Space", "trigger": "Wave" } ]
+}
+```
+
+- `file` が空なら、モデルのファイルに入っているアニメーション。`clip` で名前を選べます（空なら最初のもの）。
+- 値の種類: `trigger`（1 回だけ。切り替えに使われると戻る）・`bool`・`float`。条件の `op` は `>` `<` `>=` `<=` `==` `!=`（書かなければ「トリガーが引かれている／bool がオン」、`"value": false` で「bool がオフ」）。条件は全部そろったときに切り替わります。
+- `exitTime` は、今のアニメーションがその割合（1.0 で最後）まで進んでから切り替える指定です。条件も `exitTime` もない切り替えは、まちがいとして読みません。
+- `from` が `"Any"`（または書かない）なら、どの状態からでも。`"Any"` を先に調べます。今の状態への `"Any"` は切り替えずに、トリガーだけ使います。
+- **値で混ぜる（歩く・走るの混ぜ合わせ）**: 状態に `"blend": { "parameter": "Speed", "clips": [ { "file": ..., "clip": "Walk_Loop", "threshold": 1.5 }, ... ] }` を書くと、数の値（Speed）で、いくつかのアニメーションを混ぜます。値が threshold のとき、そのアニメーションだけになり、間は近い 2 つを、値の近さで混ぜます（threshold の外は、端のもの）。編集のウィンドウでは、状態の「値で混ぜる（ブレンド）」をオンにします。
+  - 長さの違うアニメーションも、進み具合（0〜1）をそろえて進めるので、足の動きがずれません（どれも同じ足から始まるアニメーションにする。Quaternius のものは、そろっています）。1 周の長さも、混ぜる割合で変わります。
+  - 値で混ぜる状態では、イベント・ループのつなぎ目を混ぜる処理・「姿勢を確かめる」は使えません。
+  - 例: `Resource/Animation/Locomotion.controller.json`（Quaternius の Idle_Loop・Walk_Loop・Jog_Fwd_Loop・Sprint_Loop を、Speed 0・1.5・3.5・6 で混ぜる。キー 1 で歩く・2 で軽く走る・3 で全力で走る（押している間）、Space で前転）。置いた VRM のモデルの「Animation Controller」へドラッグして試せます。
+  - コードでは `controller->SetFloat("Speed", speed)`（Animator を直接使うときは `animator->PlayBlend({ { idle, 0.0f }, { walk, 1.5f }, { run, 4.0f } }, speed)` → 毎フレーム `SetBlendParameter(speed)`）。
+- `keys` は、トリガーのほかに、オン・オフ（押している間オン）と数（押している間 `"value"` の値に、なめらかに近づく。離すと最初の値に戻る。2 つ以上押していれば大きいほう）にも割り当てられます。
+- `keys` のキーの名前: `A`〜`Z`・`0`〜`9`・`F1`〜`F12`・`Space`・`Enter`・`Escape`・`Tab`・`Backspace`・`Up` `Down` `Left` `Right`・`LeftShift` などの名前（大文字小文字は区別しない）。
+- まちがいがあると、ログに理由が出ます（見つからないアニメーションも）。イベントは、関数を設定していなければ、ログに「[Animation] 名前: イベント "Hit"」と出ます。
+- ゲームのコードからは:
+
+```cpp
+PlacedModel* sora = FindPlacedObject<PlacedModel>("Sora"); // シーンの中で（名前はエディタで付けたもの）
+if (AnimationController* controller = sora->GetAnimationController()) {
+    controller->SetTrigger("Wave");     // ボタンが押されたら
+    controller->SetFloat("Speed", 2.0f);
+    controller->GetStateName();          // 今の状態
+}
+sora->SetAnimationEventHandler([](const std::string& name) {
+    if (name == "Hit") { /* 音を鳴らす・当たり判定を出す など */ }
+});
+```
+- 置いた物を使わないときは、`LoadAnimationController(path, definition, error)` で読み、`AnimationController::Setup(definition, object->GetAnimator(), resolver)` → 毎フレーム `Update(deltaTime)`（`object->UpdateAnimation` の代わり）です。
+- VRM の MToon のマテリアルは、トゥーンの陰影で描きます（光の当たり方で、明るい色と、VRM に書かれた影の色を切り替える。境目の位置・なめらかさも VRM の値）。影のテクスチャ（shadeMultiplyTexture）は、基本の色のテクスチャで代わりにします（VRoid では同じもの）。リムライト・MatCap は、まだ描きません。輪郭線は下の「輪郭線と足元の影」。
 - 置いたモデルは、詳細パネルの「Toon Shade Shift」（大きいほど明るい側が広い）と「Toon Shade Color」（影の色に掛ける色）で、影の出方を変えられます。コードでは `Object3d::SetToonShade(shift, color)` です。
 - トゥーンは、光の向きで見た目が大きく変わります。光が真上からだと、人の形の正面は影の色になります。データだけのシーンは、初期の光を「カメラの側の、右上から」にしていて、エディタの「Light」で変えられます（Ctrl+S でシーンごとに保存）。
+- **輪郭線**: モデルを法線の向きに少しふくらませ、裏面だけを輪郭線の色で描きます（背面法）。置いたモデルの詳細パネル「輪郭線と影」の「Outline」で選びます。
+  - 自動（初期値）: VRM に輪郭線の設定があればそのまま、なければ（VRoid Studio のモデルは、輪郭線なしで書き出されることが多い）トゥーンのモデルだけ「すべてに付ける」。
+  - ファイルの設定: VRM の MToon の太さ・色（outlineWidthMode が worldCoordinates ならメートル、screenCoordinates なら画面の高さの割合）。「Outline Width Scale」で太さを何倍にもできます。
+  - すべてに付ける: 半透明の部分・目・顔のパーツ（名前に eye を含むもの、VRoid の「〜_FACE」）以外に、「Outline Width」（メートル。初期値 0.002）で付けます。
+  - 画面で 1.5 ピクセルより細くなる線は、1.5 ピクセルの太さで、そのぶん薄く描きます（遠くの線が途切れ途切れにならないように）。
+  - 「Outline Color」は、モデルの輪郭線の色に掛ける色です。VRM の太さのテクスチャ（場所ごとの太さ）は、まだ使いません。
+  - コードでは `object->SetOutline(Object3d::OutlineMode::kAll, 0.002f)` です（Object3d の初期値は、ファイルの設定）。
+- **足元の影**: 光の向きに、モデルを床の高さへ押しつぶした形を、半透明の黒で描きます（ステンシルで、重なったところも同じ濃さ）。床の高さは、モデルのいちばん下（読み込んだときの姿勢）+「Shadow Height」。「Shadow」「Shadow Opacity」で切り替え・濃さを変えます（置いたモデルは、初期値でオン）。
+  - 平らな床の上にだけ落ちる、簡単な影です（階段・坂・ほかの物の上には、正しく落ちない。モデル自身にも落ちない）。床などを描き終えた後に、まとめて描きます（スプライトを描き始める前と、シーンを描き終えたとき）。
+  - コードでは `object->SetShadow(true, 0.4f)` です。
 - 半透明（BLEND）の部分は、同じモデルの不透明な部分のあとに描きます。
+- **MSAA（ふちのギザギザを減らす）**: シーン（3D・スプライト・パーティクル・デバッグ線）は 4x MSAA で描きます（GPU が対応していなければ、下げるか使わない。起動時のログに「MSAA: 4x」）。数を変えるときは `DirectXCommon::kDesiredSampleCount`。自分でパイプラインを作るときは、`PipelineStateManager::CreateGraphicsPipeline` を使えば、MSAA の数が合います。デバッグ線（選択の箱・骨・当たり判定・グリッドなど）も、ふちをなめらかにして描きます（MSAA なしのときも、線のふちを半透明にしてなめらかにする）。
 - Draco・meshopt で圧縮したファイルは読めません（圧縮なしで書き出す）。テクスチャは PNG・JPEG にする（KTX2・WebP は読めない）。
 - 読めなかったときは、球で代わりにして、ログに理由を出します。読めたときも、部分・三角形・骨の数をログに出します。
 - VRoid Studio のモデルは、1.6m なら 1.6 の高さ（このエンジンの 1 = 1m として）で、足元が原点です。
@@ -197,9 +299,10 @@ PlacedCamera* camera = FindPlacedObject<PlacedCamera>("カメラ"); // 名前と
 |---|---|
 | F2 | エディタとゲーム画面だけを切り替える |
 | F11 / Alt+Enter | 枠なしの全画面 |
-| Ctrl+S | 保存（上書き・置いた物） |
+| Ctrl+S | 保存（上書き・置いた物・アニメーションの切り替え）。保存していない変更があると、メニューバーの右に「(未保存の変更があります)」と出る（カーソルを乗せると、何が未保存か） |
 | Ctrl+Z / Ctrl+Y | 元に戻す / やり直す |
-| F5 / Shift+F5 / F6 | 一時停止・再開 / 停止（シーンを最初から） / 1 コマ送り |
+| メニュー「エディタ → 保存した状態に戻す」 | 保存していない、詳細パネルの上書きと置いた物の変更を捨てて、保存したファイルから読み直す（今のシーンを作り直し、停止中から始める。捨てる変更があるときは、確かめてから） |
+| F5 / Shift+F5 / F6 | 一時停止・再開 / 停止（シーンを最初から） / 1 コマ送り。エディタを起動したとき・メニュー「シーン」で切り替えたときは、停止中（F5 で再生）から始まる |
 | F1 | ゲームカメラ / エディタカメラ |
 | ビューポートの「リセット」 | エディタカメラを初めの位置と向きに戻す（メニュー「表示」にもある） |
 

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "scene": "Test01",
+  "objects": {
+    "Light/DirectionalLight": {
+      "type": "DirectionalLight",
+      "values": {
+        "Color": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "Direction": [
+          -0.2981424,
+          -0.5962848,
+          0.74535596
+        ],
+        "Intensity": 1
+      }
+    }
+  }
+}

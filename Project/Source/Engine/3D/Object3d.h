@@ -1,6 +1,8 @@
 #pragma once
 #include <d3d12.h>
 #include <memory>
+#include <string>
+#include <vector>
 #include "Math/TransformMatrix.h"
 #include "Math/WorldTransform.h"
 #include "Graphics/Material.h"
@@ -9,8 +11,12 @@
 
 namespace Engine {
 
+class Animator;
+class SpringBoneSystem;
 class Model;
 class Object3dCommon;
+struct ModelPart;
+struct Object3dShadowRequest;
 class Camera;
 
 /// <summary>
@@ -49,6 +55,47 @@ public:
 	/// 参照しているモデル
 	/// </summary>
 	[[nodiscard]] const std::shared_ptr<const Model>& GetModel() const { return model_; }
+
+	/// <summary>
+	/// 骨のアニメーション（骨のあるモデル（glTF）のときだけある。ないときは nullptr）。
+	/// 例: object->GetAnimator()->Play(object->GetModel()->FindAnimation("Walk"));
+	/// </summary>
+	[[nodiscard]] Animator* GetAnimator() { return animator_.get(); }
+	[[nodiscard]] const Animator* GetAnimator() const { return animator_.get(); }
+
+	/// <summary>
+	/// 骨のアニメーションを進める（毎フレーム、Draw の前に 1回呼ぶ。骨のないモデルでは、何もしない）。
+	/// </summary>
+	/// <param name="deltaTime">進める時間（秒）</param>
+	void UpdateAnimation(float deltaTime);
+
+	/// <summary>
+	/// 揺れもの（髪・スカート・胸など。VRM のスプリングボーン）を動かす（揺れもののないモデルでは、何もしない）。
+	/// UpdateAnimation の中で呼ぶので、ふつうは呼ばなくてよい。Animator を直接進めたとき（AnimationController など）は、その後に呼ぶ
+	/// </summary>
+	/// <param name="deltaTime">進める時間（秒）</param>
+	void UpdateSpringBones(float deltaTime);
+
+	/// <summary>
+	/// 揺れもの（揺れもののあるモデルのときだけある。ないときは nullptr）。GetSettings で揺れの強さを変えられる
+	/// </summary>
+	[[nodiscard]] SpringBoneSystem* GetSpringBones() { return springBones_.get(); }
+	[[nodiscard]] const SpringBoneSystem* GetSpringBones() const { return springBones_.get(); }
+
+	/// <summary>
+	/// 表情の強さ（0〜1）を決める（VRM の名前: happy・angry・sad・relaxed・surprised・aa・ih・ou・ee・oh・blink など。
+	/// モデルにない表情は、何もしない）。例: object->SetExpression("happy", 1.0f);
+	/// </summary>
+	void SetExpression(const std::string& name, float weight);
+	[[nodiscard]] float GetExpression(const std::string& name) const;
+	/// <summary>
+	/// すべての表情を 0 にする
+	/// </summary>
+	void ResetExpressions();
+	/// <summary>
+	/// 表情があるモデルか
+	/// </summary>
+	[[nodiscard]] bool HasExpressions() const;
 
 public: // エディタ（Inspectable。編集する項目は OnInspect に並べる）
 	[[nodiscard]] const char* GetInspectorTypeName() const override { return "Object3d"; }
@@ -114,6 +161,37 @@ public:
 	[[nodiscard]] const Vector4& GetToonShadeColor() const { return toonShadeColor_; }
 
 	/// <summary>
+	/// 輪郭線の描き方
+	/// </summary>
+	enum class OutlineMode {
+		kFile, //!< モデルのファイル（VRM の MToon）の設定のまま（輪郭線のない部分には描かない）
+		kAll,  //!< 目・顔のパーツ・半透明の部分以外に、決めた太さで描く（VRoid のモデルなど、ファイルでは輪郭線なしのとき）
+		kNone, //!< 描かない
+	};
+	/// <summary>
+	/// 輪郭線の設定。width は kAll のときの太さ（メートル）、widthScale はファイルの太さに掛ける倍率（kFile のとき）、
+	/// color は、モデルの輪郭線の色に掛ける色（白で、モデルのまま）
+	/// </summary>
+	void SetOutline(OutlineMode mode, float width = 0.002f, float widthScale = 1.0f, const Vector4& color = { 1.0f, 1.0f, 1.0f, 1.0f }) {
+		outlineMode_ = mode;
+		outlineWidth_ = width;
+		outlineWidthScale_ = widthScale;
+		outlineColor_ = color;
+	}
+	[[nodiscard]] OutlineMode GetOutlineMode() const { return outlineMode_; }
+
+	/// <summary>
+	/// 足元の影（光の向きに、床へ押しつぶした形を、半透明の黒で描く）。
+	/// 床の高さは、モデルのいちばん下（読み込んだときの姿勢）+ heightOffset。床などを描き終えた後にまとめて描く
+	/// </summary>
+	void SetShadow(bool enabled, float opacity = 0.4f, float heightOffset = 0.0f) {
+		shadowEnabled_ = enabled;
+		shadowOpacity_ = opacity;
+		shadowHeightOffset_ = heightOffset;
+	}
+	[[nodiscard]] bool IsShadowEnabled() const { return shadowEnabled_; }
+
+	/// <summary>
 	/// このオブジェクトを写すカメラを固定する（CameraManager で今のカメラを切り替えても、このカメラで写す）。
 	/// 無効なハンドル（CameraHandle{}）を渡すと、カメラなし（ワールド行列のまま）になる。
 	/// 固定したカメラが削除された場合は、今のカメラで写す。デバッグカメラ使用中（F1）は、デバッグカメラで写す
@@ -143,18 +221,44 @@ public:
 	[[nodiscard]] bool IsFollowingActiveCamera() const { return followActiveCamera_; }
 
 private:
-	// 部分に分かれたモデル（glTF）を、部分ごとのマテリアルで描く
-	void DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers);
+	// モデルに骨があれば Animator を作って骨格を渡し、なければ Animator をなくす
+	void BindAnimator();
+
+	// 部分に分かれたモデル（glTF）を、部分ごとのマテリアルで描く（輪郭線も。影は、描く部分を shadow に入れる）
+	void DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers, Object3dShadowRequest* shadow);
+
+	// この部分に、輪郭線を描くか・太さ（0 なら描かない）・太さの決め方（1 メートル、2 画面の割合）
+	[[nodiscard]] float OutlineWidthOf(const ModelPart& part, float& mode) const;
 
 private:
 	Object3dCommon* common_ = nullptr;   // 共有データ・処理（所有はしない）
 	CameraHandle camera_;                // 固定したカメラ（followActiveCamera_ が false のときだけ使う）
 	bool followActiveCamera_ = true;     // true なら、CameraManager の今のカメラで写す
 	std::shared_ptr<const Model> model_; // 参照カウント方式。ModelManagerが手放してもObject3dが生きている限りデータは解放されない
+	std::unique_ptr<Animator> animator_; // 骨のアニメーション（骨のあるモデルのときだけ）
+	std::unique_ptr<SpringBoneSystem> springBones_; // 揺れもの（揺れもののあるモデルのときだけ）
+	std::vector<Matrix4x4> skinMatrices_; // 骨の行列を作るときの、作業用（毎回確保しないように持っておく）
+	std::vector<float> expressionWeights_; // 表情ごとの強さ（モデルの GetExpressions と同じ並び）
+	std::vector<std::vector<float>> morphWeights_; // 部分ごと・表情の形ごとの強さ（描くときの作業用）
 	Material material_;
 	float toonShadeShift_ = 0.0f;                        // トゥーンの影の出方（大きいほど明るい側が広い）
 	Vector4 toonShadeColor_ = { 1.0f, 1.0f, 1.0f, 1.0f }; // トゥーンの影の色に掛ける色
 	WorldTransform worldTransform_ = { {1.0f,1.0f,1.0f},{0.0f,0.0f,0.0f},{0.0f,0.0f,0.0f} };
+	// 輪郭線
+	OutlineMode outlineMode_ = OutlineMode::kFile;
+	float outlineWidth_ = 0.002f;
+	float outlineWidthScale_ = 1.0f;
+	Vector4 outlineColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };
+	// 足元の影
+	bool shadowEnabled_ = false;
+	float shadowOpacity_ = 0.4f;
+	float shadowHeightOffset_ = 0.0f;
+	// 描くときの作業用（Draw で決め、DrawParts で使う）
+	Matrix4x4 drawWorld_;
+	Matrix4x4 drawViewProjection_;
+	float drawAspect_ = 1.0f; // 画面の高さ÷幅
+	float drawProjectionScale_ = 1.0f; // カメラの射影行列の [1][1]（輪郭線の太さを、ピクセルに直すのに使う）
+	static constexpr float kOutlineMinPixels = 1.5f; // 輪郭線のいちばん細いときの太さ（ピクセル。これより細い線は、この太さで薄く描く）
 };
 
 } // namespace Engine

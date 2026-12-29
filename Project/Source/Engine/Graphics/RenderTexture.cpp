@@ -10,14 +10,7 @@ namespace {
 
 // リソースの状態を切り替えるバリアを積む
 void Transition(ID3D12GraphicsCommandList* commandList, ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
-	D3D12_RESOURCE_BARRIER barrier{};
-	barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-	barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	barrier.Transition.pResource = resource;
-	barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	barrier.Transition.StateBefore = before;
-	barrier.Transition.StateAfter = after;
-	commandList->ResourceBarrier(1, &barrier);
+	TransitionResource(commandList, resource, before, after);
 }
 
 } // namespace
@@ -26,14 +19,31 @@ RenderTexture::~RenderTexture() {
 	Finalize();
 }
 
-void RenderTexture::Initialize(ID3D12Device* device, SrvManager* srvManager, uint32_t width, uint32_t height, const Vector4& clearColor) {
+void RenderTexture::Initialize(ID3D12Device* device, SrvManager* srvManager, uint32_t width, uint32_t height, const Vector4& clearColor, uint32_t sampleCount) {
 	assert(device && srvManager && width > 0 && height > 0);
 	Finalize();
 
+	device_ = device;
 	srvManager_ = srvManager;
+	sampleCount_ = sampleCount == 0 ? 1 : sampleCount;
+	clearColor_ = clearColor;
+	srvIndex_ = srvManager_->Allocate(); // SRV の場所は、大きさを変えても同じ
+	srvGpuHandle_ = srvManager_->GetGPUDescriptorHandle(srvIndex_);
+	CreateResources(width, height);
+}
+
+void RenderTexture::Resize(uint32_t width, uint32_t height) {
+	if (!IsInitialized() || width == 0 || height == 0 || (width == width_ && height == height_)) {
+		return;
+	}
+	CreateResources(width, height);
+}
+
+void RenderTexture::CreateResources(uint32_t width, uint32_t height) {
+	ID3D12Device* device = device_;
 	width_ = width;
 	height_ = height;
-	clearColor_ = clearColor;
+	const Vector4& clearColor = clearColor_;
 
 	// 色のリソース（描画先にもテクスチャにもなる。最初はテクスチャとして読める状態にしておく）
 	D3D12_RESOURCE_DESC desc{};
@@ -56,30 +66,41 @@ void RenderTexture::Initialize(ID3D12Device* device, SrvManager* srvManager, uin
 	clearValue.Color[2] = clearColor.z;
 	clearValue.Color[3] = clearColor.w;
 
+	colorResource_.Reset();
 	HRESULT hr = device->CreateCommittedResource(&heapProperties, D3D12_HEAP_FLAG_NONE, &desc,
 		D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, &clearValue, IID_PPV_ARGS(&colorResource_));
 	assert(SUCCEEDED(hr));
 	(void)hr;
 
-	// RTV（このテクスチャ専用のヒープに1個）
-	rtvHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1, false);
+	// MSAA を使うときは、MSAA の色に描いて、EndRender で colorResource_ にまとめる
+	const bool multisample = sampleCount_ > 1;
+	msaaColorResource_.Reset();
+	if (multisample) {
+		const float clear[] = { clearColor.x, clearColor.y, clearColor.z, clearColor.w };
+		msaaColorResource_ = CreateMultisampleColorResource(device, width, height, kColorFormat, sampleCount_, clear);
+	}
+
+	// RTV（このテクスチャ専用のヒープに1個。MSAA なら、MSAA の色のもの）
+	if (!rtvHeap_) {
+		rtvHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1, false);
+	}
 	D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
 	rtvDesc.Format = kColorFormat;
-	rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-	device->CreateRenderTargetView(colorResource_.Get(), &rtvDesc, rtvHeap_->GetCPUDescriptorHandleForHeapStart());
+	rtvDesc.ViewDimension = multisample ? D3D12_RTV_DIMENSION_TEXTURE2DMS : D3D12_RTV_DIMENSION_TEXTURE2D;
+	device->CreateRenderTargetView(multisample ? msaaColorResource_.Get() : colorResource_.Get(), &rtvDesc, rtvHeap_->GetCPUDescriptorHandleForHeapStart());
 
-	// 深度（バックバッファ用とは別に、同じ大きさで持つ）
-	depthResource_ = CreateDepthStencilTextureResource(device, static_cast<int32_t>(width), static_cast<int32_t>(height));
-	dsvHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
+	// 深度（バックバッファ用とは別に、同じ大きさ・同じ MSAA の数で持つ）
+	depthResource_ = CreateDepthStencilTextureResource(device, static_cast<int32_t>(width), static_cast<int32_t>(height), sampleCount_);
+	if (!dsvHeap_) {
+		dsvHeap_ = CreateDescriptorHeap(device, D3D12_DESCRIPTOR_HEAP_TYPE_DSV, 1, false);
+	}
 	D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc{};
 	dsvDesc.Format = kDepthFormat;
-	dsvDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+	dsvDesc.ViewDimension = multisample ? D3D12_DSV_DIMENSION_TEXTURE2DMS : D3D12_DSV_DIMENSION_TEXTURE2D;
 	device->CreateDepthStencilView(depthResource_.Get(), &dsvDesc, dsvHeap_->GetCPUDescriptorHandleForHeapStart());
 
-	// SRV（テクスチャとして読むとき）
-	srvIndex_ = srvManager_->Allocate();
+	// SRV（テクスチャとして読むとき。いつも同じ場所に作り直す）
 	srvManager_->CreateSRVforTexture2D(srvIndex_, colorResource_.Get(), kColorFormat, 1);
-	srvGpuHandle_ = srvManager_->GetGPUDescriptorHandle(srvIndex_);
 
 	// ビューポート / シザー（テクスチャ全体）
 	viewport_.TopLeftX = 0.0f;
@@ -102,13 +123,16 @@ void RenderTexture::Finalize() {
 	srvGpuHandle_ = {};
 	colorResource_.Reset();
 	depthResource_.Reset();
+	msaaColorResource_.Reset();
 	rtvHeap_.Reset();
 	dsvHeap_.Reset();
 }
 
 void RenderTexture::BeginRender(ID3D12GraphicsCommandList* commandList) {
 	assert(IsInitialized());
-	Transition(commandList, colorResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+	if (sampleCount_ <= 1) {
+		Transition(commandList, colorResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+	}
 
 	const D3D12_CPU_DESCRIPTOR_HANDLE rtvHandle = rtvHeap_->GetCPUDescriptorHandleForHeapStart();
 	const D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = dsvHeap_->GetCPUDescriptorHandleForHeapStart();
@@ -124,6 +148,15 @@ void RenderTexture::BeginRender(ID3D12GraphicsCommandList* commandList) {
 
 void RenderTexture::EndRender(ID3D12GraphicsCommandList* commandList) {
 	assert(IsInitialized());
+	if (sampleCount_ > 1) {
+		// MSAA の色を、1 枚にまとめて、テクスチャとして読める状態にする
+		Transition(commandList, msaaColorResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
+		Transition(commandList, colorResource_.Get(), D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RESOLVE_DEST);
+		commandList->ResolveSubresource(colorResource_.Get(), 0, msaaColorResource_.Get(), 0, kColorFormat);
+		Transition(commandList, colorResource_.Get(), D3D12_RESOURCE_STATE_RESOLVE_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		Transition(commandList, msaaColorResource_.Get(), D3D12_RESOURCE_STATE_RESOLVE_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		return;
+	}
 	Transition(commandList, colorResource_.Get(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 }
 
