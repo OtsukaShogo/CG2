@@ -68,6 +68,13 @@ public:
 	/// </summary>
 	void AddCreateMenuItem(const std::string& label, std::function<std::string(const std::string& folder)> handler);
 
+	/// <summary>
+	/// ファイルの名前を変える・別のフォルダへ動かす関数を決める（右クリックの「名前を変える」と、フォルダへのドラッグで使う）。
+	/// 関数は、前のパス・後のパスを受け取り、動かせたら true（動かせなかったら、理由を message に入れて false）
+	/// </summary>
+	using MoveHandler = std::function<bool(const std::string& from, const std::string& to, std::string& message)>;
+	void SetMoveHandler(MoveHandler handler) { moveHandler_ = std::move(handler); }
+
 #ifdef USE_IMGUI
 	/// <summary>
 	/// ウィンドウを作る（画像を大きく表示するウィンドウも）
@@ -100,6 +107,12 @@ private:
 	void DrawItemTooltip(const Item& item);
 	void DrawIcon(ImDrawList* drawList, const Item& item, float x, float y, float size, bool playing) const;
 	void DrawPreviewWindow();
+	// ファイルをフォルダへ動かす（フォルダの木・一覧のフォルダに、ドラッグで落としたとき）
+	void AcceptMoveDrop(const std::string& folder);
+	// ファイルを動かす（動かせなかったら、理由を出す）
+	void RequestMove(const std::string& from, const std::string& to);
+	void DrawRenamePopup();
+	void DrawMoveErrorPopup();
 #endif
 
 private:
@@ -135,6 +148,13 @@ private:
 		std::function<std::string(const std::string&)> handler;
 	};
 	std::vector<CreateMenuItem> createMenuItems_;
+	// 名前を変える・動かす
+	MoveHandler moveHandler_;
+	bool renameRequested_ = false;
+	std::string renamePath_;
+	char renameBuffer_[128] = {};
+	bool moveErrorRequested_ = false;
+	std::string moveError_;
 	// 音の試し聞き
 	VoiceId previewVoice_ = kInvalidVoiceId;
 	std::string previewSoundPath_;

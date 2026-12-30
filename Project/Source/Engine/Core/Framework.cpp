@@ -13,6 +13,7 @@
 #include "Scene/PlacedModel.h"
 #include "Animation/AnimationController.h"
 #include "Animation/SpringBoneProfile.h"
+#include "Animation/ExpressionTimeline.h"
 #include "Scene/PlacedCamera.h"
 
 namespace Engine {
@@ -188,7 +189,7 @@ void Framework::SetupHotReload() {
 	fileWatcher_.WatchDirectory(Outliner::kDataDirectory, { ".json" }, [this](const std::string& path) {
 		editor_->GetOutliner().OnOverrideFileChanged(path);
 	});
-	// アニメーションの切り替え（*.controller.json）・揺れものの設定（*.spring.json）: 外で書き換えたら、使っているモデルと編集のウィンドウが読み直す
+	// アニメーションの切り替え（*.controller.json）・揺れものの設定（*.spring.json）・表情のタイムライン（*.face.json）: 外で書き換えたら、使っているモデルと編集のウィンドウが読み直す
 	fileWatcher_.WatchDirectory("Resource", { ".json" }, [](const std::string& path) {
 		auto endsWith = [&path](std::string_view suffix) {
 			return path.size() >= suffix.size() && path.compare(path.size() - suffix.size(), suffix.size(), suffix) == 0;
@@ -197,6 +198,8 @@ void Framework::SetupHotReload() {
 			NotifyAnimationControllerChanged(path);
 		} else if (endsWith(".spring.json")) {
 			NotifySpringBoneProfileChanged(path); // 揺れものの設定（モデルごと）
+		} else if (endsWith(".face.json")) {
+			NotifyExpressionTimelineChanged(path); // 表情のタイムライン（モデルごと）
 		}
 	});
 #else

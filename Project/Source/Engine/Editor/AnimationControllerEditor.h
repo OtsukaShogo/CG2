@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,13 @@ public:
 	/// <param name="path">"Resource/..." の .controller.json</param>
 	/// <param name="previewModel">姿勢を確かめるモデル（置いた物の名前。空なら、このファイルを使っているもの）</param>
 	void Open(const std::string& path, const std::string& previewModel = std::string());
+
+	/// <summary>
+	/// 状態の「表情」ボタンで、表情のタイムラインを開く関数を決める（EditorManager が決める）。
+	/// 引数: モデルのファイル・確かめるモデルの名前・アニメーションのファイル・アニメーションの名前
+	/// </summary>
+	using ExpressionTimelineOpener = std::function<void(const std::string&, const std::string&, const std::string&, const std::string&)>;
+	void SetExpressionTimelineOpener(ExpressionTimelineOpener opener) { openExpressionTimeline_ = std::move(opener); }
 
 	/// <summary>
 	/// フォルダに、新しいファイル（状態が 1つだけのもの）を作って開く
@@ -134,6 +142,9 @@ private:
 
 	// 姿勢を確かめる
 	std::string previewModel_;   // 置いた物の名前（空なら、自動で選ぶ）
+	ExpressionTimelineOpener openExpressionTimeline_; // 状態の「表情」で、表情のタイムラインを開く
+	// 「表情」ボタン（確かめるモデルの、このアニメーションの表情のタイムラインを開く）
+	void ExpressionButton(const std::string& file, const std::string& clip);
 	int previewState_ = -1;      // 「姿勢を確かめる」をオンにした状態（-1 ならなし）
 	float previewTime_ = 0.0f;
 	int previewThisFrameState_ = -1; // このフレームに確かめる状態（イベントの時間を動かしている間も）

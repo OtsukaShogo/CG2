@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <fstream>
+#include <sstream>
 #include <system_error>
 
 namespace Engine {
@@ -131,6 +133,109 @@ std::vector<std::string> List(AssetKind kind) {
 std::string FileNameOf(const std::string& pathString) {
 	const size_t slash = pathString.find_last_of("/\\");
 	return slash == std::string::npos ? pathString : pathString.substr(slash + 1);
+}
+
+namespace {
+
+	// 拡張子を除いたパス（"Resource/Model/Sora.vrm" → "Resource/Model/Sora"）
+	std::string StemPath(const std::string& pathString) {
+		const size_t slash = pathString.find_last_of("/\\");
+		const size_t dot = pathString.find_last_of('.');
+		return (dot != std::string::npos && (slash == std::string::npos || dot > slash)) ? pathString.substr(0, dot) : pathString;
+	}
+
+	constexpr const char* kCompanionSuffixes[] = { ".face.json", ".spring.json" };
+
+} // namespace
+
+std::vector<std::string> CompanionFilesOf(const std::string& pathString) {
+	std::vector<std::string> result;
+	const std::string stem = StemPath(pathString);
+	std::error_code ec;
+	for (const char* suffix : kCompanionSuffixes) {
+		const std::string candidate = stem + suffix;
+		if (candidate != pathString && std::filesystem::is_regular_file(ToPath(candidate), ec)) {
+			result.push_back(candidate);
+		}
+	}
+	return result;
+}
+
+bool MoveWithCompanions(const std::string& from, const std::string& to, std::vector<std::pair<std::string, std::string>>& moved, std::string& error) {
+	std::error_code ec;
+	if (from == to) {
+		return true;
+	}
+	if (!std::filesystem::is_regular_file(ToPath(from), ec)) {
+		error = "ファイルが見つかりません: " + from;
+		return false;
+	}
+	// 動かすもの（本体と、一緒に動かす設定のファイル）と、動かした後のパス
+	std::vector<std::pair<std::string, std::string>> plan = { { from, to } };
+	const std::string fromStem = StemPath(from);
+	const std::string toStem = StemPath(to);
+	for (const std::string& companion : CompanionFilesOf(from)) {
+		plan.emplace_back(companion, toStem + companion.substr(fromStem.size()));
+	}
+	for (const auto& [source, target] : plan) {
+		if (std::filesystem::exists(ToPath(target), ec)) {
+			error = "同じ名前のファイルがあります: " + target;
+			return false;
+		}
+	}
+	for (const auto& [source, target] : plan) {
+		const std::filesystem::path targetPath = ToPath(target);
+		if (targetPath.has_parent_path()) {
+			std::filesystem::create_directories(targetPath.parent_path(), ec);
+		}
+		std::filesystem::rename(ToPath(source), targetPath, ec);
+		if (ec) {
+			error = "動かせません: " + source + "（" + ec.message() + "）";
+			return false;
+		}
+		moved.emplace_back(source, target);
+	}
+	return true;
+}
+
+int ReplacePathInJsonFiles(const std::string& directory, const std::string& from, const std::string& to) {
+	if (from.empty() || from == to) {
+		return 0;
+	}
+	// "from" と "from#名前"（表情のタイムラインのアニメーションの名前）だけを書き換える（ほかの長いパスの一部は書き換えない）
+	const std::string exact = "\"" + from + "\"";
+	const std::string withClip = "\"" + from + "#";
+	int changed = 0;
+	std::error_code ec;
+	for (auto it = std::filesystem::recursive_directory_iterator(ToPath(directory), std::filesystem::directory_options::skip_permission_denied, ec);
+		!ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+		if (!it->is_regular_file(ec) || it->path().extension() != ".json") {
+			continue;
+		}
+		std::string text;
+		{
+			std::ifstream file(it->path(), std::ios::binary);
+			if (!file.is_open()) {
+				continue;
+			}
+			std::ostringstream stream;
+			stream << file.rdbuf();
+			text = stream.str();
+		}
+		bool replaced = false;
+		for (const auto& [pattern, replacement] : { std::pair{ exact, "\"" + to + "\"" }, std::pair{ withClip, "\"" + to + "#" } }) {
+			for (size_t at = text.find(pattern); at != std::string::npos; at = text.find(pattern, at + replacement.size())) {
+				text.replace(at, pattern.size(), replacement);
+				replaced = true;
+			}
+		}
+		if (replaced) {
+			std::ofstream file(it->path(), std::ios::binary | std::ios::trunc);
+			file.write(text.data(), static_cast<std::streamsize>(text.size()));
+			++changed;
+		}
+	}
+	return changed;
 }
 
 } // namespace AssetCatalog

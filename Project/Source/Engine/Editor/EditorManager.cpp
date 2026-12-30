@@ -18,6 +18,8 @@
 #include <fstream>
 #include <sstream>
 #include "Core/DebugUtil.h"
+#include "Editor/AssetCatalog.h"
+#include <cctype>
 
 #ifdef USE_IMGUI
 #include <algorithm>
@@ -225,6 +227,12 @@ void EditorManager::InitializeAssets([[maybe_unused]] TextureManager* textureMan
 	content_.Initialize(textureManager, audio, soundLoader);
 	// アニメーションの切り替え: ダブルクリックで、編集のウィンドウで開く。何もないところの右クリックで、新しく作る
 	content_.SetOpenHandler(AssetKind::kAnimationController, [this](const std::string& path) { controllerEditor_.Open(path); });
+	// コンテンツブラウザで、名前を変える・フォルダへ動かす（一緒に動かすファイル・パスの書き換えも）
+	content_.SetMoveHandler([this](const std::string& from, const std::string& to, std::string& message) { return MoveAsset(from, to, message); });
+	// アニメーションの切り替えの状態の「表情」: その状態のアニメーションの、表情のタイムラインを開く
+	controllerEditor_.SetExpressionTimelineOpener([this](const std::string& modelPath, const std::string& previewModel, const std::string& file, const std::string& clip) {
+		timelineEditor_.Open(modelPath, previewModel, file, clip, true);
+	});
 	content_.AddCreateMenuItem("新しいアニメーションの切り替え", [this](const std::string& folder) { return controllerEditor_.CreateNew(folder); });
 #endif
 }
@@ -332,8 +340,11 @@ void EditorManager::BeginFrame() {
 	if (enabled_ && !ImGui::GetIO().WantTextInput) {
 		// アニメーションの切り替えのウィンドウを選んでいる間は、そのウィンドウの変更を戻す
 		const bool controllerFocused = controllerEditor_.IsFocused();
+		const bool timelineFocused = timelineEditor_.IsFocused(); // 表情のタイムラインも、そのウィンドウの変更を戻す
 		if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_Repeat, ImGuiKeyOwner_Any)) {
-			if (controllerFocused) {
+			if (timelineFocused) {
+				timelineEditor_.Undo();
+			} else if (controllerFocused) {
 				controllerEditor_.Undo();
 			} else {
 				outliner_.Undo();
@@ -341,7 +352,9 @@ void EditorManager::BeginFrame() {
 		}
 		if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_Repeat, ImGuiKeyOwner_Any) ||
 			ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, ImGuiInputFlags_Repeat, ImGuiKeyOwner_Any)) {
-			if (controllerFocused) {
+			if (timelineFocused) {
+				timelineEditor_.Redo();
+			} else if (controllerFocused) {
 				controllerEditor_.Redo();
 			} else {
 				outliner_.Redo();
@@ -471,6 +484,10 @@ void EditorManager::DrawMenuBar() {
 		if (ImGui::MenuItem("揺れものの設定", nullptr, &springOpen)) {
 			springEditor_.SetOpen(springOpen);
 		}
+		bool timelineOpen = timelineEditor_.IsOpen();
+		if (ImGui::MenuItem("表情のタイムライン", nullptr, &timelineOpen)) {
+			timelineEditor_.SetOpen(timelineOpen);
+		}
 		ImGui::EndMenu();
 	}
 	DrawUnsavedIndicator();
@@ -496,6 +513,7 @@ void EditorManager::DrawUI() {
 	content_.Draw();
 	controllerEditor_.Draw(placement_);
 	springEditor_.Draw(placement_);
+	timelineEditor_.Draw(placement_);
 	DrawPlacementMarkers();
 	DrawSelectionBounds();
 
@@ -1182,12 +1200,86 @@ void EditorManager::SaveAll() {
 	if (springEditor_.HasUnsavedChanges()) {
 		(void)springEditor_.Save();
 	}
+	if (timelineEditor_.HasUnsavedChanges()) {
+		(void)timelineEditor_.Save();
+	}
 }
 
 void EditorManager::OpenSpringBoneEditor([[maybe_unused]] const std::string& modelPath) {
 #ifdef USE_IMGUI
 	SetEnabled(true);
 	springEditor_.Open(modelPath);
+#endif
+}
+
+bool EditorManager::MoveAsset(const std::string& from, const std::string& to, std::string& message) {
+	if (HasUnsavedChanges()) {
+		message = "保存していない変更があります。先に保存してください（Ctrl+S）。\n"
+			"（シーンの配置などに書いてあるパスも書き換えるため）";
+		return false;
+	}
+	// .gltf・.obj は、一緒に使うファイル（.bin・.mtl・画像）を、同じフォルダから読む
+	auto folderOf = [](const std::string& path) {
+		const size_t slash = path.find_last_of('/');
+		return slash == std::string::npos ? std::string() : path.substr(0, slash);
+	};
+	auto lowerExtension = [](const std::string& path) {
+		const size_t dot = path.find_last_of('.');
+		std::string extension = dot == std::string::npos ? std::string() : path.substr(dot);
+		for (char& c : extension) {
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		}
+		return extension;
+	};
+	const std::string extension = lowerExtension(from);
+	if ((extension == ".gltf" || extension == ".obj") && folderOf(from) != folderOf(to)) {
+		message = extension + " は、一緒に使うファイル（.bin・.mtl・画像）を同じフォルダから読むので、ここでは別のフォルダへ動かせません。\n"
+			"エクスプローラーで、まとめて動かしてください（名前を変えるのはできます）";
+		return false;
+	}
+	if (lowerExtension(to) != extension) {
+		message = "拡張子は変えられません（" + extension + " のままにしてください）";
+		return false;
+	}
+	std::vector<std::pair<std::string, std::string>> moved;
+	std::string error;
+	if (!AssetCatalog::MoveWithCompanions(from, to, moved, error)) {
+		message = error;
+		return false;
+	}
+	// Resource の中の .json に書いてあるパスを書き換える
+	int changedFiles = 0;
+	for (const auto& [before, after] : moved) {
+		changedFiles += AssetCatalog::ReplacePathInJsonFiles(AssetCatalog::kRootDirectory, before, after);
+	}
+	// 開いている編集のウィンドウも、新しいファイルを開き直す（保存していない変更がないので、そのまま読み直せる）
+	for (const auto& [before, after] : moved) {
+		if (timelineEditor_.GetModelPath() == before) {
+			timelineEditor_.Open(after);
+		}
+		if (springEditor_.GetModelPath() == before) {
+			springEditor_.Open(after);
+		}
+		if (controllerEditor_.GetPath() == before) {
+			controllerEditor_.Open(after);
+		}
+	}
+	// 書き換えた配置・上書きを読み直すため、シーンを最初からにする
+	StopAtStart();
+	restartRequested_ = true;
+	std::string log = "[Editor] 動かしました: " + from + " → " + to;
+	for (size_t i = 1; i < moved.size(); ++i) {
+		log += "（一緒に: " + AssetCatalog::FileNameOf(moved[i].second) + "）";
+	}
+	DebugUtil::Log(log + "。パスを書き換えたファイル: " + std::to_string(changedFiles) + " 個\n");
+	return true;
+}
+
+void EditorManager::OpenExpressionTimeline([[maybe_unused]] const std::string& modelPath, [[maybe_unused]] const std::string& previewModel,
+	[[maybe_unused]] const std::string& file, [[maybe_unused]] const std::string& clip, [[maybe_unused]] bool selectAnimation) {
+#ifdef USE_IMGUI
+	SetEnabled(true);
+	timelineEditor_.Open(modelPath, previewModel, file, clip, selectAnimation);
 #endif
 }
 
@@ -1266,6 +1358,9 @@ void EditorManager::DrawUnsavedIndicator() {
 	if (springEditor_.HasUnsavedChanges()) {
 		labels.emplace_back("揺れものの設定（" + AssetCatalog::FileNameOf(springEditor_.GetProfilePath()) + "）");
 	}
+	if (timelineEditor_.HasUnsavedChanges()) {
+		labels.emplace_back("表情のタイムライン（" + AssetCatalog::FileNameOf(timelineEditor_.GetTimelinePath()) + "）");
+	}
 	bool onlyCtrlS = true; // Ctrl+S で、すべて保存できるか
 	if (unsavedPlacements_ != nullptr) {
 		for (const std::string& name : unsavedPlacements_->GetSceneNames()) {
@@ -1306,7 +1401,7 @@ void EditorManager::OpenAnimationController([[maybe_unused]] const std::string& 
 
 bool EditorManager::HasUnsavedChanges() const {
 	if (outliner_.HasUnsavedChanges() || (placement_ != nullptr && placement_->HasUnsavedChanges()) || controllerEditor_.HasUnsavedChanges() ||
-		springEditor_.HasUnsavedChanges()) {
+		springEditor_.HasUnsavedChanges() || timelineEditor_.HasUnsavedChanges()) {
 		return true;
 	}
 	if (unsavedPlacements_ != nullptr && !unsavedPlacements_->IsEmpty()) {

@@ -217,6 +217,52 @@ float Object3d::OutlineWidthOf(const ModelPart& part, float& mode) const {
     return 0.0f;
 }
 
+D3D12_VERTEX_BUFFER_VIEW Object3d::UploadMorphedVertices(const ModelPart& part, const std::vector<float>& weights, MorphCache& cache,
+    ConstantBufferAllocator& constantBuffers) {
+    const std::vector<VertexData>& baseVertices = part.mesh.GetVertices();
+    bool active = false;
+    for (float weight : weights) {
+        active = active || weight > 0.0f;
+    }
+    if (!active || baseVertices.empty()) {
+        return {};
+    }
+    // 強さか、元の頂点が変わったときだけ、作り直す（ふつうのメモリの上で計算する）
+    if (cache.source != baseVertices.data() || cache.vertices.size() != baseVertices.size() || cache.weights != weights) {
+        cache.vertices = baseVertices;
+        for (size_t t = 0; t < weights.size() && t < part.morphTargets.size(); ++t) {
+            const float weight = (std::min)(weights[t], 1.0f);
+            if (weight <= 0.0f) {
+                continue;
+            }
+            const GltfMorphTarget& target = part.morphTargets[t];
+            const size_t positionCount = (std::min)(target.positions.size(), cache.vertices.size());
+            for (size_t v = 0; v < positionCount; ++v) {
+                cache.vertices[v].position.x += target.positions[v].x * weight;
+                cache.vertices[v].position.y += target.positions[v].y * weight;
+                cache.vertices[v].position.z += target.positions[v].z * weight;
+            }
+            const size_t normalCount = (std::min)(target.normals.size(), cache.vertices.size());
+            for (size_t v = 0; v < normalCount; ++v) {
+                cache.vertices[v].normal.x += target.normals[v].x * weight;
+                cache.vertices[v].normal.y += target.normals[v].y * weight;
+                cache.vertices[v].normal.z += target.normals[v].z * weight;
+            }
+        }
+        cache.source = baseVertices.data();
+        cache.weights = weights;
+    }
+    // GPU へ送るメモリには、書くだけ（読むと、とても遅い）
+    const size_t bytes = sizeof(VertexData) * cache.vertices.size();
+    ConstantBufferAllocator::Allocation allocation = constantBuffers.Allocate(bytes);
+    std::memcpy(allocation.cpu, cache.vertices.data(), bytes);
+    D3D12_VERTEX_BUFFER_VIEW view{};
+    view.BufferLocation = allocation.gpu;
+    view.SizeInBytes = static_cast<UINT>(bytes);
+    view.StrideInBytes = sizeof(VertexData);
+    return view;
+}
+
 void Object3d::DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferAllocator& constantBuffers, Object3dShadowRequest* shadow) {
     // 部分（glTF のマテリアルごと）に、色・テクスチャ・透明の扱い・裏面を描くかを変えて描く。
     // Object3d の色は、部分の色に掛ける。テクスチャを差し替えている（モデルのものと違う）ときは、すべての部分をそのテクスチャで描く
@@ -254,6 +300,8 @@ void Object3d::DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferA
         anyMorph = anyMorph || weight > 0.0f;
     }
     if (anyMorph) {
+        morphCache_.resize(parts.size());
+        morphViews_.assign(parts.size(), D3D12_VERTEX_BUFFER_VIEW{});
         morphWeights_.resize(parts.size());
         for (size_t p = 0; p < parts.size(); ++p) {
             morphWeights_[p].assign(parts[p]->morphTargets.size(), 0.0f);
@@ -319,45 +367,21 @@ void Object3d::DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferA
         }
         Material::BindData(commandList, constantBuffers, data, overrideTexture ? objectTexture : part->texture.gpuHandle);
         // 表情のある部分: 頂点に表情の形を足したものを、このフレームだけのバッファに書いて描く
-        bool morphed = false;
+        // （同じ頂点の部分（顔をマテリアルごとに分けたもの）は、最初の部分で作ったものを使う）
         D3D12_VERTEX_BUFFER_VIEW morphView{};
-        if (anyMorph && partIndex < morphWeights_.size()) {
-            const std::vector<float>& weights = morphWeights_[partIndex];
-            const std::vector<VertexData>& baseVertices = part->mesh.GetVertices();
-            bool active = false;
-            for (float weight : weights) {
-                active = active || weight > 0.0f;
-            }
-            if (active && !baseVertices.empty()) {
-                const size_t bytes = sizeof(VertexData) * baseVertices.size();
-                ConstantBufferAllocator::Allocation allocation = constantBuffers.Allocate(bytes);
-                VertexData* vertices = static_cast<VertexData*>(allocation.cpu);
-                std::memcpy(vertices, baseVertices.data(), bytes);
-                for (size_t t = 0; t < weights.size(); ++t) {
-                    const float weight = (std::min)(weights[t], 1.0f);
-                    if (weight <= 0.0f) {
-                        continue;
-                    }
-                    const GltfMorphTarget& target = part->morphTargets[t];
-                    for (size_t v = 0; v < target.positions.size() && v < baseVertices.size(); ++v) {
-                        vertices[v].position.x += target.positions[v].x * weight;
-                        vertices[v].position.y += target.positions[v].y * weight;
-                        vertices[v].position.z += target.positions[v].z * weight;
-                    }
-                    for (size_t v = 0; v < target.normals.size() && v < baseVertices.size(); ++v) {
-                        vertices[v].normal.x += target.normals[v].x * weight;
-                        vertices[v].normal.y += target.normals[v].y * weight;
-                        vertices[v].normal.z += target.normals[v].z * weight;
-                    }
+        if (anyMorph) {
+            const size_t owner = part->morphSource >= 0 ? static_cast<size_t>(part->morphSource) : partIndex;
+            if (owner < morphViews_.size() && owner < morphWeights_.size()) {
+                if (morphViews_[owner].BufferLocation == 0) {
+                    morphViews_[owner] = UploadMorphedVertices(*parts[owner], morphWeights_[owner], morphCache_[owner], constantBuffers);
                 }
-                morphView.BufferLocation = allocation.gpu;
-                morphView.SizeInBytes = static_cast<UINT>(bytes);
-                morphView.StrideInBytes = sizeof(VertexData);
-                part->mesh.DrawWithVertices(commandList, morphView);
-                morphed = true;
+                morphView = morphViews_[owner];
             }
         }
-        if (!morphed) {
+        const bool morphed = morphView.BufferLocation != 0;
+        if (morphed) {
+            part->mesh.DrawWithVertices(commandList, morphView);
+        } else {
             part->mesh.Draw(commandList);
         }
 

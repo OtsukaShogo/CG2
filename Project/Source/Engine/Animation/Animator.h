@@ -89,6 +89,30 @@ public:
 	[[nodiscard]] bool IsFading() const { return fadeDuration_ > 0.0f; }
 
 	/// <summary>
+	/// 切り替えの途中の、新しいほうの割合（0〜1。切り替え中でなければ 1。姿勢を混ぜるときと同じ、なめらかな値）
+	/// </summary>
+	[[nodiscard]] float GetFadeWeight() const {
+		if (!IsFading()) {
+			return 1.0f;
+		}
+		float w = fadeElapsed_ / fadeDuration_;
+		w = w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
+		return w * w * (3.0f - 2.0f * w); // 始まりと終わりを、なめらかに
+	}
+	/// <summary>
+	/// 今のアニメーションの中での時間（秒。値で混ぜているときは、いちばん強く混ぜているアニメーション（GetClip）の中での時間）。
+	/// 表情のタイムラインなど、アニメーションの時間に合わせるもの用
+	/// </summary>
+	[[nodiscard]] float GetClipTime() const { return !blend_.empty() && clip_ ? blendPhase_ * clip_->duration : time_; }
+	/// <summary>
+	/// 切り替えの途中の、前のアニメーションと、その中での時間（切り替え中でなければ nullptr）
+	/// </summary>
+	[[nodiscard]] const AnimationClip* GetPreviousClip() const { return IsFading() ? previousClip_.get() : nullptr; }
+	[[nodiscard]] float GetPreviousClipTime() const {
+		return !previousBlend_.empty() && previousClip_ ? previousBlendPhase_ * previousClip_->duration : previousTime_;
+	}
+
+	/// <summary>
 	/// 今のアニメーションのイベント（決まった時間に起こすもの）を設定する。Play / CrossFade のあとに呼ぶ（Play / CrossFade で空になる）
 	/// </summary>
 	void SetEvents(std::vector<AnimationEvent> events) { events_ = std::move(events); }

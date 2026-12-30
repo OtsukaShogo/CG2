@@ -44,7 +44,8 @@ struct ModelPart {
 
     // ---- 表情（モーフ）----
     int32_t meshIndex = -1;    //!< glTF のメッシュの番号
-    std::vector<GltfMorphTarget> morphTargets; //!< 表情の形（頂点と同じ並び。頂点を焼き込んだ部分は空）
+    std::vector<GltfMorphTarget> morphTargets; //!< 表情の形（頂点と同じ並び。頂点を焼き込んだ部分・morphSource のある部分は空）
+    int32_t morphSource = -1;  //!< 頂点と表情の形が、前の部分と同じとき、その部分の番号（表情を付けた頂点を、その部分と共有する。-1 なら自分で持つ）
 
     // ---- 骨 ----
     int32_t skin = -1;         //!< 骨で動かすときの、スキンの番号（-1 なら、骨で動かさない）

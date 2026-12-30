@@ -184,10 +184,16 @@
     <ClCompile Include="..\Source\Engine\Animation\SpringBoneProfile.cpp">
       <WarningLevel>Level3</WarningLevel>
     </ClCompile>
+    <ClCompile Include="..\Source\Engine\Animation\ExpressionTimeline.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
     <ClCompile Include="..\Source\Engine\Editor\AnimationControllerEditor.cpp">
       <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\Source\Engine\Editor\SpringBoneEditor.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\Source\Engine\Editor\ExpressionTimelineEditor.cpp">
       <WarningLevel>Level3</WarningLevel>
     </ClCompile>
   </ItemGroup>

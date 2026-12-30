@@ -479,9 +479,7 @@ void Animator::Evaluate() {
 		} else {
 			SampleLayer(previousClip_.get(), previousTime_, previousTranslates_, previousRotates_, previousScales_);
 		}
-		float w = fadeElapsed_ / fadeDuration_;
-		w = w < 0.0f ? 0.0f : (w > 1.0f ? 1.0f : w);
-		w = w * w * (3.0f - 2.0f * w); // 始まりと終わりを、なめらかに
+		const float w = GetFadeWeight();
 		for (size_t i = 0; i < count; ++i) {
 			const Vector3& pt = previousTranslates_[i];
 			const Vector3& ct = translates_[i];

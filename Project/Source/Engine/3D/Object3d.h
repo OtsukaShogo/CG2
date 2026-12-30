@@ -6,6 +6,7 @@
 #include "Math/TransformMatrix.h"
 #include "Math/WorldTransform.h"
 #include "Graphics/Material.h"
+#include "Graphics/VertexData.h"
 #include "CameraHandle.h"
 #include "Editor/InspectorFields.h"
 
@@ -240,6 +241,18 @@ private:
 	std::vector<Matrix4x4> skinMatrices_; // 骨の行列を作るときの、作業用（毎回確保しないように持っておく）
 	std::vector<float> expressionWeights_; // 表情ごとの強さ（モデルの GetExpressions と同じ並び）
 	std::vector<std::vector<float>> morphWeights_; // 部分ごと・表情の形ごとの強さ（描くときの作業用）
+	// 表情を付けた頂点（部分ごと。強さが変わらなければ、作り直さずに使う）。
+	// GPU へ送るメモリ（書き込み専用で、読むととても遅い）の上では計算せず、ここで作ってから 1 回で写す
+	struct MorphCache {
+		const VertexData* source = nullptr; // 作ったときの、元の頂点（モデルが変わったら作り直す）
+		std::vector<float> weights;         // 作ったときの強さ
+		std::vector<VertexData> vertices;
+	};
+	std::vector<MorphCache> morphCache_;
+	// 表情を付けた頂点を作って（強さが前と同じなら、作ったものを使う）、このフレームのバッファに写す（付ける表情がなければ、空の view）
+	static D3D12_VERTEX_BUFFER_VIEW UploadMorphedVertices(const ModelPart& part, const std::vector<float>& weights, MorphCache& cache,
+		ConstantBufferAllocator& constantBuffers);
+	std::vector<D3D12_VERTEX_BUFFER_VIEW> morphViews_; // このフレームに送った、表情を付けた頂点（部分ごと。送っていなければ空）
 	Material material_;
 	float toonShadeShift_ = 0.0f;                        // トゥーンの影の出方（大きいほど明るい側が広い）
 	Vector4 toonShadeColor_ = { 1.0f, 1.0f, 1.0f, 1.0f }; // トゥーンの影の色に掛ける色

@@ -1,0 +1,53 @@
+{
+  "animations": {
+    "Resource/Animation/VRMA_01.vrma#animation": {
+      "keys": [
+        {
+          "time": 0.94,
+          "expression": "happy",
+          "weight": 0
+        },
+        {
+          "time": 1.63,
+          "expression": "happy",
+          "weight": 0.15
+        },
+        {
+          "time": 2.78,
+          "expression": "oh",
+          "weight": 0
+        },
+        {
+          "time": 3.23,
+          "expression": "oh",
+          "weight": 0.1
+        },
+        {
+          "time": 3.9599998,
+          "expression": "happy",
+          "weight": 0
+        },
+        {
+          "time": 4.5699997,
+          "expression": "oh",
+          "weight": 0
+        },
+        {
+          "time": 8.08,
+          "expression": "happy",
+          "weight": 0
+        },
+        {
+          "time": 8.679999,
+          "expression": "happy",
+          "weight": 0.25
+        },
+        {
+          "time": 11.37,
+          "expression": "happy",
+          "weight": 0
+        }
+      ]
+    }
+  }
+}

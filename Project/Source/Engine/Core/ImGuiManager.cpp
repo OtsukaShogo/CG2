@@ -251,11 +251,16 @@ void ImGuiManager::Begin() {
 	ImGui_ImplDX12_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
+	// 数の入力欄（DragFloat・SliderFloat・InputFloat などに、キーボードで打つとき）は、打っている間も値に入れる。
+	// ImGui 1.92.9 からの初期値では、Enter・Tab・ほかを選ぶまで値に入らないため、
+	// 打ってすぐ Ctrl+S で保存すると前の値のまま保存され、打っている途中で別の物を選ぶと、打った値が捨てられていた
+	ImGui::PushItemFlag(ImGuiItemFlags_LiveEditOnInputScalar, true);
 #endif
 }
 
 void ImGuiManager::End() {
 #ifdef USE_IMGUI
+	ImGui::PopItemFlag(); // Begin で入れたもの
 	//描画前準備（このフレームのウィンドウの内容を確定して、描画データを作る）
 	ImGui::Render();
 #endif

@@ -444,6 +444,19 @@ void AnimationControllerEditor::Draw(ScenePlacement* placement) {
 	}
 }
 
+void AnimationControllerEditor::ExpressionButton(const std::string& file, const std::string& clip) {
+	const bool usable = frameModel_ != nullptr && !frameModel_->GetModelPath().empty() && openExpressionTimeline_ != nullptr;
+	ImGui::BeginDisabled(!usable);
+	if (ImGui::SmallButton("表情")) {
+		openExpressionTimeline_(frameModel_->GetModelPath(), frameModel_->GetName(), file, clip);
+	}
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+		ImGui::SetTooltip(usable ? "このアニメーションの決まった時間に、表情を変える（確かめるモデルの、モデルのファイルごと）"
+			: "確かめるモデル（VRM など）を、今のシーンに置くと使えます");
+	}
+}
+
 PlacedModel* AnimationControllerEditor::FindPreviewModel(ScenePlacement* placement) {
 	if (placement == nullptr) {
 		return nullptr;
@@ -638,6 +651,8 @@ void AnimationControllerEditor::DrawStates() {
 					InputString("##blendClip", entry.clip, 180.0f);
 				}
 				ImGui::SameLine();
+				ExpressionButton(entry.file, entry.clip);
+				ImGui::SameLine();
 				if (RemoveButton("このアニメーションを、混ぜるものから外す")) {
 					removeClip = static_cast<int>(c);
 				}
@@ -681,6 +696,8 @@ void AnimationControllerEditor::DrawStates() {
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(120.0f);
 		ImGui::DragFloat("速さ", &state.speed, 0.01f, -4.0f, 4.0f, "%.2f");
+		ImGui::SameLine();
+		ExpressionButton(state.file, state.clip);
 
 		// 姿勢を確かめる（時間を動かす）
 		const float duration = frameModel_ != nullptr ? frameModel_->GetAnimationDuration(state.file, state.clip) : 0.0f;

@@ -1,6 +1,7 @@
 #pragma once
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Engine {
@@ -64,6 +65,28 @@ inline constexpr const char* kDragPayloadType = "CG2_ASSET"; //!< ImGui のド�
 /// ファイル名（フォルダを除いた部分）
 /// </summary>
 [[nodiscard]] std::string FileNameOf(const std::string& pathString);
+
+/// <summary>
+/// ファイルと一緒に動かす、設定のファイル（同じ名前で、拡張子が ".face.json"（表情のタイムライン）・".spring.json"（揺れものの設定）のもの）。
+/// あるものだけを返す
+/// </summary>
+[[nodiscard]] std::vector<std::string> CompanionFilesOf(const std::string& pathString);
+
+/// <summary>
+/// ファイルの名前を変える・別のフォルダへ動かす。一緒に動かす設定のファイル（CompanionFilesOf）も、同じ名前で動かす。
+/// 動かした先に同じ名前のファイルがあれば、何もせずに false
+/// </summary>
+/// <param name="from">動かすファイル</param>
+/// <param name="to">動かした後のパス</param>
+/// <param name="moved">動かしたファイル（前のパス・後のパス）を足す</param>
+/// <param name="error">動かせなかった理由</param>
+bool MoveWithCompanions(const std::string& from, const std::string& to, std::vector<std::pair<std::string, std::string>>& moved, std::string& error);
+
+/// <summary>
+/// フォルダの中の .json の、パスの書いてあるところ（"from" / "from#..."）を、to に書き換える（シーンの配置・上書き・アニメーションの切り替え・表情のタイムラインなど）
+/// </summary>
+/// <returns>書き換えたファイルの数</returns>
+int ReplacePathInJsonFiles(const std::string& directory, const std::string& from, const std::string& to);
 
 } // namespace AssetCatalog
 

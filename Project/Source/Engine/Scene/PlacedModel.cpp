@@ -18,6 +18,7 @@
 #include "Input/Input.h"
 #include "Asset/ModelManager.h"
 #include "Graphics/PrimitiveMesh.h"
+#include "Animation/ExpressionTimeline.h"
 
 namespace Engine {
 
@@ -128,6 +129,16 @@ void PlacedModel::OnProperties(InspectorFields& fields) {
 	if (fields.IsDrawing() && !hasExpressions) {
 		fields.Text("このモデルには、表情がありません（VRM の表情の設定）");
 	} else {
+		if (fields.IsDrawing() && !modelPath_.empty() && HasSkeleton()) {
+			// アニメーションの決まった時間に、表情を変える（モデルのファイルごと）
+			if (fields.Button("表情のタイムライン（アニメーションごと）##EditExpressionTimeline")) {
+				Framework* framework = GetContext().framework;
+				if (framework != nullptr && framework->GetEditor() != nullptr) {
+					framework->GetEditor()->OpenExpressionTimeline(modelPath_, GetName());
+				}
+			}
+			fields.Text("タイムラインにキーがある表情は、アニメーションの間、下の値の代わりに使う");
+		}
 		fields.Bool("Auto Blink", autoBlink_);
 		for (size_t i = 0; i < kExpressionCount; ++i) {
 			const char* name = kExpressionNames[i];
@@ -188,14 +199,70 @@ float PlacedModel::GetExpression(const std::string& name) const {
 	return 0.0f;
 }
 
-void PlacedModel::ApplyExpressions(float deltaTime) {
+void PlacedModel::RememberClipKey(const std::string& file, const std::shared_ptr<const AnimationClip>& clip) const {
+	if (clip == nullptr) {
+		return;
+	}
+	ClipKey& entry = clipKeys_[clip.get()];
+	if (entry.clip.lock() != clip) {
+		entry.clip = clip;
+		entry.key = ExpressionAnimationKey(file, clip->name);
+	}
+}
+
+const std::string* PlacedModel::FindClipKey(const AnimationClip* clip) const {
+	if (clip == nullptr) {
+		return nullptr;
+	}
+	const auto found = clipKeys_.find(clip);
+	if (found == clipKeys_.end() || found->second.clip.lock().get() != clip) {
+		return nullptr; // 覚えていない（消えたアニメーションの場所に、別のものができた場合も）
+	}
+	return &found->second.key;
+}
+
+std::string PlacedModel::GetAnimationKey(const std::string& file, const std::string& clip) const {
+	const std::shared_ptr<const AnimationClip> found = ResolveClip(file, clip);
+	return found != nullptr ? ExpressionAnimationKey(file, found->name) : std::string();
+}
+
+std::vector<std::string> PlacedModel::GetModelExpressionNames() const {
+	std::vector<std::string> names;
+	if (const Model* model = object_ != nullptr ? object_->GetModel().get() : nullptr) {
+		for (const Model::Expression& expression : model->GetExpressions()) {
+			names.push_back(expression.name);
+		}
+	}
+	return names;
+}
+
+void PlacedModel::ApplyExpressions(float deltaTime, bool allowAutoBlink) {
 	if (object_ == nullptr || !object_->HasExpressions()) {
 		return;
+	}
+	// 表情のタイムライン: 今のアニメーション（と、切り替えの途中なら前のもの）に付けた表情
+	const ExpressionClip* current = nullptr;
+	const ExpressionClip* previous = nullptr;
+	const Animator* animator = object_->GetAnimator();
+	if (animator != nullptr && !modelPath_.empty()) {
+		const ExpressionTimeline& timeline = GetExpressionTimeline(modelPath_);
+		if (!timeline.animations.empty()) {
+			if (const std::string* key = FindClipKey(animator->GetClip().get())) {
+				current = timeline.Find(*key);
+			}
+			if (const std::string* key = FindClipKey(animator->GetPreviousClip())) {
+				previous = timeline.Find(*key);
+			}
+		}
+	}
+	// タイムラインでまばたきを動かしている間は、自動のまばたきを止める
+	if ((current != nullptr && current->DrivesBlink()) || (previous != nullptr && previous->DrivesBlink())) {
+		allowAutoBlink = false;
 	}
 	// まばたき: 2〜6 秒ごとに、0.15 秒で閉じて開く
 	constexpr float kBlinkDuration = 0.15f;
 	float blink = 0.0f;
-	if (autoBlink_) {
+	if (autoBlink_ && allowAutoBlink) {
 		if (blinkTime_ >= 0.0f) {
 			blinkTime_ += deltaTime;
 			const float t = blinkTime_ / kBlinkDuration;
@@ -212,12 +279,22 @@ void PlacedModel::ApplyExpressions(float deltaTime) {
 			}
 		}
 	}
+	object_->ResetExpressions(); // タイムラインだけで使う表情（blinkLeft など）も、使わなくなったら 0 に戻す
 	for (size_t i = 0; i < kExpressionCount; ++i) {
 		float weight = expressions_[i];
 		if (std::string_view(kExpressionNames[i]) == "blink") {
 			weight = (std::max)(weight, blink);
 		}
 		object_->SetExpression(kExpressionNames[i], weight);
+	}
+	if (current == nullptr && previous == nullptr) {
+		return;
+	}
+	// キーがある表情だけ、タイムラインの強さにする（キーのない側は、詳細パネルの値と混ぜる）
+	EvaluateExpressionTimeline(current, animator->GetClipTime(), previous, animator->GetPreviousClipTime(), animator->GetFadeWeight(),
+		[this](const std::string& name) { return GetExpression(name); }, timelineValues_);
+	for (const auto& [name, weight] : timelineValues_) {
+		object_->SetExpression(name, weight);
 	}
 }
 
@@ -271,6 +348,7 @@ void PlacedModel::DrawColliders() const {
 void PlacedModel::OnPropertiesChanged() {
 	ApplyAssets();
 	ApplyAnimation();
+	ApplyExpressions(0.0f, false); // 詳細パネルの表情の強さを、一時停止・停止中にも見えるように
 }
 
 void PlacedModel::Update(float deltaTime) {
@@ -284,11 +362,11 @@ void PlacedModel::Update(float deltaTime) {
 		if (showColliders_) {
 			DrawColliders();
 		}
+		ApplyExpressions(deltaTime, false); // 確かめている時間の表情（自動のまばたきは止める）
 		return; // エディタで確かめている姿勢のまま
 	}
 	Sync(); // 揺れものは、モデルの今の位置・向きで計算する
 	ApplySpringSettings();
-	ApplyExpressions(deltaTime);
 	if (Animator* animator = object_->GetAnimator()) {
 		animator->SetLoopBlendTime(loopBlend_);
 	}
@@ -354,6 +432,7 @@ void PlacedModel::Update(float deltaTime) {
 			}
 		}
 	}
+	ApplyExpressions(deltaTime, true); // アニメーションを進めた後の時間で、表情を当てる
 	if (showBones_) {
 		DrawBones();
 	}
@@ -410,10 +489,12 @@ std::shared_ptr<const AnimationClip> PlacedModel::ResolveClip(const std::string&
 		return nullptr;
 	}
 	if (clip.empty()) {
+		RememberClipKey(file, clips->front());
 		return clips->front();
 	}
 	for (const std::shared_ptr<const AnimationClip>& candidate : *clips) {
 		if (candidate->name == clip) {
+			RememberClipKey(file, candidate);
 			return candidate;
 		}
 	}
@@ -461,6 +542,8 @@ void PlacedModel::PreviewAnimation(const std::string& file, const std::string& c
 	animator->Evaluate();
 	previewing_ = true;
 	previewRequested_ = true;
+	// 表情も、すぐにこの時間のものにする（一時停止・停止中は Update が呼ばれないため、ここで当てる）
+	ApplyExpressions(0.0f, false);
 }
 
 bool PlacedModel::UpdatePreview() {
@@ -593,6 +676,7 @@ std::shared_ptr<const AnimationClip> PlacedModel::FindClip(const std::string& na
 	}
 	for (const std::shared_ptr<const AnimationClip>& clip : *clips) {
 		if (clip->name == name) {
+			RememberClipKey(animationFile_, clip);
 			return clip;
 		}
 	}

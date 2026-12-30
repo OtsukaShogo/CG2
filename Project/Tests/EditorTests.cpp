@@ -3,11 +3,14 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 
 #include "Core/FileWatcher.h"
 #include "Editor/Inspectable.h"
 #include "Editor/Outliner.h"
+#include "Editor/AssetCatalog.h"
+#include "Editor/ExpressionTimelineEditor.h"
 #include "Math/TransformMatrix.h"
 #include "Scene/DataSceneList.h"
 #include "Scene/PlaceableRegistry.h"
@@ -586,4 +589,103 @@ TEST_CASE(FileWatcher_DetectsChangedFileOnce) {
 		watcher.Update(0.6f);
 	}
 	CHECK(changed.size() == 2);
+}
+
+// ===== 素材を動かす・表情のタイムライン =====
+
+TEST_CASE(AssetCatalog_MoveWithCompanionsAndReplacePaths) {
+	const std::filesystem::path root = std::filesystem::temp_directory_path() / "cg2_move_test";
+	std::filesystem::remove_all(root);
+	std::filesystem::create_directories(root / "Model");
+	std::filesystem::create_directories(root / "Data");
+	const std::string base = AssetCatalog::ToPathString(root);
+	auto write = [](const std::filesystem::path& path, const std::string& text) {
+		std::ofstream file(path, std::ios::binary);
+		file << text;
+	};
+	auto read = [](const std::filesystem::path& path) {
+		std::ifstream file(path, std::ios::binary);
+		std::ostringstream stream;
+		stream << file.rdbuf();
+		return stream.str();
+	};
+	write(root / "Model" / "Sora.vrm", "model");
+	write(root / "Model" / "Sora.face.json", "{}");
+	write(root / "Model" / "Sora.spring.json", "{}");
+	write(root / "Model" / "Sora2.vrm", "other");
+	const std::string from = base + "/Model/Sora.vrm";
+	const std::string to = base + "/Characters/Hero.vrm";
+	// シーンの配置（同じパス・"#" の付いたアニメーションの名前・似た別のパス）
+	write(root / "Data" / "scene.json", "{\"model\":\"" + from + "\",\"key\":\"" + from + "#Wave\",\"other\":\"" + base + "/Model/Sora.vrm.bak\"}");
+
+	CHECK(AssetCatalog::CompanionFilesOf(from).size() == 2);
+	std::vector<std::pair<std::string, std::string>> moved;
+	std::string error;
+	CHECK(AssetCatalog::MoveWithCompanions(from, to, moved, error));
+	CHECK(moved.size() == 3);
+	CHECK(std::filesystem::exists(root / "Characters" / "Hero.vrm"));
+	CHECK(std::filesystem::exists(root / "Characters" / "Hero.face.json"));
+	CHECK(std::filesystem::exists(root / "Characters" / "Hero.spring.json"));
+	CHECK(!std::filesystem::exists(root / "Model" / "Sora.face.json"));
+	CHECK(std::filesystem::exists(root / "Model" / "Sora2.vrm")); // 名前が似ているだけのものは、そのまま
+
+	CHECK(AssetCatalog::ReplacePathInJsonFiles(base, from, to) == 1);
+	const std::string scene = read(root / "Data" / "scene.json");
+	CHECK(scene.find("\"" + to + "\"") != std::string::npos);
+	CHECK(scene.find("\"" + to + "#Wave\"") != std::string::npos);
+	CHECK(scene.find(base + "/Model/Sora.vrm.bak") != std::string::npos); // 一部が同じだけのパスは、書き換えない
+
+	// 動かした先に同じ名前があれば、動かさない
+	write(root / "Model" / "Sora2.face.json", "{}");
+	moved.clear();
+	CHECK(!AssetCatalog::MoveWithCompanions(base + "/Model/Sora2.vrm", to, moved, error));
+	CHECK(!error.empty());
+	CHECK(std::filesystem::exists(root / "Model" / "Sora2.face.json"));
+	std::filesystem::remove_all(root);
+}
+
+TEST_CASE(ExpressionTimelineEditor_SaveUndoAndCopy) {
+	const std::filesystem::path root = std::filesystem::temp_directory_path() / "cg2_face_editor_test";
+	std::filesystem::remove_all(root);
+	std::filesystem::create_directories(root);
+	const std::string modelA = AssetCatalog::ToPathString(root / "A.vrm");
+	const std::string modelB = AssetCatalog::ToPathString(root / "B.vrm");
+
+	// B に表情を付けて保存しておく
+	ExpressionTimeline timelineB;
+	timelineB.animations["#Wave"].GetOrAddTrack("happy").keys.push_back({ 0.5f, 1.0f });
+	timelineB.animations["#Idle"].GetOrAddTrack("sad").keys.push_back({ 0.0f, 0.5f });
+	std::string error;
+	CHECK(SaveExpressionTimeline(ExpressionTimelinePathFor(modelB), timelineB, error));
+
+	ExpressionTimelineEditor editor;
+	editor.Open(modelA);
+	CHECK(editor.GetModelPath() == modelA);
+	CHECK(!editor.HasUnsavedChanges());
+	// B から、1 つのアニメーションだけ写す → 変更あり → Undo で戻る
+	CHECK(editor.CopyFrom(ExpressionTimelinePathFor(modelB), "#Wave"));
+	CHECK(editor.GetTimeline().Find("#Wave") != nullptr);
+	CHECK(editor.GetTimeline().Find("#Idle") == nullptr);
+	CHECK(editor.HasUnsavedChanges());
+	editor.Undo();
+	CHECK(editor.GetTimeline().Find("#Wave") == nullptr);
+	CHECK(!editor.HasUnsavedChanges());
+	editor.Redo();
+	CHECK(editor.GetTimeline().Find("#Wave") != nullptr);
+	// すべて写す
+	CHECK(editor.CopyFrom(ExpressionTimelinePathFor(modelB), ""));
+	CHECK(editor.GetTimeline().Find("#Idle") != nullptr);
+	// 編集中は、保存する前から、モデルの表情に出る
+	editor.ApplyEditing();
+	CHECK(GetExpressionTimeline(modelA).Find("#Idle") != nullptr);
+	CHECK(editor.Save());
+	CHECK(!editor.HasUnsavedChanges());
+	CHECK(std::filesystem::exists(ExpressionTimelinePathFor(modelA)));
+	// リセット: 最後に保存した状態に戻す
+	editor.GetTimeline().animations.erase("#Idle");
+	CHECK(editor.HasUnsavedChanges());
+	editor.Reset();
+	CHECK(!editor.HasUnsavedChanges());
+	CHECK(editor.GetTimeline().Find("#Idle") != nullptr);
+	std::filesystem::remove_all(root);
 }

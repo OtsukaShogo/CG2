@@ -1,11 +1,36 @@
 #include "Model.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include "Core/DebugUtil.h"
 #include "Core/PipelineStateManager.h"
 
 namespace Engine {
+
+namespace {
+
+    // 同じ並びの値か（中身をそのまま比べる）
+    template <class T>
+    bool SameValues(const std::vector<T>& a, const std::vector<T>& b) {
+        return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), sizeof(T) * a.size()) == 0);
+    }
+
+    // 2つの部分の、頂点と表情の形が同じか（同じなら、表情を付けた頂点を共有できる）
+    bool SameMorphSource(const ModelPart& a, const ModelPart& b) {
+        if (!SameValues(a.mesh.GetVertices(), b.mesh.GetVertices()) || a.morphTargets.size() != b.morphTargets.size()) {
+            return false;
+        }
+        for (size_t t = 0; t < a.morphTargets.size(); ++t) {
+            if (!SameValues(a.morphTargets[t].positions, b.morphTargets[t].positions) ||
+                !SameValues(a.morphTargets[t].normals, b.morphTargets[t].normals)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+} // namespace
 
 std::shared_ptr<Model> Model::CreateFromObj(
     const std::string& directoryPath,
@@ -167,6 +192,23 @@ std::shared_ptr<Model> Model::CreateFromGltf(
         return model;
     }
     model->texture_ = model->parts_.front()->texture;
+    // 頂点と表情の形が同じ部分（1つのメッシュを、マテリアルごとに分けたもの。VRoid の顔は 8 つ）は、
+    // 表情を付けた頂点を、最初の部分で 1 回だけ作って共有する（表情の形も、最初の部分だけが持つ）
+    for (size_t p = 0; p < model->parts_.size(); ++p) {
+        ModelPart& part = *model->parts_[p];
+        if (part.morphTargets.empty()) {
+            continue;
+        }
+        for (size_t q = 0; q < p; ++q) {
+            const ModelPart& owner = *model->parts_[q];
+            if (owner.morphSource < 0 && owner.meshIndex == part.meshIndex && SameMorphSource(owner, part)) {
+                part.morphSource = static_cast<int32_t>(q);
+                part.morphTargets.clear();
+                part.morphTargets.shrink_to_fit();
+                break;
+            }
+        }
+    }
     model->nodes_ = std::move(data.nodes);
     model->skins_ = std::move(data.skins);
     model->humanBones_ = std::move(data.humanBones);

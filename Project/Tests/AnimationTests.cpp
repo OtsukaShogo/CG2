@@ -14,6 +14,7 @@
 #include "Animation/AnimationClip.h"
 #include "Animation/AnimationController.h"
 #include "Animation/AnimationSet.h"
+#include "Animation/ExpressionTimeline.h"
 #include "Animation/Animator.h"
 #include "Animation/SkeletonShape.h"
 #include "Animation/SpringBone.h"
@@ -1451,4 +1452,126 @@ TEST_CASE(Animation_ControllerBlendStateAndKeyValues) {
 	controller.SetFloat("Speed", 4.0f);
 	controller.Update(0.1f);
 	CHECK_NEAR(PositionOf(animator.GetNodeWorlds()[1]).z, -1.0f, 1e-3f);
+}
+
+// ===== 表情のタイムライン =====
+
+TEST_CASE(Expression_TrackEvaluatesWithInterpolation) {
+	ExpressionTrack track;
+	track.expression = "happy";
+	track.keys = { { 1.0f, 1.0f, ExpressionInterpolation::kLinear }, { 0.0f, 0.0f, ExpressionInterpolation::kSmooth },
+		{ 2.0f, 0.0f, ExpressionInterpolation::kStep }, { 3.0f, 0.5f, ExpressionInterpolation::kSmooth } };
+	track.SortKeys();
+	CHECK(track.keys[0].time == 0.0f && track.keys[3].time == 3.0f);
+	CHECK_NEAR(track.Evaluate(-1.0f), 0.0f, 1e-6f);  // 最初のキーより前: 最初のキーのまま
+	CHECK_NEAR(track.Evaluate(0.5f), 0.5f, 1e-6f);   // なめらか: 真ん中は半分
+	CHECK_NEAR(track.Evaluate(0.25f), 0.15625f, 1e-6f); // なめらか: 始まりはゆっくり（0.25 → 0.156）
+	CHECK_NEAR(track.Evaluate(1.25f), 0.75f, 1e-6f); // まっすぐ
+	CHECK_NEAR(track.Evaluate(2.9f), 0.0f, 1e-6f);   // パッと: 次のキーまで、前のキーのまま
+	CHECK_NEAR(track.Evaluate(3.0f), 0.5f, 1e-6f);
+	CHECK_NEAR(track.Evaluate(10.0f), 0.5f, 1e-6f);  // 最後のキーより後: 最後のキーのまま
+}
+
+TEST_CASE(Expression_TimelineReadWriteAndKeys) {
+	CHECK(ExpressionTimelinePathFor("Resource/Model/Sora.vrm") == "Resource/Model/Sora.face.json");
+	CHECK(ExpressionAnimationKey("Resource/Animation/UAL.glb", "Wave") == "Resource/Animation/UAL.glb#Wave");
+	CHECK(ExpressionAnimationKey("Resource/Animation/VRMA_01.vrma", "") == "Resource/Animation/VRMA_01.vrma");
+	std::string file;
+	std::string clip;
+	SplitExpressionAnimationKey("Resource/Animation/UAL.glb#Wave", file, clip);
+	CHECK(file == "Resource/Animation/UAL.glb" && clip == "Wave");
+	SplitExpressionAnimationKey("#Idle", file, clip);
+	CHECK(file.empty() && clip == "Idle");
+
+	const char* json = R"({ "animations": {
+		"Resource/Animation/UAL.glb#Wave": { "keys": [
+			{ "time": 0.5, "expression": "happy", "weight": 1 },
+			{ "time": 0, "expression": "happy", "weight": 0 },
+			{ "time": 1.2, "expression": "blink", "weight": 2, "interp": "step" },
+			{ "time": 1, "weight": 1 } ] },
+		"#Idle": { "keys": [] } } })";
+	ExpressionTimeline timeline;
+	std::string error;
+	CHECK(ParseExpressionTimeline(json, timeline, error));
+	CHECK(timeline.animations.size() == 1); // キーのないものは読まない
+	const ExpressionClip* wave = timeline.Find("Resource/Animation/UAL.glb#Wave");
+	CHECK(wave != nullptr);
+	if (wave == nullptr) {
+		return;
+	}
+	CHECK(wave->tracks.size() == 2); // 名前のないキーは使わない
+	const ExpressionTrack* happy = wave->FindTrack("happy");
+	CHECK(happy != nullptr && happy->keys.size() == 2 && happy->keys[0].time == 0.0f); // 時間の順に並べ直す
+	const ExpressionTrack* blink = wave->FindTrack("blink");
+	CHECK(blink != nullptr && blink->keys[0].weight == 1.0f && blink->keys[0].interpolation == ExpressionInterpolation::kStep); // 強さは 0〜1
+	CHECK(wave->DrivesBlink());
+	CHECK(timeline.Find("#Idle") == nullptr);
+
+	// 書いて、読み直しても同じ
+	ExpressionTimeline again;
+	CHECK(ParseExpressionTimeline(WriteExpressionTimeline(timeline), again, error));
+	CHECK(WriteExpressionTimeline(again) == WriteExpressionTimeline(timeline));
+	CHECK(again.Find("Resource/Animation/UAL.glb#Wave") != nullptr);
+
+	// 壊れた JSON
+	CHECK(!ParseExpressionTimeline("{ broken", again, error));
+	CHECK(!error.empty());
+}
+
+TEST_CASE(Expression_FadeBetweenAnimations) {
+	ExpressionClip wave;
+	wave.GetOrAddTrack("happy").keys = { { 0.0f, 1.0f } };
+	ExpressionClip idle;
+	idle.GetOrAddTrack("sad").keys = { { 0.0f, 1.0f } };
+	auto base = [](const std::string& name) { return name == "happy" ? 0.2f : 0.0f; }; // 詳細パネルの値（happy だけ 0.2）
+	std::vector<std::pair<std::string, float>> out;
+	auto valueOf = [&](const std::string& name) {
+		for (const auto& [n, v] : out) {
+			if (n == name) {
+				return v;
+			}
+		}
+		return -1.0f; // 入っていない
+	};
+
+	// 切り替えていない: 今のアニメーションのキーだけ
+	EvaluateExpressionTimeline(&wave, 0.0f, nullptr, 0.0f, 1.0f, base, out);
+	CHECK(out.size() == 1);
+	CHECK_NEAR(valueOf("happy"), 1.0f, 1e-6f);
+	CHECK(valueOf("sad") < 0.0f);
+
+	// idle → wave に切り替えている途中（wave が 25%）: キーのない側は、詳細パネルの値と混ぜる
+	EvaluateExpressionTimeline(&wave, 0.0f, &idle, 0.0f, 0.25f, base, out);
+	CHECK(out.size() == 2);
+	CHECK_NEAR(valueOf("happy"), 0.2f + (1.0f - 0.2f) * 0.25f, 1e-6f);
+	CHECK_NEAR(valueOf("sad"), 1.0f - 0.25f, 1e-6f);
+
+	// 表情を付けていないアニメーションへの切り替え: 付けていた表情が、だんだん詳細パネルの値に戻る
+	EvaluateExpressionTimeline(nullptr, 0.0f, &wave, 0.0f, 0.5f, base, out);
+	CHECK_NEAR(valueOf("happy"), 1.0f + (0.2f - 1.0f) * 0.5f, 1e-6f);
+}
+
+TEST_CASE(Expression_SaveRemovesFileWhenEmpty) {
+	const std::filesystem::path dir = std::filesystem::temp_directory_path() / "cg2_face_test";
+	std::filesystem::create_directories(dir);
+	const std::string model = (dir / "Model.vrm").string();
+	const std::string path = ExpressionTimelinePathFor(model);
+	ExpressionTimeline timeline;
+	timeline.animations["#Wave"].GetOrAddTrack("happy").keys.push_back({ 0.5f, 1.0f });
+	std::string error;
+	CHECK(SaveExpressionTimeline(path, timeline, error));
+	CHECK(std::filesystem::exists(path));
+	CHECK(GetExpressionTimeline(model).Find("#Wave") != nullptr);
+	// 編集中の内容があれば、そちらを使う
+	ExpressionTimeline editing;
+	SetEditingExpressionTimeline(model, editing);
+	CHECK(GetExpressionTimeline(model).Find("#Wave") == nullptr);
+	ClearEditingExpressionTimeline(model);
+	CHECK(GetExpressionTimeline(model).Find("#Wave") != nullptr);
+	// キーが 1 つもなければ、ファイルを消す
+	const uint64_t revision = GetExpressionTimelineRevision(path);
+	CHECK(SaveExpressionTimeline(path, ExpressionTimeline{}, error));
+	CHECK(!std::filesystem::exists(path));
+	CHECK(GetExpressionTimelineRevision(path) == revision + 1);
+	std::filesystem::remove_all(dir);
 }

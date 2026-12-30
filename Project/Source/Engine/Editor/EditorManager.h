@@ -13,6 +13,7 @@
 #include "ContentBrowser.h"
 #include "AnimationControllerEditor.h"
 #include "SpringBoneEditor.h"
+#include "ExpressionTimelineEditor.h"
 #include "Scene/ScenePlacement.h"
 
 namespace Engine {
@@ -227,6 +228,23 @@ public:
 	/// </summary>
 	void OpenSpringBoneEditor(const std::string& modelPath);
 
+	/// <summary>
+	/// 素材のファイルの名前を変える・別のフォルダへ動かす（コンテンツブラウザが使う）。
+	/// 表情のタイムライン・揺れものの設定も一緒に動かし、Resource の中の .json（シーンの配置・上書き・アニメーションの切り替えなど）に書いてあるパスも書き換えて、
+	/// シーンを最初からにする（書き換えた配置を読み直すため）。保存していない変更があれば、動かさずに false
+	/// </summary>
+	bool MoveAsset(const std::string& from, const std::string& to, std::string& message);
+
+	/// <summary>
+	/// 表情のタイムライン（アニメーションの決まった時間に、表情を変える。モデルのファイルごと）の編集のウィンドウを開く
+	/// </summary>
+	/// <param name="modelPath">モデルのファイル</param>
+	/// <param name="previewModel">確かめに使う、置いたモデルの名前（空なら、同じモデルを置いたもののどれか）</param>
+	/// <param name="file">選ぶアニメーションのファイル（selectAnimation のときだけ）</param>
+	/// <param name="clip">選ぶアニメーションの名前（selectAnimation のときだけ）</param>
+	void OpenExpressionTimeline(const std::string& modelPath, const std::string& previewModel = std::string(),
+		const std::string& file = std::string(), const std::string& clip = std::string(), bool selectAnimation = false);
+
 private:
 	void DrawMenuBar();
 	void DrawViewport();
@@ -342,6 +360,7 @@ private:
 	ContentBrowser content_; // 素材のフォルダの中身
 	AnimationControllerEditor controllerEditor_; // アニメーションの切り替えの編集
 	SpringBoneEditor springEditor_;              // 揺れものの設定（モデルごと）の編集
+	ExpressionTimelineEditor timelineEditor_;    // 表情のタイムライン（モデルごと）の編集
 	// 保存していない変更を持つもの（エディタの外。ゲームの調整の画面など）
 	struct UnsavedSource {
 		std::string label;

@@ -7,6 +7,8 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "3D/Object3d.h"
@@ -81,6 +83,17 @@ public:
 	void PreviewAnimation(const std::string& file, const std::string& clip, float time);
 
 	/// <summary>
+	/// 表情のタイムラインで、アニメーションを表す名前（ExpressionAnimationKey。clip が空なら、ファイルの最初のものの名前にする。
+	/// 見つからなければ空）
+	/// </summary>
+	[[nodiscard]] std::string GetAnimationKey(const std::string& file, const std::string& clip) const;
+
+	/// <summary>
+	/// モデルにある表情の名前（VRM の表情。モデルがなければ空）
+	/// </summary>
+	[[nodiscard]] std::vector<std::string> GetModelExpressionNames() const;
+
+	/// <summary>
 	/// 表情の強さ（0〜1）を決める（"happy"・"angry"・"sad"・"relaxed"・"surprised"・"aa"・"ih"・"ou"・"ee"・"oh"・"blink"）。
 	/// 詳細パネルの「表情」と同じ値（保存すると、シーンに残る）
 	/// </summary>
@@ -126,8 +139,17 @@ private:
 	float blinkTimer_ = 2.0f;     // 次のまばたきまでの時間
 	float blinkTime_ = -1.0f;     // まばたきの途中の時間（-1 なら、していない）
 	uint32_t blinkSeed_ = 12345;  // まばたきの間隔を、ばらつかせる
-	// 表情を、Object3d に渡す（まばたきも進める）
-	void ApplyExpressions(float deltaTime);
+	// 表情を、Object3d に渡す（まばたきも進める。表情のタイムライン（モデルの .face.json）があれば、アニメーションの時間で当てる）
+	void ApplyExpressions(float deltaTime, bool allowAutoBlink);
+	// アニメーションから、表情のタイムラインの名前を引く（ResolveClip / FindClip で見つけたものを覚えておく）
+	struct ClipKey {
+		std::weak_ptr<const AnimationClip> clip;
+		std::string key;
+	};
+	mutable std::unordered_map<const AnimationClip*, ClipKey> clipKeys_;
+	void RememberClipKey(const std::string& file, const std::shared_ptr<const AnimationClip>& clip) const;
+	[[nodiscard]] const std::string* FindClipKey(const AnimationClip* clip) const;
+	std::vector<std::pair<std::string, float>> timelineValues_; // 表情のタイムラインで求めた強さ（作業用）
 	bool springEnabled_ = true;   // 揺らすか
 	float springStiffness_ = 1.0f; // 硬さの倍率
 	float springGravity_ = 1.0f;   // 重力の倍率

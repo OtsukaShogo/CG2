@@ -322,7 +322,84 @@ void ContentBrowser::Draw() {
 	}
 	ImGui::End();
 
+	DrawRenamePopup();
+	DrawMoveErrorPopup();
 	DrawPreviewWindow();
+}
+
+void ContentBrowser::AcceptMoveDrop(const std::string& folder) {
+	if (!moveHandler_ || !ImGui::BeginDragDropTarget()) {
+		return;
+	}
+	if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(AssetCatalog::kDragPayloadType)) {
+		const std::string from(static_cast<const char*>(payload->Data));
+		const std::string to = folder + "/" + AssetCatalog::FileNameOf(from);
+		if (to != from) {
+			RequestMove(from, to);
+		}
+	}
+	ImGui::EndDragDropTarget();
+}
+
+void ContentBrowser::RequestMove(const std::string& from, const std::string& to) {
+	std::string message;
+	if (moveHandler_(from, to, message)) {
+		selectedPath_ = to;
+		lastScanTime_ = -1000.0; // すぐに探し直す
+		return;
+	}
+	moveError_ = message;
+	moveErrorRequested_ = true;
+}
+
+void ContentBrowser::DrawRenamePopup() {
+	if (renameRequested_) {
+		ImGui::OpenPopup("名前を変える###ContentBrowserRename");
+		renameRequested_ = false;
+	}
+	if (!ImGui::BeginPopupModal("名前を変える###ContentBrowserRename", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+		return;
+	}
+	ImGui::Text("%s", renamePath_.c_str());
+	if (ImGui::IsWindowAppearing()) {
+		ImGui::SetKeyboardFocusHere();
+	}
+	ImGui::SetNextItemWidth(320.0f);
+	const bool entered = ImGui::InputText("##name", renameBuffer_, sizeof(renameBuffer_), ImGuiInputTextFlags_EnterReturnsTrue);
+	ImGui::TextDisabled("表情のタイムライン（.face.json）・揺れものの設定（.spring.json）も一緒に変え、\nシーン・設定の中のパスも書き換えます");
+	const std::string name = renameBuffer_;
+	const bool valid = !name.empty() && name.find_first_of("/\\:*?\"<>|") == std::string::npos;
+	ImGui::BeginDisabled(!valid);
+	if (ImGui::Button("変える") || (entered && valid)) {
+		const size_t slash = renamePath_.find_last_of('/');
+		const std::string folder = slash == std::string::npos ? std::string() : renamePath_.substr(0, slash + 1);
+		const std::string to = folder + name;
+		ImGui::CloseCurrentPopup();
+		if (to != renamePath_) {
+			RequestMove(renamePath_, to);
+		}
+	}
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	if (ImGui::Button("やめる")) {
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndPopup();
+}
+
+void ContentBrowser::DrawMoveErrorPopup() {
+	if (moveErrorRequested_) {
+		ImGui::OpenPopup("動かせません###ContentBrowserMoveError");
+		moveErrorRequested_ = false;
+	}
+	if (!ImGui::BeginPopupModal("動かせません###ContentBrowserMoveError", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+		return;
+	}
+	ImGui::TextUnformatted(moveError_.c_str());
+	if (ImGui::Button("閉じる")) {
+		ImGui::CloseCurrentPopup();
+	}
+	ImGui::EndPopup();
 }
 
 void ContentBrowser::DrawToolbar() {
@@ -402,6 +479,7 @@ void ContentBrowser::DrawFolderTree(const std::filesystem::path& directory) {
 		ImGui::SetNextItemOpen(true, ImGuiCond_Once); // 今のフォルダまでは、開いておく
 	}
 	const bool open = ImGui::TreeNodeEx(path.c_str(), flags, "%s", AssetCatalog::FileNameOf(path).c_str());
+	AcceptMoveDrop(path); // ファイルを落とすと、このフォルダへ動かす
 	if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
 		filter_[0] = '\0';
 		SelectFolder(path);
@@ -479,8 +557,14 @@ void ContentBrowser::DrawItem(const Item& item, float cellWidth, float cellHeigh
 	if (item.kind != AssetKind::kFolder && ImGui::BeginDragDropSource()) {
 		ImGui::SetDragDropPayload(AssetCatalog::kDragPayloadType, item.path.c_str(), item.path.size() + 1);
 		ImGui::Text("%s", item.name.c_str());
+		if (moveHandler_) {
+			ImGui::TextDisabled("フォルダに落とすと、そこへ動かす");
+		}
 		ImGui::EndDragDropSource();
 		dragging = true;
+	}
+	if (item.kind == AssetKind::kFolder) {
+		AcceptMoveDrop(item.path); // 一覧のフォルダに落としても、動かせる
 	}
 
 	// 右クリック: パスをコピー・エクスプローラーで表示
@@ -489,6 +573,11 @@ void ContentBrowser::DrawItem(const Item& item, float cellWidth, float cellHeigh
 		contextOpen = true;
 		if (ImGui::MenuItem("パスをコピー")) {
 			ImGui::SetClipboardText(item.path.c_str());
+		}
+		if (moveHandler_ && item.kind != AssetKind::kFolder && ImGui::MenuItem("名前を変える...")) {
+			renameRequested_ = true;
+			renamePath_ = item.path;
+			std::snprintf(renameBuffer_, sizeof(renameBuffer_), "%s", item.name.c_str());
 		}
 #ifdef _WIN32
 		if (ImGui::MenuItem("エクスプローラーで表示")) {
