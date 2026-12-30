@@ -72,6 +72,12 @@ public:
 	virtual void Draw() {}
 
 	/// <summary>
+	/// デバッグの線（骨・当たり判定など）を出す。毎フレーム、エディタで一時停止・停止している間も呼ばれる
+	/// （Update の中で出すと、止めている間は止めたときの線のままになるので、詳細パネルで切り替えたものは、ここで出す）
+	/// </summary>
+	virtual void DrawDebug() {}
+
+	/// <summary>
 	/// エディタで、ビューポートに枠（目印）を出すか（何も描かない物を、見つけて選べるように）
 	/// </summary>
 	[[nodiscard]] virtual bool ShowsMarker() const { return true; }

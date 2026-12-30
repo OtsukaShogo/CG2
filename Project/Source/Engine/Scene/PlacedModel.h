@@ -31,6 +31,7 @@ public:
 
 	void Update(float deltaTime) override;
 	void Draw() override;
+	void DrawDebug() override;
 	[[nodiscard]] bool ShowsMarker() const override { return false; } // モデルが見えるので、目印は出さない
 	[[nodiscard]] std::optional<InspectorBounds> GetInspectorBounds() const override;
 

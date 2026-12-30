@@ -132,6 +132,11 @@ public:
 	void Draw();
 
 	/// <summary>
+	/// すべての物の、デバッグの線を出す（PlacedObject::DrawDebug。一時停止・停止中も、毎フレーム）
+	/// </summary>
+	void DrawDebug();
+
+	/// <summary>
 	/// 配置のファイルに保存する（変更がなければ、何もしない）
 	/// </summary>
 	/// <returns>保存できた（または、変更がなかった）場合は true</returns>

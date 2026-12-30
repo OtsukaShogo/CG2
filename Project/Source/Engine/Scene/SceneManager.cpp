@@ -107,6 +107,12 @@ void SceneManager::DrawImGui() {
 	}
 }
 
+void SceneManager::DrawPlacedDebug() {
+	if (currentScene_) {
+		currentScene_->placement_->DrawDebug();
+	}
+}
+
 void SceneManager::Draw(ID3D12GraphicsCommandList* commandList) {
 	if (currentScene_) {
 		currentScene_->Draw(commandList);

@@ -84,6 +84,11 @@ public:
 	void DrawImGui();
 
 	/// <summary>
+	/// 今のシーンの、置いた物のデバッグの線（骨・当たり判定など）を出す（一時停止している間も、毎フレーム呼ぶ）
+	/// </summary>
+	void DrawPlacedDebug();
+
+	/// <summary>
 	/// 現在のシーンを描画する
 	/// </summary>
 	/// <param name="commandList">今フレームのコマンドリスト</param>

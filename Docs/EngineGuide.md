@@ -101,7 +101,7 @@ GetFramework()->GetAudio()->Play(se);
 - 中に入っている画像（GLB・VRM）は、そのままテクスチャになります。別ファイルの画像・`.bin` は、glTF ファイルと同じフォルダから探します。
 - 骨のあるモデルは、読み込んだときの姿勢（VRoid なら T ポーズ）で描きます。表情（モーフ）は下の「表情」、揺れもの（SpringBone）は下の「揺れもの」を参照。
 - glTF に入っているアニメーションは、`Model::GetAnimations()` / `FindAnimation("Walk")` で取り出せます。`Object3d::GetAnimator()->Play(clip)` で再生し、毎フレーム `UpdateAnimation(deltaTime)` を呼びます（骨のないモデルでは `GetAnimator()` が nullptr）。置いたモデルは、詳細パネルの「Animation」「Play Animation」「Loop」「Animation Speed」「Show Bones」で操作できます。
-- 骨のあるモデルは、GPU で頂点を骨に合わせて動かします（`SkinnedObject3d.VS.hlsl`。1つのスキンに骨は 256 本まで。超える部分は、読み込んだときの姿勢のまま）。「Show Bones」で、骨を Blender と同じ八面体（根元から骨の長さの 1 割のところがいちばん太い。根元と先に小さな球）で表示します。「Bones In Front」をオンにすると、体に隠れずに手前に表示します。
+- 骨のあるモデルは、GPU で頂点を骨に合わせて動かします（`SkinnedObject3d.VS.hlsl`。1つのスキンに骨は 256 本まで。超える部分は、読み込んだときの姿勢のまま）。「Show Bones」で、骨を Blender と同じ八面体（根元から骨の長さの 1 割のところがいちばん太い。根元と先に小さな球）で表示します。「Bones In Front」をオンにすると、体に隠れずに手前に表示します（「Show Bones」「Show Colliders」は、一時停止・停止中に切り替えても、すぐに出ます）。
 - **別のファイルのアニメーション（.vrma）**: `Resource/Animation/` に置き、置いたモデルの詳細パネルの「Animation File」へドラッグします（一覧からも選べます）。VRM のモデルなら、人型の骨の名前で対応させ、骨の向きの違いと、腰の高さの違いを直して当てます（リターゲット）。VRM 1.0 も 0.x も使えます。表情・視線の動きは、まだ使いません。
 - **VRM でないアニメーション（.glb / .gltf）**: `Resource/Animation/` の中に置いた .glb / .gltf は、アニメーションとして扱います（コンテンツブラウザで「ANIM」）。Unreal のマネキン・Mixamo の骨の名前なら、人型の骨として VRM のモデルに当てます。`Resource/Animation/Quaternius/UAL1_Standard.glb`（Quaternius の Universal Animation Library。CC0）に、Idle_Loop・Walk_Loop・Jog_Fwd_Loop・Sprint_Loop・Jump など 43 個が入っています（その場で動く版。`_RM` の付いた版は、体が前に進む（ルートモーション））。
 - コードでは `auto set = GetModelManager()->LoadAnimationSet("Resource/Animation/Walk.vrma");` → `object->GetAnimator()->Play(object->GetModel()->GetClipsFor(*set)[0]);` です。
@@ -323,6 +323,7 @@ public:
     int count_ = 3;
     void Update(float deltaTime) override { /* 動く物なら（UpdatePlacedObjects から呼ばれる） */ }
     void Draw() override { /* 描く物なら（DrawPlacedObjects から呼ばれる） */ }
+    void DrawDebug() override { /* デバッグの線（GetContext().framework->GetDebugDraw()）。一時停止・停止中も毎フレーム呼ばれる */ }
 protected:
     void OnCreated() override { /* 作られた直後（GetContext().assets で素材を読める） */ }
     void OnProperties(Engine::InspectorFields& fields) override {

@@ -323,6 +323,10 @@ void Framework::Update() {
 	// エディタ（ビューポート・アウトライナ・詳細パネル・ログ）
 	editor_->DrawUI();
 
+	// 置いた物の、デバッグの線（骨・当たり判定など）。一時停止・停止中も出す（詳細パネルで切り替えたら、すぐに出る）。
+	// ゲームを進めた後に出すので、一時停止のときに覚える線（SaveFrame）には入らない
+	sceneMgr_.DrawPlacedDebug();
+
 	// ImGuiの受付終了（シーンの更新でImGuiのウィンドウを作り終えた後）
 	imgui_->End();
 	stats.SetSectionTime(StatsWindow::Section::kImGui, ElapsedMs(sectionStart));

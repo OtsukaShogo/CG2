@@ -421,6 +421,12 @@ void ScenePlacement::Draw() {
 	}
 }
 
+void ScenePlacement::DrawDebug() {
+	for (Placed& placed : objects_) {
+		placed.object->DrawDebug();
+	}
+}
+
 std::string ScenePlacement::ToText() const {
 	JsonValue objects = JsonValue::MakeArray();
 	for (const Placed& placed : objects_) {

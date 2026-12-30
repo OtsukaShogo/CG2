@@ -356,12 +356,6 @@ void PlacedModel::Update(float deltaTime) {
 		return;
 	}
 	if (UpdatePreview()) {
-		if (showBones_) {
-			DrawBones();
-		}
-		if (showColliders_) {
-			DrawColliders();
-		}
 		ApplyExpressions(deltaTime, false); // 確かめている時間の表情（自動のまばたきは止める）
 		return; // エディタで確かめている姿勢のまま
 	}
@@ -433,6 +427,10 @@ void PlacedModel::Update(float deltaTime) {
 		}
 	}
 	ApplyExpressions(deltaTime, true); // アニメーションを進めた後の時間で、表情を当てる
+}
+
+void PlacedModel::DrawDebug() {
+	// 骨・揺れものの当たり判定（今の姿勢で。一時停止・停止中も、毎フレーム出す）
 	if (showBones_) {
 		DrawBones();
 	}
