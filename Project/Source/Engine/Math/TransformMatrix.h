@@ -8,8 +8,9 @@ namespace Engine {
 /// ワールド・ビュー・プロジェクション変換行列をまとめた定数バッファ用データ
 /// </summary>
 struct TransformationMatrix {
-    Matrix4x4 WVP;
-    Matrix4x4 World;
+    Matrix4x4 WVP = MakeIdentity4x4();
+    Matrix4x4 World = MakeIdentity4x4();
+    Matrix4x4 WorldInverseTranspose = MakeIdentity4x4();
 };
 
 /// <summary>

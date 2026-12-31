@@ -141,6 +141,7 @@ void Object3d::Draw() {
     TransformationMatrix wvp;
     wvp.WVP = worldViewProjectionMatrix;
     wvp.World = worldMatrix;
+    wvp.WorldInverseTranspose = Transpose(Inverse(worldMatrix));
 
     commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kWVP), constantBuffers.Upload(wvp));
 
@@ -424,6 +425,7 @@ void Object3d::DrawParts(ID3D12GraphicsCommandList* commandList, ConstantBufferA
             TransformationMatrix wvp;
             wvp.WVP = params.wvp;
             wvp.World = drawWorld_;
+            wvp.WorldInverseTranspose = Transpose(Inverse(drawWorld_));
             commandList->SetGraphicsRootConstantBufferView(static_cast<UINT>(PipelineStateManager::RootParameter::kWVP), constantBuffers.Upload(wvp));
         }
 

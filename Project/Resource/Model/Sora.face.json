@@ -48,6 +48,45 @@
           "weight": 0
         }
       ]
+    },
+    "Resource/Animation/VRMA_02.vrma#animation": {
+      "keys": [
+        {
+          "time": 2.21,
+          "expression": "surprised",
+          "weight": 0
+        },
+        {
+          "time": 2.21,
+          "expression": "happy",
+          "weight": 0
+        },
+        {
+          "time": 2.6299999,
+          "expression": "surprised",
+          "weight": 0.3
+        },
+        {
+          "time": 2.6499999,
+          "expression": "happy",
+          "weight": 0.1
+        },
+        {
+          "time": 3.3899999,
+          "expression": "surprised",
+          "weight": 0
+        },
+        {
+          "time": 3.4099998,
+          "expression": "happy",
+          "weight": 0.1
+        },
+        {
+          "time": 3.8799999,
+          "expression": "happy",
+          "weight": 0.25
+        }
+      ]
     }
   }
 }
